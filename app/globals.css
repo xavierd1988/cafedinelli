@@ -3570,6 +3570,148 @@ button {
 }
 /* === END LEFT BUILDING ===================================================== */
 
+/* Small wall-mounted basketball TV, above and to the left of the door. */
+.cafe-tv {
+  position: absolute;
+  left: 1220px;
+  top: 480px;
+  width: 120px;
+  height: 85px;
+  z-index: 76;
+  display: block;
+  color: #fff3d6;
+  text-decoration: none;
+  pointer-events: auto;
+  border-radius: 8px;
+  filter: drop-shadow(2px 7px 5px rgba(0, 0, 0, 0.65));
+  transition: filter 160ms ease;
+}
+
+.cafe-tv:hover,
+.cafe-tv:focus-visible {
+  filter: drop-shadow(0 0 7px rgba(245, 193, 111, 0.65));
+}
+
+.cafe-tv:focus-visible {
+  outline: 3px solid #f4d18f;
+  outline-offset: 5px;
+}
+
+.cafe-tv-mount {
+  position: absolute;
+  left: 44px;
+  bottom: -5px;
+  width: 38px;
+  height: 15px;
+  border-radius: 2px;
+  background: linear-gradient(90deg, #0b0908, #4b4034 48%, #14100d);
+  box-shadow: 2px 3px 4px #0008;
+}
+
+.cafe-tv-cabinet {
+  position: absolute;
+  inset: 0;
+  display: block;
+  border: 2px solid #6b5036;
+  border-radius: 8px;
+  background: linear-gradient(140deg, #79573a, #3c2a1e 46%, #241a14);
+  box-shadow: inset 0 1px 1px #d2aa75, inset 0 -3px 3px #120c08;
+}
+
+.cafe-tv-screen {
+  position: absolute;
+  top: 7px;
+  left: 6px;
+  right: 24px;
+  bottom: 13px;
+  overflow: hidden;
+  border: 3px solid #171b18;
+  border-radius: 7px / 10px;
+  background: #5b643e;
+  box-shadow: 0 0 0 1px #aa8860, 0 0 8px #dbac5e33;
+}
+
+.cafe-tv-screen::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background:
+    repeating-linear-gradient(0deg, #0002 0 1px, transparent 1px 3px),
+    linear-gradient(135deg, #ffffff38, transparent 45%, #0003);
+  box-shadow: inset 0 0 9px #0008;
+  pointer-events: none;
+}
+
+.cafe-tv-court {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.cafe-tv-play {
+  position: absolute;
+  left: 50%;
+  top: 44%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding-left: 2px;
+  border: 1px solid #f9dfb6b3;
+  border-radius: 50%;
+  background: #211a12bd;
+  font-size: 12px;
+  line-height: 1;
+}
+
+.cafe-tv-caption {
+  position: absolute;
+  bottom: 2px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font: 700 7px / 1.2 monospace;
+  letter-spacing: 1px;
+  text-shadow: 0 1px 2px #000;
+}
+
+.cafe-tv-controls {
+  position: absolute;
+  right: 5px;
+  top: 11px;
+  bottom: 16px;
+  width: 12px;
+}
+
+.cafe-tv-dial {
+  display: block;
+  width: 12px;
+  height: 12px;
+  border: 1px solid #b39161;
+  border-radius: 50%;
+  background: linear-gradient(100deg, #25231c 44%, #b39b73 46% 54%, #40372c 56%);
+  box-shadow: 0 2px 2px #0009;
+}
+
+.cafe-tv-speaker {
+  display: block;
+  height: 30px;
+  margin-top: 8px;
+  background: repeating-linear-gradient(0deg, #17140e 0 2px, #81623e 2px 3px);
+  border-radius: 2px;
+}
+
+.cafe-tv-brand {
+  position: absolute;
+  left: 34px;
+  bottom: 3px;
+  color: #bca47d;
+  font: 6px / 1 monospace;
+  letter-spacing: 2px;
+}
+
 /* === CAFE DOOR — porte blanche ouverte avec lumière ======================= */
 .cafe-door-module {
   position: absolute;

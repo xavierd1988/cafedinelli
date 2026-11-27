@@ -7,6 +7,7 @@ import { useSceneScale } from "./useSceneScale.js";
 import BlackBackdrop from "./BlackBackdrop.jsx";
 import BordeauxBackdrop from "./BordeauxBackdrop.jsx";
 import CafeDoor from "./CafeDoor.jsx";
+import BasketballTV from "./BasketballTV.jsx";
 import CafeSign from "./CafeSign.jsx";
 import CheckeredFloor from "./CheckeredFloor.jsx";
 import Counter from "./Counter.jsx";
@@ -1600,6 +1601,7 @@ export default function CafeScene({ seats }) {
             le register (z-index 10 vs 18). Garder cet ordre — sinon en cas de
             cache CSS le DOM order ferait remonter la porte par-dessus. */}
         <CafeDoor />
+        <BasketballTV />
         <RadioCabinet />
         <CashRegister />
         <CafeSign />
