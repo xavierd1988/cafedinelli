@@ -1,0 +1,59 @@
+.anchor { display: contents; }
+.dialog {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  overflow: hidden;
+  background: #f5f7fb;
+  color: #202b3c;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+.dialog[open] { display: flex; flex-direction: column; }
+.dialog::backdrop { background: #0a101d; }
+.toolbar {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 64px;
+  padding: max(12px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 12px max(20px, env(safe-area-inset-left));
+  border-bottom: 1px solid #dbe3ee;
+  background: #fff;
+}
+.title { min-width: 0; margin: 0; color: #263b59; font-size: 1.125rem; font-weight: 700; }
+.content { position: relative; flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.button {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 8px 10px;
+  border: 1px solid #d5dfec;
+  border-radius: 7px;
+  background: #fff;
+  color: #304b72;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: .875rem;
+  font-weight: 600;
+  line-height: 1.25;
+  cursor: pointer;
+}
+.button:hover { border-color: #8ca9cf; background: #edf3fc; }
+.button:focus-visible { outline: 3px solid #245ab5; outline-offset: 3px; }
+.button svg { flex: 0 0 auto; }
+@media (max-width: 600px) {
+  .toolbar { gap: 12px; padding-right: max(12px, env(safe-area-inset-right)); padding-left: max(12px, env(safe-area-inset-left)); }
+  .title { font-size: 1rem; }
+  .button { min-height: 40px; }
+}

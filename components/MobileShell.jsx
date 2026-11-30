@@ -7,6 +7,7 @@ import { trackEvent, trackSeatTaken } from "../lib/analytics.js";
 import { getNewsletterEdition } from "../lib/newsletterEdition.js";
 import { fetchFreshJson, startVisibleRefresh } from "../lib/visibleRefresh.js";
 import NewsletterContent from "./NewsletterContent.jsx";
+import FullscreenPanel, { FullscreenButton } from "./FullscreenPanel.jsx";
 
 const MIKE_MENTION = /(^|[^a-z])mike\b|@mike/i;
 const RECENT_LOCAL_TTL_MS = 6000;
@@ -413,10 +414,15 @@ export default function MobileShell() {
 
       {/* CONTENU SCROLLABLE — newsletter + mike */}
       <main className="m-content">
-        <section className="m-section m-newsletter">
+        <FullscreenPanel title={newsletter?.subject || "Trend digest"}>
+        {({ isFullscreen, toggleFullscreen }) => (
+        <section className={`m-section m-newsletter${isFullscreen ? " is-fullscreen" : ""}`}>
+          <div className="m-newsletter-heading">
           <h2 className="m-section-title">
             {newsletter?.subject || "Trend digest"}
           </h2>
+          <FullscreenButton isFullscreen={isFullscreen} onClick={toggleFullscreen} label="Newsletter" />
+          </div>
           <p className="m-empty" role="status">
             {edition.dateLabel ? `${edition.dateLabel} • ` : ""}{editionStatus}
           </p>
@@ -427,6 +433,8 @@ export default function MobileShell() {
             />
           ) : null}
         </section>
+        )}
+        </FullscreenPanel>
 
         {/* Espace pour que le contenu ne soit pas mangé par la barre chat */}
         <div className="m-bottom-spacer" aria-hidden="true" />

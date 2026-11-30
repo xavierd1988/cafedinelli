@@ -333,6 +333,12 @@ button {
   font-weight: 500;
 }
 
+.m-newsletter-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.m-newsletter-heading .m-section-title { flex: 1; min-width: 0; }
+.m-newsletter.is-fullscreen { box-sizing: border-box; min-height: 100%; color: #1f2937; background: #f5f7fb; }
+.m-newsletter.is-fullscreen .m-section-title, .m-newsletter.is-fullscreen .m-empty { color: #475569; }
+.m-newsletter.is-fullscreen .m-newsletter-heading > button { display: none; }
+
 .m-newsletter-html {
   background: #ffffff;
   color: #1a1a1a;
@@ -7289,6 +7295,30 @@ button {
   letter-spacing: 0.5px;
   color: #f8fafc;
 }
+
+.paper-fullscreen-action { margin-left: auto; margin-right: 30px; flex-shrink: 0; }
+.paper-masthead-capsule > div:not(.paper-fullscreen-action) { min-width: 0; }
+.paper-panel.is-fullscreen {
+  position: relative;
+  left: 0;
+  top: 0;
+  width: 100% !important;
+  height: 100% !important;
+  min-height: 0;
+  transform: none !important;
+  transition: none;
+  will-change: auto;
+  border-radius: 0;
+  box-shadow: none;
+}
+.paper-panel.is-fullscreen .paper-shop-toggle,
+.paper-panel.is-fullscreen .paper-resize-handle,
+.paper-panel.is-fullscreen .paper-masthead-arrow,
+.paper-panel.is-fullscreen .paper-fullscreen-action { display: none; }
+.paper-panel.is-fullscreen .paper-masthead { border-radius: 0; cursor: default; }
+.paper-panel.is-fullscreen .paper-masthead-capsule,
+.paper-panel.is-fullscreen .paper-scroll-content { max-width: 1180px; margin-left: auto; margin-right: auto; }
+.paper-panel.is-fullscreen .paper-scroll { min-height: 0; border-radius: 0; }
 
 .paper-date {
   margin: 3px 0 0;

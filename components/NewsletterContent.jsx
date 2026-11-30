@@ -100,7 +100,7 @@ export default function NewsletterContent({ html, className, onClick, onSelectTr
     <>
       {newsletterMarkup}
       {target && createPortal(
-        <GoogleTrendsCategories onSelectTrend={selectTrend} onAvailabilityChange={onAvailabilityChange} />,
+        <GoogleTrendsCategories onAvailabilityChange={onAvailabilityChange} />,
         target.host
       )}
       {popupTrend && <GoogleTrendsPopup trend={popupTrend} onClose={() => setPopupTrend(null)} />}

@@ -15,6 +15,7 @@ import {
 import TopicPopup from "./TopicPopup.jsx";
 import GoogleTrendsPopup from "./GoogleTrendsPopup.jsx";
 import NewsletterContent from "./NewsletterContent.jsx";
+import FullscreenPanel, { FullscreenButton } from "./FullscreenPanel.jsx";
 import XTrendsPopup from "./XTrendsPopup.jsx";
 import TikTokTrendsPopup from "./TikTokTrendsPopup.jsx";
 import YouTubePopup from "./YouTubePopup.jsx";
@@ -825,12 +826,15 @@ export default function PaperPanel() {
   const composedX = offset.x + (shopMode ? SHOP_SLIDE_X : 0);
 
   return (
+    <FullscreenPanel title={newsletter?.subject || "Trend digest"}>
+    {({ isFullscreen, toggleFullscreen }) => (
     <section
       className={
         `paper-panel` +
         (resizing ? " is-resizing" : "") +
         (dragging ? " is-dragging" : "") +
-        (shopMode ? " is-shop-mode" : "")
+        (shopMode ? " is-shop-mode" : "") +
+        (isFullscreen ? " is-fullscreen" : "")
       }
       id="the-paper"
       aria-labelledby="paper-title"
@@ -867,7 +871,7 @@ export default function PaperPanel() {
 
       <header
         className={`paper-masthead paper-drag-handle${dragging ? " is-dragging" : ""}`}
-        onPointerDown={handleDragStart}
+        onPointerDown={isFullscreen ? undefined : handleDragStart}
       >
         <div className="paper-masthead-capsule">
           <span className="paper-masthead-emoji">📊</span>
@@ -877,6 +881,9 @@ export default function PaperPanel() {
             <p className="paper-meta" role="status">
               {editionStatus}{newsletter && receivedTime ? ` • received at ${receivedTime}` : ""}
             </p>
+          </div>
+          <div className="paper-fullscreen-action">
+            <FullscreenButton isFullscreen={isFullscreen} onClick={toggleFullscreen} label="Newsletter" />
           </div>
           {/* Flèche blanche → cliquable dans le coin haut-droit du
               bandeau "Today's edition". Même comportement que la patte
@@ -966,6 +973,7 @@ export default function PaperPanel() {
               if (amazonRow) {
                 e.preventDefault();
                 e.stopPropagation();
+                if (isFullscreen) toggleFullscreen();
                 const name = (amazonRow.getAttribute("data-amazon-product") || "").trim().slice(0, 120);
                 try {
                   window.dispatchEvent(new CustomEvent("product_clicked", { detail: { name, source: "newsletter-row" } }));
@@ -1059,5 +1067,7 @@ export default function PaperPanel() {
         />
       )}
     </section>
+    )}
+    </FullscreenPanel>
   );
 }

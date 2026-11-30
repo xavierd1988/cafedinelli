@@ -3,6 +3,8 @@
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { fetchFreshJson, startVisibleRefresh } from "../lib/visibleRefresh.js";
 import { GOOGLE_TRENDS_CATEGORIES } from "../lib/googleTrends.js";
+import FullscreenPanel, { FullscreenButton } from "./FullscreenPanel.jsx";
+import GoogleTrendsPopup from "./GoogleTrendsPopup.jsx";
 import styles from "./GoogleTrendsCategories.module.css";
 
 // Desktop and mobile mount together. Share one request and one visible refresh
@@ -54,9 +56,10 @@ function categoriesForTrend(trend) {
     (trend.categoryIds || []).some((id) => googleIds.includes(id)));
 }
 
-export default function GoogleTrendsCategories({ onSelectTrend, onAvailabilityChange }) {
+export default function GoogleTrendsCategories({ onAvailabilityChange }) {
   const { data, unavailable } = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const [selectedId, setSelectedId] = useState(null);
+  const [popupTrend, setPopupTrend] = useState(null);
   const tabRefs = useRef(new Map());
   const instanceId = useId().replace(/:/g, "");
   const categories = data?.categories || [];
@@ -94,11 +97,17 @@ export default function GoogleTrendsCategories({ onSelectTrend, onAvailabilityCh
     ? data.sourceUrl : "https://trends.google.com/trending?geo=US&hours=24";
 
   return (
-    <section className={styles.section} aria-labelledby={`${instanceId}-heading`}>
+    <FullscreenPanel title="Google Trends">
+      {({ isFullscreen, toggleFullscreen }) => (
+      <>
+    <section className={`${styles.section}${isFullscreen ? ` ${styles.fullscreen}` : ""}`} aria-labelledby={`${instanceId}-heading`}>
       <header className={styles.header}>
         <h2 id={`${instanceId}-heading`} className={styles.title}>Google Trends</h2>
+        <div className={styles.actions}>
         <a className={styles.source} href={sourceUrl} target="_blank" rel="noopener noreferrer"
           onClick={(event) => event.stopPropagation()}>View source</a>
+        <FullscreenButton isFullscreen={isFullscreen} onClick={toggleFullscreen} label="Google Trends" />
+        </div>
       </header>
       <p className={styles.subtitle}>United States · Past {data.hours || 24} hours · Up to 50 per category</p>
       <div className={styles.tabs} role="tablist" aria-label="Google Trends categories">
@@ -159,7 +168,7 @@ export default function GoogleTrendsCategories({ onSelectTrend, onAvailabilityCh
                     <li key={`${trend.title}-${index}`}>
                       <button className={styles.trend} type="button" data-google-trend={trend.title}
                         aria-label={`${trend.title}. Categories: ${categoryLabels}. ${compactNumber.format(trend.volume || 0)} or more searches. Open related news.`}
-                        onClick={(event) => { event.stopPropagation(); onSelectTrend?.(trend.title); }}>
+                        onClick={(event) => { event.stopPropagation(); setPopupTrend(trend.title); }}>
                         <span className={styles.rank} aria-hidden="true">{index + 1}</span>
                         <span className={styles.trendContent}>
                           <span className={styles.trendTitle}>{trend.title}</span>
@@ -191,5 +200,9 @@ export default function GoogleTrendsCategories({ onSelectTrend, onAvailabilityCh
       <p className={styles.collected}>Collected {collectedAt}. Updated separately from this newsletter edition.</p>
       {unavailable && <p className={styles.refreshError} role="status">Refresh unavailable. Showing the last collected snapshot.</p>}
     </section>
+    {popupTrend && <GoogleTrendsPopup trend={popupTrend} onClose={() => setPopupTrend(null)} />}
+      </>
+      )}
+    </FullscreenPanel>
   );
 }
