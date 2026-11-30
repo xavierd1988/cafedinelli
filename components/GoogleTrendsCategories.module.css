@@ -1,4 +1,6 @@
 .section {
+  --category-color: #334155;
+  --category-tint: #eef2f6;
   min-width: 0;
   margin-bottom: 18px;
   padding: 20px;
@@ -18,8 +20,21 @@
 .tabs { display: flex; gap: 6px; max-width: 100%; overflow-x: auto; padding: 3px 2px 12px; scrollbar-width: thin; }
 .tab { display: inline-flex; flex: 0 0 auto; align-items: center; gap: 7px; min-height: 42px; padding: 8px 12px; border: 1px solid #d8e1ed; border-radius: 8px; background: #f8faff; color: #40516a; font: inherit; font-size: .875rem; font-weight: 600; white-space: nowrap; cursor: pointer; }
 .tab:hover { background: #edf3ff; }
-.activeTab { border-color: #2465cc; background: #2465cc; color: #fff; }
-.activeTab:hover { background: #1b55b1; }
+.activeTab { border-color: var(--category-color); background: var(--category-tint); color: var(--category-color); box-shadow: inset 0 -2px 0 var(--category-color); }
+.activeTab:hover { background: var(--category-tint); }
+.category_news { --category-color: #245ab5; --category-tint: #eaf1ff; }
+.category_sports { --category-color: #167344; --category-tint: #e7f5ed; }
+.category_tech { --category-color: #7041a8; --category-tint: #f2ebfc; }
+.category_finance { --category-color: #975a00; --category-tint: #fff3da; }
+.category_entertainment { --category-color: #b12c63; --category-tint: #fdebf2; }
+.category_lifestyle { --category-color: #00767b; --category-tint: #e3f5f5; }
+.colorDot { display: inline-block; flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; background: var(--category-color); }
+.legend { margin: 0 0 14px; padding: 12px; border: 1px solid #e2e8f0; border-radius: 8px; background: #fafbfd; }
+.legendTitle { margin: 0 0 8px; color: #526174; font-size: .875rem; font-weight: 600; }
+.legendItems { display: flex; flex-wrap: wrap; gap: 7px; margin: 0; padding: 0; list-style: none; }
+.badge { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 3px 7px; border-radius: 5px; background: var(--category-tint); color: var(--category-color); font-size: .8125rem; font-weight: 600; line-height: 1.4; }
+.badges { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.trendContent { min-width: 0; }
 .tabCount { min-width: 1.4em; font-size: .75rem; font-variant-numeric: tabular-nums; opacity: .85; }
 .section button:focus-visible, .source:focus-visible, .panel:focus-visible { outline: 3px solid #183e7a; outline-offset: 3px; }
 .panel[hidden] { display: none !important; }

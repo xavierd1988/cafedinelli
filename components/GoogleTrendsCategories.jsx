@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { fetchFreshJson, startVisibleRefresh } from "../lib/visibleRefresh.js";
+import { GOOGLE_TRENDS_CATEGORIES } from "../lib/googleTrends.js";
 import styles from "./GoogleTrendsCategories.module.css";
 
 // Desktop and mobile mount together. Share one request and one visible refresh
@@ -44,6 +45,14 @@ function subscribe(listener) {
 const getSnapshot = () => snapshot;
 const getServerSnapshot = () => initialSnapshot;
 const compactNumber = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
+const colorCategories = GOOGLE_TRENDS_CATEGORIES.filter(({ id }) => id !== "all");
+
+function categoriesForTrend(trend) {
+  // Use Google's classification, not membership in each tab's top 50: a
+  // multi-category trend may rank outside one of those shorter lists.
+  return colorCategories.filter(({ googleIds }) =>
+    (trend.categoryIds || []).some((id) => googleIds.includes(id)));
+}
 
 export default function GoogleTrendsCategories({ onSelectTrend, onAvailabilityChange }) {
   const { data, unavailable } = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
@@ -97,7 +106,7 @@ export default function GoogleTrendsCategories({ onSelectTrend, onAvailabilityCh
           const active = category.id === selected?.id;
           return (
             <button key={category.id} type="button" role="tab"
-              className={`${styles.tab}${active ? ` ${styles.activeTab}` : ""}`}
+              className={`${styles.tab} ${styles[`category_${category.id}`] || ""}${active ? ` ${styles.activeTab}` : ""}`}
               id={`${instanceId}-tab-${category.id}`}
               aria-controls={`${instanceId}-panel-${category.id}`} aria-selected={active}
               tabIndex={active ? 0 : -1}
@@ -114,11 +123,24 @@ export default function GoogleTrendsCategories({ onSelectTrend, onAvailabilityCh
                 event.stopPropagation();
                 selectTab(categories[next], true);
               }}>
+              {category.id !== "all" && <span className={styles.colorDot} aria-hidden="true" />}
               {category.label}<span className={styles.tabCount}>{Math.min(category.trends.length, 50)}</span>
             </button>
           );
         })}
       </div>
+      {selected?.id === "all" && (
+        <div className={styles.legend}>
+          <p className={styles.legendTitle}>Category colors</p>
+          <ul className={styles.legendItems} aria-label="Category color legend">
+            {colorCategories.map((category) => (
+              <li key={category.id} className={`${styles.badge} ${styles[`category_${category.id}`]}`}>
+                <span className={styles.colorDot} aria-hidden="true" />{category.label}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       {categories.map((category) => (
         <div key={category.id} id={`${instanceId}-panel-${category.id}`} role="tabpanel"
           aria-labelledby={`${instanceId}-tab-${category.id}`} tabIndex={0}
@@ -130,13 +152,25 @@ export default function GoogleTrendsCategories({ onSelectTrend, onAvailabilityCh
               </p>
               {trends.length ? (
                 <ol className={styles.list}>
-                  {trends.map((trend, index) => (
+                  {trends.map((trend, index) => {
+                    const memberships = categoriesForTrend(trend);
+                    const categoryLabels = memberships.map(({ label }) => label).join(", ") || "Uncategorized";
+                    return (
                     <li key={`${trend.title}-${index}`}>
                       <button className={styles.trend} type="button" data-google-trend={trend.title}
-                        aria-label={`${trend.title}, ${compactNumber.format(trend.volume || 0)} or more searches. Open related news.`}
+                        aria-label={`${trend.title}. Categories: ${categoryLabels}. ${compactNumber.format(trend.volume || 0)} or more searches. Open related news.`}
                         onClick={(event) => { event.stopPropagation(); onSelectTrend?.(trend.title); }}>
                         <span className={styles.rank} aria-hidden="true">{index + 1}</span>
-                        <span className={styles.trendTitle}>{trend.title}</span>
+                        <span className={styles.trendContent}>
+                          <span className={styles.trendTitle}>{trend.title}</span>
+                          <span className={styles.badges}>
+                            {memberships.length ? memberships.map((membership) => (
+                              <span key={membership.id} className={`${styles.badge} ${styles[`category_${membership.id}`]}`}>
+                                <span className={styles.colorDot} aria-hidden="true" />{membership.label}
+                              </span>
+                            )) : <span className={styles.badge}>Uncategorized</span>}
+                          </span>
+                        </span>
                         <span className={styles.metrics}>
                           <span className={styles.volume}>{compactNumber.format(trend.volume || 0)}+</span>
                           <span className={styles.searches}>searches</span>
@@ -146,7 +180,8 @@ export default function GoogleTrendsCategories({ onSelectTrend, onAvailabilityCh
                         </span>
                       </button>
                     </li>
-                  ))}
+                    );
+                  })}
                 </ol>
               ) : <p className={styles.empty}>No trends available in this category for the past {data.hours || 24} hours.</p>}
             </>
