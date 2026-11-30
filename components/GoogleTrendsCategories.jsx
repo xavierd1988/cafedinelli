@@ -5,6 +5,7 @@ import { startVisibleRefresh } from "../lib/visibleRefresh.js";
 import { GOOGLE_TRENDS_CATEGORIES } from "../lib/googleTrends.js";
 import FullscreenPanel, { FullscreenButton } from "./FullscreenPanel.jsx";
 import GoogleTrendsPopup from "./GoogleTrendsPopup.jsx";
+import GoogleNewsLiveFeed from "./GoogleNewsLiveFeed.jsx";
 import styles from "./GoogleTrendsCategories.module.css";
 
 const areas = [
@@ -13,7 +14,10 @@ const areas = [
   { id: "international", label: "International" }
 ];
 const preferenceKey = "cafe:google-trends:area";
-const emptyEntry = { data: null, unavailable: false, loading: false, failedCoverage: null };
+const emptyEntry = {
+  data: null, unavailable: false, loading: false, failedCoverage: null,
+  trial: null, trialUnavailable: false
+};
 // One shared selection and refresh for desktop/mobile, with independent caches
 // for each area. A failed regional request must never display another area.
 const initialSnapshot = { area: "us", entries: {} };
@@ -29,12 +33,19 @@ function updateEntry(area, next) {
   notifySubscribers();
 }
 
+function validTrendsSnapshot(data, area) {
+  return data?.area === area && Array.isArray(data.categories) && data.categories.length > 0 &&
+    data.categories.every((category) => typeof category.id === "string" &&
+      typeof category.label === "string" && Array.isArray(category.trends)) &&
+    Number.isFinite(Date.parse(data.collectedAt));
+}
+
 function beginRefresh() {
   if (stopRefresh || !subscribers.size) return;
   stopRefresh = startVisibleRefresh(async (signal) => {
     const area = snapshot.area;
     updateEntry(area, { ...(snapshot.entries[area] || emptyEntry), loading: true });
-    try {
+    const results = await Promise.allSettled([(async () => {
       const response = await fetch(`/api/google-trends?area=${area}`, { cache: "no-store", signal });
       const data = await response.json();
       if (!response.ok) {
@@ -42,21 +53,32 @@ function beginRefresh() {
         error.coverage = data?.coverage;
         throw error;
       }
-      if (data?.area !== area || !Array.isArray(data.categories) || !data.categories.length ||
-          !data.categories.every((category) => typeof category.id === "string" &&
-            typeof category.label === "string" && Array.isArray(category.trends)) ||
-          !Number.isFinite(Date.parse(data.collectedAt))) {
+      if (!validTrendsSnapshot(data, area)) {
         throw new Error("Invalid Google Trends snapshot");
       }
-      if (signal.aborted) return;
-      updateEntry(area, { data, unavailable: false, loading: false, failedCoverage: null });
-    } catch (error) {
-      if (signal.aborted) return;
-      updateEntry(area, {
-        ...(snapshot.entries[area] || emptyEntry), unavailable: true, loading: false,
-        failedCoverage: error?.coverage || null
-      });
-    }
+      return data;
+    })(), (async () => {
+      const response = await fetch(`/api/news-trial?area=${area}`, { cache: "no-store", signal });
+      const data = await response.json();
+      if (!response.ok || data?.area !== area || !data?.trial ||
+          typeof data.trial.status !== "string") throw new Error("Tracking trial unavailable");
+      return data;
+    })()]);
+    if (signal.aborted) return;
+    const [trends, trial] = results;
+    // The trial returns the saved snapshot used for its rank comparisons.
+    // Prefer it over a live response collected concurrently at the boundary.
+    const savedTrends = trial.status === "fulfilled" && validTrendsSnapshot(trial.value.result, area)
+      ? trial.value.result : null;
+    updateEntry(area, {
+      ...(snapshot.entries[area] || emptyEntry), loading: false,
+      ...(savedTrends || trends.status === "fulfilled"
+        ? { data: savedTrends || trends.value, unavailable: false, failedCoverage: null }
+        : { unavailable: true, failedCoverage: trends.reason?.coverage || null }),
+      ...(trial.status === "fulfilled"
+        ? { trial: trial.value, trialUnavailable: false }
+        : { trialUnavailable: true })
+    });
   }, { intervalMs: 10 * 60 * 1000 });
 }
 
@@ -106,7 +128,89 @@ function subscribe(listener) {
 const getSnapshot = () => snapshot;
 const getServerSnapshot = () => initialSnapshot;
 const compactNumber = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
+const collectionDate = new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/New_York", month: "short", day: "numeric",
+  hour: "numeric", minute: "2-digit", timeZoneName: "short"
+});
 const colorCategories = GOOGLE_TRENDS_CATEGORIES.filter(({ id }) => id !== "all");
+
+function validDate(value) { return typeof value === "string" && Number.isFinite(Date.parse(value)); }
+
+function CollectionTime({ value, fallback = "Pending" }) {
+  return validDate(value) ? <time dateTime={value}>{collectionDate.format(new Date(value))}</time> : fallback;
+}
+
+function TrackingStatus({ data, unavailable, loading }) {
+  const trial = data?.trial;
+  const labels = { active: "Active", baseline: "Baseline collected", completed: "Completed", not_started: "Not started" };
+  const label = labels[trial?.status] || (!unavailable || loading ? "Checking status…" : "Status unavailable");
+  const completed = trial?.status === "completed";
+  return (
+    <aside className={styles.tracking} aria-label="24-hour tracking trial">
+      <div className={styles.trackingHeader}>
+        <h3>24-hour tracking trial</h3>
+        <span className={`${styles.trackingState}${trial?.status === "active" || trial?.status === "baseline" ? ` ${styles.trackingActive}` : ""}`}>
+          {label}
+        </span>
+      </div>
+      {trial && <>
+        <p className={styles.trackingCadence}>Google Trends and related news · Every {trial.intervalMinutes || 10} minutes</p>
+        <dl className={styles.trackingTimes}>
+          <div><dt>Last trial collection</dt><dd><CollectionTime value={trial.lastCollectedAt} /></dd></div>
+          <div><dt>Next collection</dt><dd><CollectionTime value={completed ? null : trial.nextCollectionAt} fallback={completed ? "Complete" : "Pending"} /></dd></div>
+          <div><dt>Trial ends</dt><dd><CollectionTime value={trial.endsAt} /></dd></div>
+        </dl>
+      </>}
+      {unavailable && <p className={styles.trackingWarning} role="status">
+        {trial ? "Tracking status could not refresh. Showing the last saved status." : "Tracking status is temporarily unavailable. Rank changes will appear after a saved collection."}
+      </p>}
+      {unavailable && !loading && <button type="button" className={styles.retry}
+        onClick={(event) => { event.stopPropagation(); restartRefresh(); }}>Try again</button>}
+    </aside>
+  );
+}
+
+function trialMatchesSnapshot(trial, data) {
+  return trial && data && trial.area === data.area && validDate(trial.collectedAt) &&
+    Date.parse(trial.collectedAt) === Date.parse(data.collectedAt);
+}
+
+function comparisonIssue(trial, categoryId) {
+  const category = trial?.categories?.find(({ id }) => id === categoryId);
+  const unavailable = category?.rankings?.find((entry) => entry.change === "not_comparable" || entry.comparable === false);
+  if (trial?.comparisonComparable !== false && category?.comparable !== false && !unavailable) return null;
+  const reason = unavailable?.reason || category?.reason || trial?.comparisonReason || "";
+  if (reason === "baseline") return null;
+  return /coverage/i.test(reason) ? "coverage_changed" : "not_comparable";
+}
+
+function rankMovement(trial, data, categoryId, trend, rank) {
+  // A movement belongs to one saved list. Never attach an old comparison to
+  // a newer live snapshot, another search area, or another category's rank.
+  if (!trialMatchesSnapshot(trial, data)) return null;
+  const category = trial.categories?.find(({ id }) => id === categoryId);
+  const entry = category?.rankings?.find((item) => item.title === trend.title && item.rank === rank);
+  if (!entry) return null;
+  const issue = comparisonIssue(trial, categoryId);
+  if (issue) return issue === "coverage_changed"
+    ? { kind: "unavailable", label: "— Coverage changed", description: "Country coverage changed. Rank comparison resumes after two collections with the same country coverage." }
+    : { kind: "unavailable", label: "— No comparison", description: "Rank comparison is unavailable for this collection." };
+  if (entry.change === "baseline") {
+    return { kind: "baseline", label: "— Baseline", description: `First saved ranking: ${rank}. Change will be available after the next collection.` };
+  }
+  if (entry.change === "new" && validDate(trial.comparedCollectedAt)) {
+    return { kind: "new", label: "+ New", description: `New entry at rank ${rank} since the previous collection.` };
+  }
+  if (Number.isInteger(entry.previousRank) && entry.previousRank > 0) {
+    const delta = entry.previousRank - rank;
+    if (delta > 0) return { kind: "up", label: `↑ +${delta} ${delta === 1 ? "rank" : "ranks"}`,
+      description: `Gained ${delta} ${delta === 1 ? "place" : "places"}, from rank ${entry.previousRank} to ${rank}.` };
+    if (delta < 0) return { kind: "down", label: `↓ −${Math.abs(delta)} ${delta === -1 ? "rank" : "ranks"}`,
+      description: `Lost ${Math.abs(delta)} ${delta === -1 ? "place" : "places"}, from rank ${entry.previousRank} to ${rank}.` };
+    return { kind: "stable", label: "= 0 ranks", description: `Unchanged at rank ${rank} since the previous collection.` };
+  }
+  return { kind: "baseline", label: "— Baseline", description: `First saved ranking: ${rank}. Change will be available after the next collection.` };
+}
 
 function categoriesForTrend(trend) {
   // Use Google's classification, not membership in each tab's top 50: a
@@ -117,7 +221,7 @@ function categoriesForTrend(trend) {
 
 export default function GoogleTrendsCategories({ onAvailabilityChange }) {
   const { area, entries } = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
-  const { data, unavailable, loading, failedCoverage } = entries[area] || emptyEntry;
+  const { data, unavailable, loading, failedCoverage, trial, trialUnavailable } = entries[area] || emptyEntry;
   const [selectedId, setSelectedId] = useState(null);
   const [popupTrend, setPopupTrend] = useState(null);
   const tabRefs = useRef(new Map());
@@ -143,10 +247,7 @@ export default function GoogleTrendsCategories({ onAvailabilityChange }) {
     }
   }
 
-  const collectedAt = data ? new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/New_York", month: "short", day: "numeric",
-    hour: "numeric", minute: "2-digit", timeZoneName: "short"
-  }).format(new Date(data.collectedAt)) : null;
+  const collectedAt = data ? collectionDate.format(new Date(data.collectedAt)) : null;
   const trends = (selected?.trends || []).slice(0, 50);
   const sourceUrl = /^https:\/\/trends\.google\.com\//.test(data?.sourceUrl || "")
     ? data.sourceUrl : `https://trends.google.com/trending?geo=${area === "new-york" ? "US-NY" : "US"}&hours=24`;
@@ -179,6 +280,7 @@ export default function GoogleTrendsCategories({ onAvailabilityChange }) {
         {data?.label || areaLabel} · Past {data?.hours || 24} hours · Up to 50 per category
         {area === "new-york" && <span className={styles.areaHint}>The whole state, including New York City.</span>}
       </p>
+      <TrackingStatus data={trial} unavailable={trialUnavailable} loading={loading} />
       {!data && (
         <div className={styles.fallback} role="status">
           <p>{unavailable && !loading
@@ -274,6 +376,15 @@ export default function GoogleTrendsCategories({ onAvailabilityChange }) {
                   ? "Ranked by country count, then combined approximate volume"
                   : "Ranked by approximate search volume"}
               </p>
+              {trialMatchesSnapshot(trial, data) && <p className={styles.rankExplanation}>
+                {comparisonIssue(trial, category.id) === "coverage_changed"
+                  ? "Country coverage changed. Rank comparison resumes after two collections with the same country coverage."
+                  : comparisonIssue(trial, category.id)
+                  ? "Rank comparison is unavailable for this collection."
+                  : validDate(trial.comparedCollectedAt)
+                  ? <>Rank changes compare this area and category with the collection from <CollectionTime value={trial.comparedCollectedAt} />.</>
+                  : "The first saved collection establishes a baseline. Rank changes appear after the next collection."}
+              </p>}
               {trends.length ? (
                 <ol className={styles.list}>
                   {trends.map((trend, index) => {
@@ -281,16 +392,22 @@ export default function GoogleTrendsCategories({ onAvailabilityChange }) {
                     const categoryLabels = memberships.map(({ label }) => label).join(", ") || "Uncategorized";
                     const countryLabels = (trend.countries || []).map(({ label, geo }) => label || geo);
                     const countryCount = trend.countryCount ?? countryLabels.length;
+                    const movement = rankMovement(trial, data, category.id, trend, index + 1);
                     const countriesDescription = international
                       ? ` Appearing in ${countryCount} ${countryCount === 1 ? "country" : "countries"}: ${countryLabels.join(", ")}.` : "";
                     return (
                     <li key={`${trend.title}-${index}`}>
                       <button className={styles.trend} type="button" data-google-trend={trend.title}
-                        aria-label={`${trend.title}. Categories: ${categoryLabels}.${countriesDescription} ${compactNumber.format(trend.volume || 0)} or more ${international ? "combined approximate " : ""}searches. Open related news.`}
+                        aria-label={`Rank ${index + 1}. ${trend.title}. ${movement ? `${movement.description} ` : ""}Categories: ${categoryLabels}.${countriesDescription} ${compactNumber.format(trend.volume || 0)} or more ${international ? "combined approximate " : ""}searches. Open related news.`}
                         onClick={(event) => { event.stopPropagation(); setPopupTrend(trend.title); }}>
                         <span className={styles.rank} aria-hidden="true">{index + 1}</span>
                         <span className={styles.trendContent}>
-                          <span className={styles.trendTitle}>{trend.title}</span>
+                          <span className={styles.titleLine}>
+                            <span className={styles.trendTitle}>{trend.title}</span>
+                            {movement && <span className={`${styles.rankChange} ${styles[`rank_${movement.kind}`]}`} title={movement.description}>
+                              {movement.label}
+                            </span>}
+                          </span>
                           <span className={styles.badges}>
                             {memberships.length ? memberships.map((membership) => (
                               <span key={membership.id} className={`${styles.badge} ${styles[`category_${membership.id}`]}`}>
@@ -319,6 +436,16 @@ export default function GoogleTrendsCategories({ onAvailabilityChange }) {
                   })}
                 </ol>
               ) : <p className={styles.empty}>No trends available in this category for the past {data?.hours || 24} hours.</p>}
+              {trialMatchesSnapshot(trial, data) && trial.comparisonComparable &&
+                trial.categories?.find(({ id }) => id === category.id)?.out?.length > 0 && (
+                <details className={styles.departures}>
+                  <summary>Left this top 50 ({trial.categories.find(({ id }) => id === category.id).out.length})</summary>
+                  <p>These searches were in the previous collection’s top 50. Their current position is unknown.</p>
+                  <ul>{trial.categories.find(({ id }) => id === category.id).out.map((trend) => <li key={trend.title}>
+                    {trend.title} <span>· previously #{trend.previousRank}</span>
+                  </li>)}</ul>
+                </details>
+              )}
             </>
           )}
         </div>
@@ -330,8 +457,9 @@ export default function GoogleTrendsCategories({ onAvailabilityChange }) {
         <button type="button" className={styles.retry}
           onClick={(event) => { event.stopPropagation(); restartRefresh(); }}>Try again</button>
       </div>}
+      <GoogleNewsLiveFeed categoryId={selected?.id || "all"} area={area} trial={trial} loading={loading} unavailable={trialUnavailable} />
     </section>
-    {popupTrend && <GoogleTrendsPopup trend={popupTrend} onClose={() => setPopupTrend(null)} />}
+    {popupTrend && <GoogleTrendsPopup trend={popupTrend} area={area} onClose={() => setPopupTrend(null)} />}
       </>
       )}
     </FullscreenPanel>

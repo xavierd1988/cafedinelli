@@ -2,6 +2,54 @@
 
 This doc describes how the storefront, Google trends popup, YouTube popup, and X tweets popup get their content every morning. Read this whenever something looks stale on the site, or before changing anything in `/api/cron/*` or in `~/pixoo-dashboard/scrape_*.py` on **eye**.
 
+## One-day news and trends experiment
+
+`/api/cron/news-trial` is scheduled every ten minutes on the existing Vercel Pro
+project. It requires the existing `CRON_SECRET` bearer header and starts one
+24-hour trial only inside the explicit arming window in `lib/newsTrialConfig.js`.
+Public reads never start the trial. Redis preserves the start/end deadline across
+deployments; every run checks the deadline before starting source requests.
+There are at most 144 UTC ten-minute buckets, no catch-up burst, a 50-second
+collection budget, and atomic locks/slot claims. Incomplete runs are reported.
+
+Each run collects 21 distinct Google Trends regions (US-NY and the existing
+20-country international sample, sharing the national US source) and eighteen
+Google News category feeds (six categories for each displayed area). Both
+collectors limit upstream concurrency to four. Category news shows at most 50
+real items; an All view deduplicates and combines them. English-language Google
+News uses the US edition; New York and international news are explicit topic
+queries, not a claim to Google search geography or a 20-country news census.
+
+`GET /api/news-trial?area=us|new-york|international` exposes the trial status,
+actual collection timestamps, saved Trends result, same-area/category rank
+changes and the selected area's news feeds. `?report=1` exposes compact run
+records and resource counters, without reading every full historical snapshot.
+Records expire three days after the trial ends. Category news is shared per
+area; visitors do not trigger a new scheduled collection. The completed trial's
+final Trends snapshot remains dated and visible while its records are retained.
+
+Rank badges compare the previous successful top 50 in the same area/category.
+They distinguish baseline, new, stable, up, down and departures. Changing the
+set of available international countries invalidates that comparison. Volume
+changes are separate, approximate rolling-24-hour buckets, not exact searches
+within the ten-minute interval. Google News headlines are not ranked by search
+popularity. Failed fetches retain the original date and are visibly marked.
+
+The related-news popup also uses a ten-minute shared per-keyword/area cache and
+refreshes only while visible. The old daily article cache is accepted only when
+less than ten minutes old. The daily editorial newsletter is not regenerated.
+
+For the final cost report, combine recorded source requests/bytes/durations with
+Vercel's measured invocations, CPU and provisioned-memory duration filtered to
+`/api/cron/news-trial`. Keep the calculated marginal cost distinct from the
+project's billed amount after credits. No paid data vendor is called. After the
+one-day report, remove only the `news-trial` entry from `vercel.json` and deploy;
+keep the product cron and the independent expiration safeguards intact.
+
+Validation: `node scripts/test-news-trial.mjs`, `node scripts/test-news-feeds.mjs`,
+`node scripts/test-news-trial-ui.mjs`, existing API/Trends/refresh tests, and
+`npm run build`. Local live RSS validation collected all eighteen feeds.
+
 ## Google Trends category tabs
 
 The website replaces only the newsletter's Google card with a live past-24-hours

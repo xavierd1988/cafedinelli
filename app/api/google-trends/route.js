@@ -1,84 +1,24 @@
-import {
-  GOOGLE_TRENDS_AREAS, INTERNATIONAL_COUNTRIES, googleTrendsSource,
-  parseGoogleTrendsHtml, aggregateInternationalTrends, internationalCoverage,
-  sufficientInternationalCoverage, groupGoogleTrends
-} from "../../../lib/googleTrends.js";
+import { GOOGLE_TRENDS_AREAS, googleTrendsSource } from "../../../lib/googleTrends.js";
+import { createGoogleTrendsCollector } from "../../../lib/googleTrendsSource.js";
+import { getTrialAreaSnapshot } from "../../../lib/trendsTrial.js";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 60;
 
-const CACHE_MS = 10 * 60 * 1000;
-const countries = new Map();
-const countryRequests = new Map();
-const areas = new Map();
-const areaRequests = new Map();
-
-async function collectCountry(geo) {
-  const previous = countries.get(geo);
-  if (previous?.expiresAt > Date.now()) return previous;
-  if (!countryRequests.has(geo)) {
-    const request = (async () => {
-      const response = await fetch(googleTrendsSource(geo), {
-        cache: "no-store", signal: AbortSignal.timeout(7000),
-        headers: { "Accept": "text/html", "Accept-Language": "en-US,en;q=0.9" }
-      });
-      if (!response.ok) throw new Error(`Google Trends ${geo} HTTP ${response.status}`);
-      const trends = parseGoogleTrendsHtml(await response.text(), geo);
-      const value = { trends, collectedAt: new Date().toISOString(), expiresAt: Date.now() + CACHE_MS };
-      countries.set(geo, value);
-      return value;
-    })().finally(() => countryRequests.delete(geo));
-    countryRequests.set(geo, request);
-  }
-  return countryRequests.get(geo);
-}
-
-async function collectArea(location) {
-  if (location.geo) {
-    const source = await collectCountry(location.geo);
-    return { result: groupGoogleTrends(source.trends, source.collectedAt, { area: location.id }), expiresAt: source.expiresAt };
-  }
-
-  // Bound parallel upstream work; country-level caching also serves US readers.
-  const results = [];
-  let next = 0;
-  async function worker() {
-    while (next < INTERNATIONAL_COUNTRIES.length) {
-      const country = INTERNATIONAL_COUNTRIES[next++];
-      try {
-        const source = await collectCountry(country.geo);
-        results.push({ country, ...source });
-      } catch { /* Coverage below records failures; a later request retries. */ }
-    }
-  }
-  await Promise.all(Array.from({ length: 4 }, worker));
-  results.sort((a, b) => INTERNATIONAL_COUNTRIES.indexOf(a.country) - INTERNATIONAL_COUNTRIES.indexOf(b.country));
-  const coverage = internationalCoverage(results.map(({ country }) => country.geo));
-  if (!sufficientInternationalCoverage(coverage)) {
-    const error = new Error("International coverage is insufficient: at least 12 countries across three regions are required");
-    error.coverage = coverage;
-    throw error;
-  }
-  // Report the oldest actual collection time, never a fresh label on old data.
-  const collectedAt = results.map(({ collectedAt }) => collectedAt).sort()[0];
-  const trends = aggregateInternationalTrends(results);
-  const expiresAt = Math.min(...results.map(({ expiresAt }) => expiresAt), Date.now() + (coverage.complete ? CACHE_MS : 60000));
-  return { result: groupGoogleTrends(trends, collectedAt, { area: location.id, coverage }), expiresAt };
-}
+const collector = createGoogleTrendsCollector();
 
 export async function GET(request) {
   const area = new URL(request?.url || "https://www.dinelliscafe.com/api/google-trends").searchParams.get("area") || "us";
   const location = GOOGLE_TRENDS_AREAS.find(({ id }) => id === area);
   if (!location) return Response.json({ error: "Unknown area. Choose us, new-york or international." }, { status: 400 });
   try {
-    if (!areas.get(area) || areas.get(area).expiresAt <= Date.now()) {
-      if (!areaRequests.has(area)) {
-        areaRequests.set(area, collectArea(location).then((value) => { areas.set(area, value); })
-          .finally(() => areaRequests.delete(area)));
-      }
-      await areaRequests.get(area);
+    // Trial readers share the scheduled snapshot, including the final clearly
+    // dated collection. Opening more tabs never creates more trial collections.
+    const trial = await getTrialAreaSnapshot(area).catch(() => null);
+    if (trial?.result && ["active", "completed"].includes(trial.trial?.status)) {
+      return Response.json(trial.result, { headers: { "Cache-Control": "public, max-age=0, s-maxage=30" } });
     }
-    const cached = areas.get(area);
+    const cached = await collector.getArea(area);
     const remainingSeconds = Math.max(0, Math.floor((cached.expiresAt - Date.now()) / 1000));
     return Response.json(cached.result, {
       headers: { "Cache-Control": `public, max-age=0, s-maxage=${remainingSeconds}, stale-while-revalidate=60` }

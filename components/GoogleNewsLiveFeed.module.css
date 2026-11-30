@@ -1,0 +1,13 @@
+.feed { margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid #cbd5e1; color: #263548; }
+.header { display: flex; align-items: baseline; flex-wrap: wrap; gap: .3rem .8rem; }
+.header h3 { margin: 0; font-size: 1rem; line-height: 1.4; }
+.header span { font-size: .875rem; color: #475569; }
+.updated { margin: .45rem 0 .7rem; color: #475569; font-size: .875rem; line-height: 1.5; }
+.updated strong { color: #92400e; font-weight: 600; }
+.items { padding: 0; margin: 0; list-style: none; }
+.items li { border-top: 1px solid #e2e8f0; padding: .75rem 0; }
+.items a { color: #174ea6; font-size: 1rem; font-weight: 600; line-height: 1.45; text-decoration: none; overflow-wrap: anywhere; }
+.items a:hover { text-decoration: underline; }
+.items a:focus-visible, .more:focus-visible { outline: 2px solid #245ab5; outline-offset: 3px; }
+.items li div { color: #475569; margin-top: .3rem; font-size: .875rem; line-height: 1.4; }
+.more { appearance: none; background: #fff; border: 1px solid #94a3b8; color: #174ea6; border-radius: .4rem; padding: .5rem .75rem; font-size: .875rem; font-weight: 600; cursor: pointer; }

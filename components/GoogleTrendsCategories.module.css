@@ -25,6 +25,17 @@
 .areaPicker select { appearance: none; max-width: 100%; min-height: 40px; padding: 8px 38px 8px 12px; border: 1px solid #cbd7e6; border-radius: 7px; background: #f8faff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23526174' stroke-width='1.8' viewBox='0 0 24 24'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") right 12px center / 16px no-repeat; color: #263b59; font: inherit; font-size: .9375rem; cursor: pointer; }
 .areaPicker select:focus-visible, .rules summary:focus-visible { outline: 3px solid #245ab5; outline-offset: 3px; }
 .areaHint { display: block; margin-top: 3px; }
+.tracking { margin: 0 0 16px; padding: 12px 14px; border: 1px solid #d9e4f2; border-radius: 9px; background: #f8faff; }
+.trackingHeader { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 7px 12px; }
+.trackingHeader h3 { margin: 0; color: #263b59; font-size: .875rem; font-weight: 700; }
+.trackingState { padding: 3px 8px; border: 1px solid #d7dfe9; border-radius: 5px; background: #f0f3f7; color: #475569; font-size: .75rem; font-weight: 650; line-height: 1.4; }
+.trackingActive { border-color: #bdd2f4; background: #eaf1ff; color: #245ab5; }
+.trackingCadence { margin: 5px 0 0; color: #526174; font-size: .8125rem; }
+.trackingTimes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px 16px; margin: 11px 0 0; }
+.trackingTimes div { min-width: 0; }
+.trackingTimes dt { color: #64748b; font-size: .75rem; }
+.trackingTimes dd { margin: 2px 0 0; color: #33465f; font-size: .8125rem; font-weight: 600; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.trackingWarning { margin: 9px 0 0; color: #82550e; font-size: .8125rem; }
 .internationalInfo { margin: 0 0 16px; padding: 12px; border: 1px solid #dce5ef; border-radius: 8px; background: #f8faff; color: #40516a; font-size: .875rem; }
 .coverageSummary { margin: 0; font-weight: 600; }
 .coverageWarning { margin: 8px 0 0; color: #875509; }
@@ -64,12 +75,19 @@
 .section button:focus-visible, .source:focus-visible, .panel:focus-visible { outline: 3px solid #183e7a; outline-offset: 3px; }
 .panel[hidden] { display: none !important; }
 .resultCount { margin: 3px 0 10px; color: #526174; font-size: .875rem; }
+.rankExplanation { margin: -4px 0 12px; color: #526174; font-size: .75rem; line-height: 1.5; }
 .list { margin: 0; padding: 0; list-style: none; }
 .list > li { margin: 0; padding: 0; border-top: 1px solid #e8edf4; }
 .trend { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; min-height: 65px; padding: 12px 5px; border: 0; background: transparent; color: inherit; text-align: left; font: inherit; cursor: pointer; }
 .trend:hover { background: #f3f7ff; }
 .rank { color: #6b7789; font-size: .875rem; font-variant-numeric: tabular-nums; }
 .trendTitle { overflow-wrap: anywhere; font-size: 1rem; font-weight: 600; }
+.titleLine { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 8px; }
+.rankChange { display: inline-flex; flex: 0 0 auto; padding: 2px 6px; border: 1px solid transparent; border-radius: 5px; font-size: .6875rem; font-weight: 700; line-height: 1.5; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.rank_up { border-color: #b8dfc9; background: #e7f5ed; color: #146139; }
+.rank_down { border-color: #efc4c2; background: #fff0ef; color: #a03530; }
+.rank_new { border-color: #d9c8ef; background: #f2ebfc; color: #663c9b; }
+.rank_stable, .rank_baseline, .rank_unavailable { border-color: #dce2ea; background: #f1f4f8; color: #526174; }
 .metrics { display: flex; flex-direction: column; align-items: flex-end; min-width: 66px; font-variant-numeric: tabular-nums; }
 .volume { color: #263b59; font-size: .9375rem; font-weight: 700; white-space: nowrap; }
 .searches { color: #64748b; font-size: .75rem; }
@@ -86,4 +104,14 @@
   .source { font-size: .8125rem; }
   .trend { grid-template-columns: 20px minmax(0, 1fr) auto; gap: 7px; }
   .metrics { min-width: 58px; }
+  .tracking { padding: 11px; }
+  .trackingTimes { grid-template-columns: 1fr; gap: 6px; }
+  .trackingTimes div { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 2px 10px; }
+  .trackingTimes dd { margin: 0; }
 }
+.departures { margin: .8rem 0; padding: .7rem .8rem; border: 1px solid #cbd5e1; border-radius: .5rem; font-size: .875rem; line-height: 1.5; }
+.departures summary { cursor: pointer; color: #475569; font-weight: 600; }
+.departures p { margin: .45rem 0; }
+.departures ul { padding-left: 1.25rem; margin: .4rem 0 0; }
+.departures li { padding: .2rem 0; overflow-wrap: anywhere; }
+.departures li span { color: #64748b; }

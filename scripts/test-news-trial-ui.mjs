@@ -1,0 +1,192 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { compareTrendsSnapshots } from "../lib/trendsTrial.js";
+import { GOOGLE_TRENDS_CATEGORIES } from "../lib/googleTrends.js";
+
+const require = createRequire(import.meta.url);
+const ts = require("typescript");
+const css = { __esModule: true, default: new Proxy({}, { get: (_, name) => String(name) }) };
+const tests = [];
+async function test(name, task) {
+  try { await task(); tests.push({ name, ok: true }); }
+  catch (error) { tests.push({ name, ok: false, error: error.stack }); }
+}
+
+// Evaluate the real client components with a server-renderable fullscreen host
+// and an injected scheduler. Fixtures never enter the production app or API.
+async function loadUi() {
+  let refresh;
+  let interval;
+  let starts = 0;
+  let stops = 0;
+  const feed = await compile("GoogleNewsLiveFeed.jsx");
+  const categories = await compile("GoogleTrendsCategories.jsx", `
+    export const __test = { subscribe, getSnapshot, rankMovement, TrackingStatus,
+      setSnapshot(value) { snapshot = value; } };
+  `);
+  async function compile(file, extra = "") {
+    const source = await readFile(new URL(`../components/${file}`, import.meta.url), "utf8");
+    const compiled = ts.transpileModule(source + extra, {
+      fileName: file, reportDiagnostics: true,
+      compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX,
+        esModuleInterop: true, target: ts.ScriptTarget.ES2022 }
+    });
+    assert.equal(compiled.diagnostics.length, 0, `${file} compiles`);
+    const module = { exports: {} };
+    const moduleRequire = (name) => {
+      if (name === "react") return { ...React, useSyncExternalStore: (_, getSnapshot) => getSnapshot() };
+      if (name.endsWith(".module.css")) return css;
+      if (name === "../lib/googleTrends.js") return { GOOGLE_TRENDS_CATEGORIES };
+      if (name === "../lib/visibleRefresh.js") return {
+        startVisibleRefresh(run, options) {
+          refresh = run; interval = options.intervalMs; starts++;
+          return () => { stops++; };
+        }
+      };
+      if (name === "./FullscreenPanel.jsx") return { __esModule: true,
+        default: ({ children }) => children({ isFullscreen: false, toggleFullscreen() {} }),
+        FullscreenButton: () => null };
+      if (name === "./GoogleNewsLiveFeed.jsx") return feed;
+      if (name === "./GoogleTrendsPopup.jsx") return { __esModule: true, default: () => null };
+      return require(name);
+    };
+    new Function("require", "module", "exports", compiled.outputText)(moduleRequire, module, module.exports);
+    return module.exports;
+  }
+  return { categories, feed, run: (signal) => refresh(signal),
+    schedule: () => ({ interval, starts, stops }) };
+}
+
+const at = "2026-12-01T15:00:00.000Z";
+const beforeAt = "2026-12-01T14:50:00.000Z";
+function snapshot(area = "us", titles = ["Alpha", "Beta"], collectedAt = at, geos = ["US", "FR"]) {
+  return { area, label: area === "us" ? "United States" : area, collectedAt, hours: 24,
+    ...(area === "international" ? { coverage: { included: geos.map((geo) => ({ geo })) } } : {}),
+    categories: ["all", "tech"].map((id) => ({ id, label: id === "all" ? "All" : "Tech", total: titles.length,
+      trends: titles.map((title, i) => ({ title, volume: 1000 - 100 * i, categoryIds: [18] })) })) };
+}
+function response(result, previous = null, extra = {}) {
+  return { area: result.area, result, collectedAt: result.collectedAt,
+    comparedCollectedAt: previous?.collectedAt || null,
+    comparisonComparable: Boolean(previous), comparisonReason: previous ? null : "baseline",
+    categories: compareTrendsSnapshots(result, previous),
+    trial: { status: "active", intervalMinutes: 10, startedAt: beforeAt,
+      lastCollectedAt: at, nextCollectionAt: "2026-12-01T15:10:00.000Z", endsAt: "2026-12-02T14:50:00.000Z" }, ...extra };
+}
+function render(ui, data, trial) {
+  ui.categories.__test.setSnapshot({ area: data.area,
+    entries: { [data.area]: { data, trial, loading: false, unavailable: false, trialUnavailable: false } } });
+  return renderToStaticMarkup(React.createElement(ui.categories.default));
+}
+
+await test("first saved collection displays a baseline, not a failed comparison", async () => {
+  const ui = await loadUi(); const data = snapshot();
+  const html = render(ui, data, response(data));
+  assert.match(html, /— Baseline/); assert.match(html, /first saved collection establishes a baseline/i);
+  assert.doesNotMatch(html, /No comparison|Rank comparison is unavailable/);
+});
+
+await test("real backend comparisons render gains, losses, new entries and unchanged ranks", async () => {
+  const ui = await loadUi();
+  const before = snapshot("us", ["Alpha", "Beta", "Gamma", "Steady"], beforeAt);
+  const data = snapshot("us", ["Beta", "New", "Alpha", "Steady"]);
+  const trial = response(data, before); const html = render(ui, data, trial);
+  for (const label of ["↑ +1 rank", "↓ −2 ranks", "+ New", "= 0 ranks"]) assert.ok(html.includes(label), label);
+  assert.match(html, /Gained 1 place, from rank 2 to 1/);
+  assert.match(html, /New entry at rank 2 since the previous collection/);
+  assert.equal(ui.categories.__test.rankMovement(trial, { ...data, area: "new-york" }, "all", data.categories[0].trends[0], 1), null);
+  assert.equal(ui.categories.__test.rankMovement(trial, { ...data, collectedAt: beforeAt }, "all", data.categories[0].trends[0], 1), null);
+  assert.equal(ui.categories.__test.rankMovement(trial, data, "sports", data.categories[0].trends[0], 1), null);
+});
+
+await test("changed international country coverage suppresses every movement badge", async () => {
+  const ui = await loadUi();
+  const before = snapshot("international", ["Alpha", "Beta"], beforeAt, ["US", "FR"]);
+  const data = snapshot("international", ["Beta", "Alpha"], at, ["US", "CA"]);
+  const trial = response(data, before, { comparisonComparable: false, comparisonReason: "coverage_changed" });
+  const html = render(ui, data, trial);
+  assert.match(html, /— Coverage changed/); assert.match(html, /two collections with the same country coverage/);
+  assert.doesNotMatch(html, /↑ \+|↓ −|\+ New/);
+});
+
+await test("active and completed tracking show truthful collection times", async () => {
+  const ui = await loadUi(); const data = snapshot(); const trial = response(data);
+  const active = render(ui, data, trial);
+  assert.match(active, /Last trial collection/); assert.match(active, /Every 10 minutes/);
+  assert.match(active, /dateTime="2026-12-01T15:10:00.000Z"/);
+  const completed = render(ui, data, { ...trial, trial: { ...trial.trial, status: "completed" } });
+  assert.match(completed, />Completed</); assert.match(completed, />Complete</);
+  assert.doesNotMatch(completed, /dateTime="2026-12-01T15:10:00.000Z"/);
+});
+
+function newsFeeds() {
+  const items = Array.from({ length: 6 }, (_, i) => ({ title: `US headline ${i + 1}`,
+    link: `https://news.google.com/articles/${i}`, source: `Publisher ${i + 1}`, pubDate: beforeAt }));
+  return { us: { label: "Google News · US edition, English", collectedAt: at,
+    categories: [{ id: "all", label: "All", items, collectedAt: at, unavailable: false }] },
+  international: { label: "Google News · International topics, English · US edition", collectedAt: at,
+    categories: [{ id: "all", label: "All", items: [{ ...items[0], title: "International headline" }], collectedAt: at }] } };
+}
+
+await test("integrated news feed labels its edition, publication times and separate measurement", async () => {
+  const ui = await loadUi(); const data = snapshot();
+  const html = render(ui, data, response(data, null, { newsFeeds: newsFeeds() }));
+  assert.match(html, /Latest headlines · All/); assert.match(html, /US edition, English/);
+  assert.match(html, /News collected/); assert.match(html, /Publication times are shown below/);
+  assert.match(html, /News coverage is separate from the Google search ranking/);
+  assert.match(html, /Publisher 1/); assert.match(html, /<time dateTime="2026-12-01T14:50:00.000Z"/);
+  assert.match(html, /US headline 5/); assert.doesNotMatch(html, /US headline 6|International headline/);
+  assert.match(html, /Show 6 headlines/);
+  const international = renderToStaticMarkup(React.createElement(ui.feed.default, { area: "international", trial: { newsFeeds: newsFeeds() } }));
+  assert.match(international, /International topics, English · US edition/);
+  assert.match(international, /International headline/); assert.doesNotMatch(international, /US headline/);
+});
+
+await test("an unavailable news category remains visible even without cached headlines", async () => {
+  const ui = await loadUi(); const feeds = newsFeeds();
+  feeds.us.categories[0] = { ...feeds.us.categories[0], items: [], unavailable: true, collectedAt: null };
+  const html = renderToStaticMarkup(React.createElement(ui.feed.default, { trial: { newsFeeds: feeds } }));
+  assert.match(html, /unavailable|could not|failed/i); assert.ok(html.length > 0);
+});
+
+await test("one shared ten-minute refresh preserves independent sources and rejects stale rank labels", async () => {
+  const ui = await loadUi(); const api = ui.categories.__test;
+  const original = { window: globalThis.window, localStorage: globalThis.localStorage, fetch: globalThis.fetch };
+  globalThis.window = { addEventListener() {}, removeEventListener() {} };
+  globalThis.localStorage = { getItem() { return null; } };
+  const stopFirst = api.subscribe(() => {}); const stopSecond = api.subscribe(() => {});
+  try {
+    assert.deepEqual(ui.schedule(), { interval: 600000, starts: 1, stops: 0 });
+    const data = snapshot(); const trial = response(data); const calls = [];
+    globalThis.fetch = async (url) => {
+      calls.push(url);
+      return url.startsWith("/api/google-trends") ? Response.json({}, { status: 503 }) : Response.json(trial);
+    };
+    await ui.run(new AbortController().signal);
+    assert.equal(calls.length, 2); assert.equal(api.getSnapshot().entries.us.unavailable, false);
+    assert.equal(api.getSnapshot().entries.us.data.collectedAt, data.collectedAt);
+    const newer = { ...data, collectedAt: "2026-12-01T15:11:00.000Z" };
+    globalThis.fetch = async (url) => url.startsWith("/api/google-trends") ? Response.json(newer) : Response.json({}, { status: 503 });
+    await ui.run(new AbortController().signal);
+    const cached = api.getSnapshot().entries.us;
+    assert.equal(cached.trialUnavailable, true); assert.equal(cached.trial.collectedAt, at);
+    assert.equal(cached.data.collectedAt, newer.collectedAt);
+    assert.equal(api.rankMovement(cached.trial, cached.data, "all", data.categories[0].trends[0], 1), null);
+    globalThis.fetch = async () => Response.json({}, { status: 503 });
+    await ui.run(new AbortController().signal);
+    assert.equal(api.getSnapshot().entries.us.data.collectedAt, newer.collectedAt);
+    assert.equal(api.getSnapshot().entries.us.unavailable, true);
+  } finally {
+    stopFirst(); stopSecond(); Object.assign(globalThis, original);
+  }
+  assert.equal(ui.schedule().stops, 1);
+});
+
+for (const result of tests) {
+  console.log(`${result.ok ? "PASS" : "FAIL"} ${result.name}`);
+  if (!result.ok) console.error(result.error);
+}
+if (tests.some(({ ok }) => !ok)) process.exitCode = 1;

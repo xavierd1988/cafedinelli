@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { startVisibleRefresh } from "../lib/visibleRefresh.js";
 
 // =============================================================================
 // GOOGLE TRENDS POPUP — overlay style Google quand on clique un trend
@@ -27,27 +28,35 @@ function timeAgo(pubDate) {
   return `${months}mo ago`;
 }
 
-export default function GoogleTrendsPopup({ trend, onClose }) {
+export default function GoogleTrendsPopup({ trend, area = "us", onClose }) {
   const [items, setItems] = useState(null);
   const [err, setErr] = useState(null);
+  const [collectedAt, setCollectedAt] = useState(null);
+  const [stale, setStale] = useState(false);
 
   useEffect(() => {
-    let cancelled = false;
     setItems(null);
     setErr(null);
-    fetch(`/api/google-news?q=${encodeURIComponent(trend)}`)
-      .then((r) => r.json())
-      .then((d) => {
-        if (cancelled) return;
+    setCollectedAt(null);
+    setStale(false);
+    return startVisibleRefresh(async (signal) => {
+      try {
+        const response = await fetch(`/api/google-news?q=${encodeURIComponent(trend)}&area=${area}`, { cache: "no-store", signal });
+        if (!response.ok) throw new Error("Google News is unavailable");
+        const d = await response.json();
+        if (signal.aborted) return;
         setItems(Array.isArray(d?.items) ? d.items : []);
-      })
-      .catch((e) => {
-        if (cancelled) return;
+        setCollectedAt(d.collectedAt || null);
+        setStale(Boolean(d.stale));
+        setErr(null);
+      } catch (e) {
+        if (signal.aborted) return;
         setErr(e?.message || "network");
-        setItems([]);
-      });
-    return () => { cancelled = true; };
-  }, [trend]);
+        setItems((previous) => previous || []);
+        setStale(true);
+      }
+    }, { intervalMs: 10 * 60 * 1000 });
+  }, [trend, area]);
 
   // Escape pour fermer
   useEffect(() => {
@@ -92,6 +101,12 @@ export default function GoogleTrendsPopup({ trend, onClose }) {
         </div>
 
         <div className="gtp-results">
+          <p className="gtp-freshness">Google News · US edition, English{area === "new-york" ? " · New York topics" : ""}
+            {collectedAt && Number.isFinite(Date.parse(collectedAt)) && <> · Collected {new Intl.DateTimeFormat("en-US", {
+              timeZone: "America/New_York", hour: "numeric", minute: "2-digit", timeZoneName: "short"
+            }).format(new Date(collectedAt))}</>}
+            {stale && " · Showing the last available stories; refresh will retry."}
+          </p>
           {items === null && (
             <div className="gtp-loading">Loading top stories…</div>
           )}
@@ -215,6 +230,7 @@ export default function GoogleTrendsPopup({ trend, onClose }) {
           display: flex;
           flex-direction: column;
         }
+        .gtp-freshness { margin: 0; padding: 10px 20px; font-size: 13px; line-height: 1.5; color: #475569; background: #f8fafc; }
         .gtp-loading, .gtp-empty {
           padding: 40px 20px;
           text-align: center;
