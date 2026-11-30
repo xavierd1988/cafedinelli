@@ -2,6 +2,25 @@
 
 This doc describes how the storefront, Google trends popup, YouTube popup, and X tweets popup get their content every morning. Read this whenever something looks stale on the site, or before changing anything in `/api/cron/*` or in `~/pixoo-dashboard/scrape_*.py` on **eye**.
 
+## Google Trends category tabs
+
+The website replaces only the newsletter's Google card with a live US / past-24-hours
+ranking from `/api/google-trends`. It offers All, News, Sports, Tech, Finance,
+Entertainment and Lifestyle, sorted by approximate search volume, with at most
+50 genuine trends per tab. Short categories show their actual count. Groups use
+Google's category IDs, with the broader News, Entertainment and Lifestyle tabs
+combining related native categories (see `lib/googleTrends.js`).
+
+This section refreshes independently from the daily edition, with its own visible
+collection time and a ten-minute cache. Desktop and mobile share one browser
+request. The original Google card remains visible if the first live fetch fails;
+later refresh failures keep the last snapshot and its timestamp. Clicking a trend
+uses the existing Google News popup and its live RSS fallback. The daily HTML,
+email generation and Eye's existing popup prefetch remain independent.
+
+Validation: `node scripts/test-google-trends.mjs`, the existing newsletter parser
+and visible-refresh tests, and `npm run build`.
+
 ---
 
 ## Big picture

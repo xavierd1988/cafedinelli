@@ -14,6 +14,7 @@ import {
 } from "../lib/analytics.js";
 import TopicPopup from "./TopicPopup.jsx";
 import GoogleTrendsPopup from "./GoogleTrendsPopup.jsx";
+import NewsletterContent from "./NewsletterContent.jsx";
 import XTrendsPopup from "./XTrendsPopup.jsx";
 import TikTokTrendsPopup from "./TikTokTrendsPopup.jsx";
 import YouTubePopup from "./YouTubePopup.jsx";
@@ -900,9 +901,10 @@ export default function PaperPanel() {
       <div className="paper-scroll" onScroll={handlePaperScroll}>
         <div className="paper-scroll-content">
         {newsletter ? (
-          <div
+          <NewsletterContent
             className="paper-newsletter-html"
-            dangerouslySetInnerHTML={{ __html: enrichedNewsletterHtml || newsletter.html }}
+            html={enrichedNewsletterHtml || newsletter.html}
+            onSelectTrend={setGoogleTrend}
             onClick={(e) => {
               // RÈGLES de clic dans la newsletter :
               //   1. Lien Amazon (amazon.com / amzn.to) ou produit Buy-it

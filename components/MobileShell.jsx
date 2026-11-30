@@ -6,6 +6,7 @@ import { isMuted, setMuted, subscribeMuted } from "../lib/sounds.js";
 import { trackEvent, trackSeatTaken } from "../lib/analytics.js";
 import { getNewsletterEdition } from "../lib/newsletterEdition.js";
 import { fetchFreshJson, startVisibleRefresh } from "../lib/visibleRefresh.js";
+import NewsletterContent from "./NewsletterContent.jsx";
 
 const MIKE_MENTION = /(^|[^a-z])mike\b|@mike/i;
 const RECENT_LOCAL_TTL_MS = 6000;
@@ -420,9 +421,9 @@ export default function MobileShell() {
             {edition.dateLabel ? `${edition.dateLabel} • ` : ""}{editionStatus}
           </p>
           {newsletter ? (
-            <div
+            <NewsletterContent
               className="m-newsletter-html"
-              dangerouslySetInnerHTML={{ __html: newsletter.html }}
+              html={newsletter.html}
             />
           ) : null}
         </section>
