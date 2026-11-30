@@ -4,19 +4,48 @@ This doc describes how the storefront, Google trends popup, YouTube popup, and X
 
 ## Google Trends category tabs
 
-The website replaces only the newsletter's Google card with a live US / past-24-hours
-ranking from `/api/google-trends`. It offers All, News, Sports, Tech, Finance,
-Entertainment and Lifestyle, sorted by approximate search volume, with at most
+The website replaces only the newsletter's Google card with a live past-24-hours
+ranking from `/api/google-trends?area=us|new-york|international`. The US default
+covers the entire country; New York means the whole state (`US-NY`), including NYC.
+The area preference is remembered in the browser. It offers All, News, Sports, Tech, Finance,
+Entertainment and Lifestyle, with at most
 50 genuine trends per tab. Short categories show their actual count. Groups use
 Google's category IDs, with the broader News, Entertainment and Lifestyle tabs
 combining related native categories (see `lib/googleTrends.js`).
 
 This section refreshes independently from the daily edition, with its own visible
 collection time and a ten-minute cache. Desktop and mobile share one browser
-request. The original Google card remains visible if the first live fetch fails;
-later refresh failures keep the last snapshot and its timestamp. Clicking a trend
+request and keep independent snapshots per area. The original US Google card is
+only a fallback for the US selection; a regional failure never displays US data
+under a different label. Later refresh failures keep the selected area's last
+snapshot and timestamp. Clicking a trend
 uses the existing Google News popup and its live RSS fallback. The daily HTML,
 email generation and Eye's existing popup prefetch remain independent.
+
+### International ranking rules
+
+International is our disclosed sample, not an official worldwide Google ranking.
+The 20 countries are US, Canada, Mexico, Brazil, Argentina, UK, France, Germany,
+Spain, Italy, India, Japan, South Korea, Indonesia, Australia, South Africa,
+Nigeria, Egypt, Saudi Arabia and Türkiye. Countries and their source links are
+shown in the expandable rules panel, along with actual coverage and failures.
+
+US and New York are ranked by approximate volume. International is ranked first
+by the number of countries where an identical query is trending, then by the
+sum of its approximate country volume buckets; country populations are not
+weighted. Query matching normalizes Unicode, case and spaces only. Translations
+and other wordings remain separate. Each country contributes once; New York is
+not included separately from the US. Categories are the union of Google's
+classifications. Growth percentages are never added together.
+
+Publishing requires at least 12 of 20 countries across at least three of the
+five geographic regions in `lib/googleTrends.js`. A usable partial collection
+lists missing countries and has a one-minute server cache so future requests
+can retry. Below the threshold, the endpoint returns HTTP 503 with coverage,
+not a mislabeled ranking. Fetches are bounded to four concurrent countries,
+with a seven-second timeout each. Per-country and per-area caches have a
+maximum ten-minute lifetime; displayed collection time is the oldest included
+source time. Limits of 50 are applied after aggregation and category filtering.
 
 Validation: `node scripts/test-google-trends.mjs`, the existing newsletter parser
 and visible-refresh tests, and `npm run build`.
