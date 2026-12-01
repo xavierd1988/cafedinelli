@@ -56,19 +56,19 @@ export default function WeatherClock() {
     return () => clearInterval(id);
   }, []);
 
-  // fetch weather once on mount (refreshed every 30 min)
+  // New York is the shared public city for both responsive views. Never ask
+  // for device location, even when the desktop clock is hidden on mobile.
   useEffect(() => {
     let cancelled = false;
+    const abort = new AbortController();
 
-    async function fetchAt(lat, lon) {
+    async function fetchWeather() {
       try {
-        const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true&daily=temperature_2m_max,temperature_2m_min,weathercode&timezone=auto&forecast_days=5&temperature_unit=fahrenheit`;
-        const res = await fetch(url);
+        const url = "https://api.open-meteo.com/v1/forecast?latitude=40.71&longitude=-74.0&current_weather=true&daily=temperature_2m_max,temperature_2m_min,weathercode&timezone=America%2FNew_York&forecast_days=5&temperature_unit=fahrenheit";
+        const res = await fetch(url, { signal: abort.signal });
+        if (!res.ok) throw new Error("Weather unavailable");
         const data = await res.json();
         if (cancelled) return;
-        // Extrait le nom de ville depuis le timezone (ex: "Europe/Paris" → "Paris")
-        const tz = data.timezone || "";
-        const city = tz.split("/").pop()?.replace(/_/g, " ") || "";
         setWeather({
           temp: Math.round(data.current_weather.temperature),
           code: data.current_weather.weathercode,
@@ -76,8 +76,8 @@ export default function WeatherClock() {
           lows: data.daily.temperature_2m_min.map(Math.round),
           codes: data.daily.weathercode,
           dates: data.daily.time,
-          city,
-          timeZone: tz
+          city: "New York",
+          timeZone: "America/New_York"
         });
         setError(null);
       } catch (err) {
@@ -85,24 +85,16 @@ export default function WeatherClock() {
       }
     }
 
-    function locate() {
-      if (!navigator.geolocation) return fetchAt(48.85, 2.35); // Paris
-      navigator.geolocation.getCurrentPosition(
-        (pos) => fetchAt(pos.coords.latitude, pos.coords.longitude),
-        () => fetchAt(48.85, 2.35),
-        { timeout: 8000, maximumAge: 30 * 60 * 1000 }
-      );
-    }
-
-    locate();
-    const refresh = setInterval(locate, 30 * 60 * 1000);
+    fetchWeather();
+    const refresh = setInterval(fetchWeather, 30 * 60 * 1000);
     return () => {
       cancelled = true;
+      abort.abort();
       clearInterval(refresh);
     };
   }, []);
 
-  const { date: dateStr, time: timeStr, day: dayStr } = formatWeatherClock(time, weather?.timeZone);
+  const { date: dateStr, time: timeStr, day: dayStr } = formatWeatherClock(time, weather?.timeZone || "America/New_York");
 
   const current = weather ? lookupWmo(weather.code) : null;
 
@@ -121,7 +113,7 @@ export default function WeatherClock() {
   return (
     <div
       className={`wclock is-draggable${dragging ? " is-dragging" : ""}`}
-      aria-label="Local time and weather"
+      aria-label="New York time and weather"
       data-file="WeatherClock.jsx"
       style={{
         transform: `translate(${offset.x * sceneScale}px, ${offset.y * sceneScale}px) scale(${sceneScale})`,

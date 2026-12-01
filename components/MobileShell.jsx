@@ -60,7 +60,7 @@ export default function MobileShell() {
   // client, donc le poll les redétecterait sinon comme nouveaux.
   const recentLocalRef = useRef(new Map()); // `${nick}|${msg}` → ts
 
-  // Météo (Open-Meteo, géolocalisée, fallback NYC)
+  // Météo de New York (Open-Meteo), sans accès à la position du visiteur.
   const [weather, setWeather] = useState(null);
 
   // Mute du son d'ambiance (chimes seats + Mike). Persistant via localStorage.
@@ -312,37 +312,32 @@ export default function MobileShell() {
     }
   }
 
-  // Météo : géolocation puis fetch Open-Meteo, fallback NYC.
+  // Both responsive views can be mounted. Use a fixed public city so neither
+  // view requests the visitor's current location, including when CSS hides it.
   useEffect(() => {
     let cancelled = false;
-    function fetchAt(lat, lon) {
-      const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current_weather=true&timezone=auto&temperature_unit=fahrenheit`;
-      fetch(url)
-        .then((r) => r.json())
+    const abort = new AbortController();
+    function fetchWeather() {
+      const url = "https://api.open-meteo.com/v1/forecast?latitude=40.71&longitude=-74.0&current_weather=true&timezone=America%2FNew_York&temperature_unit=fahrenheit";
+      fetch(url, { signal: abort.signal })
+        .then((response) => {
+          if (!response.ok) throw new Error("Weather unavailable");
+          return response.json();
+        })
         .then((data) => {
           if (cancelled) return;
           const cw = data?.current_weather;
           if (!cw) return;
-          const tz = data?.timezone || "";
-          const city = tz.split("/").pop()?.replace(/_/g, " ") || "";
           setWeather({
             temp: Math.round(cw.temperature),
             icon: WMO_ICONS[cw.weathercode] || "🌡",
-            city
+            city: "New York"
           });
         })
         .catch(() => {});
     }
-    if (typeof navigator !== "undefined" && navigator.geolocation) {
-      navigator.geolocation.getCurrentPosition(
-        (pos) => fetchAt(pos.coords.latitude, pos.coords.longitude),
-        () => fetchAt(40.71, -74.0), // NYC fallback
-        { timeout: 8000, maximumAge: 30 * 60 * 1000 }
-      );
-    } else {
-      fetchAt(40.71, -74.0);
-    }
-    return () => { cancelled = true; };
+    fetchWeather();
+    return () => { cancelled = true; abort.abort(); };
   }, []);
 
   return (
@@ -387,7 +382,7 @@ export default function MobileShell() {
         </div>
         <div className="m-meta-row">
           {weather && (
-            <div className="m-weather" aria-label="Local weather">
+            <div className="m-weather" aria-label="New York weather">
               <span className="m-weather-icon" aria-hidden="true">{weather.icon}</span>
               <span className="m-weather-temp">{weather.temp}°F</span>
               {weather.city && (

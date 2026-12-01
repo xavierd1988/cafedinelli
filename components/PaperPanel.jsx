@@ -19,6 +19,7 @@ import FullscreenPanel, { FullscreenButton } from "./FullscreenPanel.jsx";
 import XTrendsPopup from "./XTrendsPopup.jsx";
 import TikTokTrendsPopup from "./TikTokTrendsPopup.jsx";
 import YouTubePopup from "./YouTubePopup.jsx";
+import { usePaperViewportFill } from "./usePaperViewportFill.js";
 
 // Heure de réception (ex: "10:42 AM") — pour la ligne meta sous le titre.
 function formatTime(iso) {
@@ -615,6 +616,8 @@ const MIN_WIDTH = 360;
 const MIN_HEIGHT = 280;
 
 export default function PaperPanel() {
+  const [paperElement, setPaperElement] = useState(null);
+  usePaperViewportFill(paperElement);
   const init = getModulePosition("PaperPanel");
   const paperScrollDepthsRef = useRef(new Set());
   const paperScrollLegacy75Ref = useRef(false);
@@ -829,6 +832,7 @@ export default function PaperPanel() {
     <FullscreenPanel title={newsletter?.subject || "Trend digest"}>
     {({ isFullscreen, toggleFullscreen }) => (
     <section
+      ref={setPaperElement}
       data-cafe-newsletter
       className={
         `paper-panel` +

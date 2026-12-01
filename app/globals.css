@@ -113,10 +113,10 @@ button {
     margin: 0 auto;
     padding: 18px 16px calc(104px + env(safe-area-inset-bottom));
     border: 0;
-    border-top: 1px solid rgba(255, 255, 255, 0.08);
+    border-top: 1px solid #e2e8f0;
     border-radius: 0;
-    background: #0a0606;
-    color: rgba(245, 230, 197, 0.48);
+    background: #ffffff;
+    color: #64748b;
     font-size: 11px;
     line-height: 1.6;
     text-align: center;
@@ -125,13 +125,14 @@ button {
     -webkit-backdrop-filter: none;
   }
   .site-legal-footer a {
-    color: rgba(245, 230, 197, 0.68);
+    color: #475569;
   }
 }
 
 .m-shell {
   position: relative;
   min-height: 100vh;
+  min-height: 100dvh;
   background: #0a0606;
   color: #f5e6c5;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
@@ -146,6 +147,7 @@ button {
   position: sticky;
   top: 0;
   padding: 10px 14px;
+  padding-top: max(10px, env(safe-area-inset-top));
   background: rgba(10, 6, 6, 0.96);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
@@ -316,6 +318,10 @@ button {
 /* === CONTENU SCROLLABLE === */
 .m-content {
   /* le scroll appartient à la page, pas au .m-content */
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
 }
 
 .m-section {
@@ -335,15 +341,17 @@ button {
 
 .m-newsletter-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .m-newsletter-heading .m-section-title { flex: 1; min-width: 0; }
-.m-newsletter.is-fullscreen { box-sizing: border-box; min-height: 100%; color: #1f2937; background: #f5f7fb; }
-.m-newsletter.is-fullscreen .m-section-title, .m-newsletter.is-fullscreen .m-empty { color: #475569; }
+.m-newsletter { flex: 1 0 auto; display: flex; flex-direction: column; color: #1f2937; background: #ffffff; }
+.m-newsletter .m-section-title, .m-newsletter .m-empty { color: #475569; }
+.m-newsletter.is-fullscreen { box-sizing: border-box; min-height: 100%; }
 .m-newsletter.is-fullscreen .m-newsletter-heading > button { display: none; }
 
 .m-newsletter-html {
+  flex: 1 0 auto;
   background: #ffffff;
   color: #1a1a1a;
   padding: 14px;
-  border-radius: 6px;
+  border-radius: 0;
   font-size: 14px;
   line-height: 1.5;
   word-wrap: break-word;
@@ -366,7 +374,7 @@ button {
   font-size: 13px; font-weight: 650;
 }
 .m-shop-open:hover { background: rgba(227,166,86,.16); }
-.m-newsletter.is-fullscreen .m-shop-open { color: #805a27; border-color: #cbb18a; background: #f7f1e6; }
+.m-newsletter .m-shop-open { color: #805a27; border-color: #cbb18a; background: #f7f1e6; }
 .m-shop-dialog {
   width: min(660px, calc(100vw - 20px)); max-height: calc(100dvh - 32px);
   padding: 0; border: 1px solid #d8c7aa; border-radius: 20px;
@@ -458,7 +466,8 @@ button {
 
 /* Espace en bas du contenu pour ne pas être caché par la chat-bar fixe */
 .m-bottom-spacer {
-  height: 90px;
+  flex: 0 0 calc(90px + env(safe-area-inset-bottom));
+  background: #ffffff;
 }
 
 /* === COUCHE MONTGOLFIÈRES === */
@@ -7196,10 +7205,12 @@ button {
   z-index: 11;
   display: flex;
   flex-direction: column;
+  min-height: var(--paper-viewport-min-height, 0px);
+  max-height: var(--paper-viewport-min-height, none);
   color: #1f2937;
-  background: #f5f7fb;
-  /* Coins du haut bien arrondis (24px), bas plus discret (14px). */
-  border-radius: 24px 24px 14px 14px;
+  background: #ffffff;
+  /* Le papier garde ses coins supérieurs et se prolonge sous l'écran. */
+  border-radius: 24px 24px 0 0;
   box-shadow:
     0 30px 70px rgba(0, 0, 0, 0.55),
     0 0 0 1px rgba(255, 255, 255, 0.08);
@@ -7209,10 +7220,9 @@ button {
   overflow: visible;
   font-family: "Segoe UI", Inter, system-ui, sans-serif;
 }
-/* Le scroll garde son propre clipping pour ne pas faire déborder le
-   contenu et garder le radius en bas du panel. */
+/* Le scroll garde son propre clipping sans interrompre le papier blanc. */
 .paper-scroll {
-  border-radius: 0 0 14px 14px;
+  border-radius: 0;
 }
 
 .paper-panel.is-resizing {
@@ -7339,6 +7349,7 @@ button {
   width: 100% !important;
   height: 100% !important;
   min-height: 0;
+  max-height: none;
   transform: none !important;
   transition: none;
   will-change: auto;
@@ -7390,9 +7401,14 @@ button {
 /* Zone scrollable */
 .paper-scroll {
   flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
   overflow-y: auto;
   overflow-x: hidden;
   padding: 4px 18px 16px;
+  padding-bottom: max(16px, env(safe-area-inset-bottom));
   scrollbar-width: thin;
   scrollbar-color: rgba(100, 116, 139, 0.4) transparent;
   /* On a besoin de relative pour que .shelf-view (absolute, inset:0)
@@ -7424,6 +7440,10 @@ button {
 /* Wrapper du contenu paper — fade out subtil quand le journal passe en
    shop mode (le contenu s'efface un peu pour laisser respirer l'étagère). */
 .paper-scroll-content {
+  width: 100%;
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
   transition: opacity 520ms ease, transform 520ms ease;
 }
 .paper-scroll-content.is-hidden {
@@ -7800,11 +7820,12 @@ button {
    on laisse les styles inline du mail (couleurs, mise en page) prendre le
    dessus, on garantit juste le fond blanc et que les images ne débordent pas. */
 .paper-newsletter-html {
+  flex: 1 0 auto;
   background: #ffffff;
   color: #1a1a1a;
-  margin: 12px 0;
+  margin: 0;
   padding: 16px;
-  border-radius: 10px;
+  border-radius: 0;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
   line-height: 1.5;
   word-wrap: break-word;
