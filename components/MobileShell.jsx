@@ -6,7 +6,7 @@ import { isMuted, setMuted, subscribeMuted } from "../lib/sounds.js";
 import { trackEvent, trackSeatTaken } from "../lib/analytics.js";
 import { getNewsletterEdition } from "../lib/newsletterEdition.js";
 import { fetchFreshJson, startVisibleRefresh } from "../lib/visibleRefresh.js";
-import NewsletterContent from "./NewsletterContent.jsx";
+import MobileNewsletter from "./MobileNewsletter.jsx";
 import FullscreenPanel, { FullscreenButton } from "./FullscreenPanel.jsx";
 
 const MIKE_MENTION = /(^|[^a-z])mike\b|@mike/i;
@@ -28,6 +28,7 @@ export default function MobileShell() {
   const [nickDraft, setNickDraft] = useState("");
   const [newsletter, setNewsletter] = useState(null);
   const [newsletterLoading, setNewsletterLoading] = useState(true);
+  const [shopOpen, setShopOpen] = useState(false);
   const [editionNow, setEditionNow] = useState(null);
   const [chatDraft, setChatDraft] = useState("");
   const [chatBusy, setChatBusy] = useState(false);
@@ -416,21 +417,19 @@ export default function MobileShell() {
       <main className="m-content">
         <FullscreenPanel title={newsletter?.subject || "Trend digest"}>
         {({ isFullscreen, toggleFullscreen }) => (
-        <section className={`m-section m-newsletter${isFullscreen ? " is-fullscreen" : ""}`}>
+        <section data-cafe-newsletter className={`m-section m-newsletter${isFullscreen ? " is-fullscreen" : ""}`}>
           <div className="m-newsletter-heading">
           <h2 className="m-section-title">
             {newsletter?.subject || "Trend digest"}
           </h2>
+          <button type="button" className="m-shop-open" onClick={() => setShopOpen(true)}>Shop</button>
           <FullscreenButton isFullscreen={isFullscreen} onClick={toggleFullscreen} label="Newsletter" />
           </div>
           <p className="m-empty" role="status">
             {edition.dateLabel ? `${edition.dateLabel} • ` : ""}{editionStatus}
           </p>
           {newsletter ? (
-            <NewsletterContent
-              className="m-newsletter-html"
-              html={newsletter.html}
-            />
+            <MobileNewsletter html={newsletter.html} shopOpen={shopOpen} onShopClose={() => setShopOpen(false)} />
           ) : null}
         </section>
         )}

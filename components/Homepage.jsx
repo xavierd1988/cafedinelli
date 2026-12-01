@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import CafeScene from "./CafeScene.jsx";
 import MobileShell from "./MobileShell.jsx";
+import CafeLinkTarget from "./CafeLinkTarget.jsx";
 import ModuleNameBadge from "./ModuleNameBadge.jsx";
 import { NicknameProvider } from "./NicknameContext.jsx";
 import PositionExporter from "./PositionExporter.jsx";
@@ -69,6 +70,7 @@ export default function Homepage() {
         </div>
         {/* Vue mobile : newsletter / chat / mike empilés. Masquée sur desktop via CSS. */}
         <MobileShell />
+        <CafeLinkTarget />
         <SeatsPoller />
         <SoundManager />
         {/* Pièce secrète plein écran. Reste invisible tant que le hotspot

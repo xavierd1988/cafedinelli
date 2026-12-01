@@ -829,6 +829,7 @@ export default function PaperPanel() {
     <FullscreenPanel title={newsletter?.subject || "Trend digest"}>
     {({ isFullscreen, toggleFullscreen }) => (
     <section
+      data-cafe-newsletter
       className={
         `paper-panel` +
         (resizing ? " is-resizing" : "") +

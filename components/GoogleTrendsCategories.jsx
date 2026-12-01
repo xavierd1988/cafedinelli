@@ -9,6 +9,7 @@ import GoogleNewsLiveFeed from "./GoogleNewsLiveFeed.jsx";
 import styles from "./GoogleTrendsCategories.module.css";
 
 const areas = GOOGLE_TRENDS_AREAS;
+const areaButtonLabels = { "new-york": "New York", california: "California", us: "United States", international: "International" };
 const preferenceKey = "cafe:google-trends:area";
 const retiredAreas = new Map([["los-angeles", "california"], ["new-york-city", "new-york"]]);
 const emptyEntry = {
@@ -17,7 +18,7 @@ const emptyEntry = {
 };
 // One shared selection and refresh for desktop/mobile, with independent caches
 // for each area. A failed regional request must never display another area.
-const initialSnapshot = { area: "us", entries: {} };
+const initialSnapshot = { area: "us", category: "all", entries: {} };
 let snapshot = initialSnapshot;
 const subscribers = new Set();
 let stopRefresh = null;
@@ -37,6 +38,38 @@ function resolveAreaPreference(value) {
 
 function saveAreaPreference(area) {
   try { localStorage.setItem(preferenceKey, area); } catch { /* Private browsing can disable storage. */ }
+}
+
+function urlSelection() {
+  try {
+    const params = new URL(window.location.href).searchParams;
+    const requestedArea = params.get("cafeArea") ?? params.get("area");
+    const migratedArea = retiredAreas.get(requestedArea) || requestedArea;
+    const requestedCategory = params.get("cafeCategory") ?? params.get("category");
+    return {
+      area: areas.some(({ id }) => id === migratedArea) ? migratedArea : null,
+      category: GOOGLE_TRENDS_CATEGORIES.some(({ id }) => id === requestedCategory) ? requestedCategory : null
+    };
+  } catch { return { area: null, category: null }; }
+}
+
+function syncUrlSelection() {
+  try {
+    const url = new URL(window.location.href);
+    url.searchParams.set("cafeArea", snapshot.area);
+    if (snapshot.category && snapshot.category !== "all") url.searchParams.set("cafeCategory", snapshot.category);
+    else url.searchParams.delete("cafeCategory");
+    window.history.replaceState(window.history.state, "", url);
+  } catch { /* The controls also work when history is unavailable. */ }
+}
+
+function selectCategory(value, syncUrl = true) {
+  if (!GOOGLE_TRENDS_CATEGORIES.some(({ id }) => id === value)) return;
+  if (snapshot.category !== value) {
+    snapshot = { ...snapshot, category: value };
+    notifySubscribers();
+  }
+  if (syncUrl) syncUrlSelection();
 }
 
 function validTrendsSnapshot(data, area) {
@@ -99,13 +132,13 @@ function restartRefresh() {
 function selectArea(value, persist = true) {
   const area = resolveAreaPreference(value);
   if (snapshot.area === area) {
-    if (persist && value !== area) saveAreaPreference(area);
+    if (persist) { saveAreaPreference(area); syncUrlSelection(); }
     return;
   }
   stopRefresh?.();
   stopRefresh = null;
   snapshot = { ...snapshot, area };
-  if (persist) saveAreaPreference(area);
+  if (persist) { saveAreaPreference(area); syncUrlSelection(); }
   notifySubscribers();
   beginRefresh();
 }
@@ -115,20 +148,36 @@ function storageChanged(event) {
   const area = resolveAreaPreference(event.newValue);
   if (event.newValue && event.newValue !== area) saveAreaPreference(area);
   selectArea(area, false);
+  syncUrlSelection();
+}
+
+function urlChanged() {
+  const selection = urlSelection();
+  if (selection.category) selectCategory(selection.category, false);
+  if (selection.area) {
+    saveAreaPreference(selection.area);
+    selectArea(selection.area, false);
+  }
 }
 
 function subscribe(listener) {
   subscribers.add(listener);
   if (!preferenceLoaded) {
     preferenceLoaded = true;
+    const selection = urlSelection();
+    let saved = null;
     try {
-      const saved = localStorage.getItem(preferenceKey);
-      const area = resolveAreaPreference(saved);
-      snapshot = { ...snapshot, area };
-      if (saved && saved !== area) saveAreaPreference(area);
+      saved = localStorage.getItem(preferenceKey);
     } catch { /* Keep the US default when storage is unavailable. */ }
+    const area = selection.area || resolveAreaPreference(saved);
+    snapshot = { ...snapshot, area, category: selection.category || "all" };
+    if (selection.area || saved && saved !== area) saveAreaPreference(area);
   }
-  if (subscribers.size === 1) window.addEventListener("storage", storageChanged);
+  if (subscribers.size === 1) {
+    window.addEventListener("storage", storageChanged);
+    window.addEventListener("popstate", urlChanged);
+    window.addEventListener("hashchange", urlChanged);
+  }
   beginRefresh();
   return () => {
     subscribers.delete(listener);
@@ -136,6 +185,8 @@ function subscribe(listener) {
       stopRefresh?.();
       stopRefresh = null;
       window.removeEventListener("storage", storageChanged);
+      window.removeEventListener("popstate", urlChanged);
+      window.removeEventListener("hashchange", urlChanged);
     }
   };
 }
@@ -236,10 +287,9 @@ function categoriesForTrend(trend) {
 }
 
 export default function GoogleTrendsCategories({ onAvailabilityChange }) {
-  const { area, entries } = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  const { area, category: selectedId, entries } = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const { data, unavailable, loading, failedCoverage, trial, trialUnavailable } = entries[area] || emptyEntry;
   const location = areas.find(({ id }) => id === area);
-  const [selectedId, setSelectedId] = useState(null);
   const [popupTrend, setPopupTrend] = useState(null);
   const tabRefs = useRef(new Map());
   const instanceId = useId().replace(/:/g, "");
@@ -257,10 +307,10 @@ export default function GoogleTrendsCategories({ onAvailabilityChange }) {
     // for the US selection. Regional failures never reveal it under NY/World.
     onAvailabilityChange?.(area !== "us" || Boolean(data));
   }, [area, data, onAvailabilityChange]);
-  useEffect(() => { setPopupTrend(null); }, [area]);
+  useEffect(() => { setPopupTrend(null); }, [area, selectedId]);
 
   function selectTab(category, focus = false) {
-    setSelectedId(category.id);
+    selectCategory(category.id);
     if (focus) {
       const tab = tabRefs.current.get(category.id);
       tab?.focus({ preventScroll: true });
@@ -282,7 +332,7 @@ export default function GoogleTrendsCategories({ onAvailabilityChange }) {
     <FullscreenPanel title="Google Trends">
       {({ isFullscreen, toggleFullscreen }) => (
       <>
-    <section className={`${styles.section}${isFullscreen ? ` ${styles.fullscreen}` : ""}`} aria-labelledby={`${instanceId}-heading`} aria-busy={loading}>
+    <section className={`${styles.section}${isFullscreen ? ` ${styles.fullscreen}` : ""}`} data-cafe-google-trends="" aria-labelledby={`${instanceId}-heading`} aria-busy={loading}>
       <header className={styles.header}>
         <h2 id={`${instanceId}-heading`} className={styles.title}>Google Trends</h2>
         <div className={styles.actions}>
@@ -291,12 +341,17 @@ export default function GoogleTrendsCategories({ onAvailabilityChange }) {
         <FullscreenButton isFullscreen={isFullscreen} onClick={toggleFullscreen} label="Google Trends" />
         </div>
       </header>
-      <div className={styles.areaPicker}>
-        <label htmlFor={`${instanceId}-area`}>Search area</label>
-        <select id={`${instanceId}-area`} value={area} aria-describedby={`${instanceId}-area-description`}
-          onChange={(event) => { event.stopPropagation(); selectArea(event.target.value); }}>
-          {areas.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
-        </select>
+      <div className={styles.areaPicker} role="group" aria-labelledby={`${instanceId}-area-label`}
+        aria-describedby={`${instanceId}-area-description`}>
+        <span id={`${instanceId}-area-label`} className={styles.areaLabel}>Search area</span>
+        {areas.map((option) => <button key={option.id} type="button" data-trends-area={option.id}
+          className={`${styles.areaButton}${area === option.id ? ` ${styles.activeArea}` : ""}`}
+          aria-label={option.label} aria-pressed={area === option.id}
+          onPointerDown={(event) => event.stopPropagation()}
+          onClick={(event) => { event.stopPropagation(); selectArea(option.id); }}>
+          <span className={styles.areaCheck} aria-hidden="true">{area === option.id ? "✓" : ""}</span>
+          <span>{areaButtonLabels[option.id] || option.label}</span>
+        </button>)}
       </div>
       <p id={`${instanceId}-area-description`} className={styles.subtitle}>
         {data?.label || areaLabel} · Past {data?.hours || 24} hours · Up to 50 per category

@@ -24,7 +24,7 @@ async function loadUi() {
   let stops = 0;
   const feed = await compile("GoogleNewsLiveFeed.jsx");
   const categories = await compile("GoogleTrendsCategories.jsx", `
-    export const __test = { subscribe, selectArea, getSnapshot, rankMovement, TrackingStatus,
+    export const __test = { subscribe, selectArea, selectCategory, getSnapshot, rankMovement, TrackingStatus,
       setSnapshot(value) { snapshot = value; } };
   `);
   async function compile(file, extra = "") {
@@ -86,18 +86,21 @@ await test("California uses its own state source, hint and saved ranking", async
   const ui = await loadUi(); const data = snapshot("california", ["California trend"]);
   data.label = "California";
   const html = render(ui, data, response(data));
-  assert.match(html, /<option value="california" selected="">California<\/option>/);
+  assert.match(html, /<button[^>]*data-trends-area="california"[^>]*aria-pressed="true"/);
   assert.match(html, /The whole state\./);
   assert.match(html, /href="https:\/\/trends.google.com\/trending\?geo=US-CA&amp;/);
   assert.match(html, /California trend/); assert.match(html, /— Baseline/);
   assert.doesNotMatch(html, /trending\?geo=US&amp;/);
 });
 
-await test("the area selector contains only states, United States and International", async () => {
+await test("all four areas are direct accessible buttons with one active choice and no menu", async () => {
   const ui = await loadUi(); const data = snapshot();
   const html = render(ui, data, response(data));
-  const areaChoices = [...html.matchAll(/<option value="([^"]+)"/g)].map((match) => match[1]);
+  const areaChoices = [...html.matchAll(/data-trends-area="([^"]+)"/g)].map((match) => match[1]);
   assert.deepEqual(areaChoices, ["new-york", "california", "us", "international"]);
+  assert.equal([...html.matchAll(/aria-pressed="true"/g)].length, 1);
+  assert.match(html, /role="group"[^>]*aria-labelledby="[^"]+-area-label"/);
+  assert.doesNotMatch(html, /<select|<option/);
   assert.doesNotMatch(html, /Los Angeles|New York City|los-angeles|new-york-city|Open Google Trends Explore/);
 });
 
@@ -294,6 +297,91 @@ await test("cross-tab city preference migration avoids removed requests and sync
   } finally {
     stop(); Object.assign(globalThis, original);
   }
+});
+
+function browserLocation(url) {
+  const listeners = new Map();
+  const location = { href: url };
+  const history = { state: { retained: true }, replacements: [],
+    replaceState(state, title, next) { this.state = state; location.href = String(next); this.replacements.push(location.href); } };
+  return { listeners, window: { location, history,
+    addEventListener(name, listener) { listeners.set(name, listener); },
+    removeEventListener(name) { listeners.delete(name); } } };
+}
+
+await test("app URL area and category win before the first shared fetch without an initial US request", async () => {
+  const ui = await loadUi(); const api = ui.categories.__test;
+  const original = { window: globalThis.window, localStorage: globalThis.localStorage, fetch: globalThis.fetch };
+  const browser = browserLocation("https://www.dinelliscafe.com/?cafeArea=new-york&cafeCategory=finance#google-trends");
+  const calls = []; const writes = [];
+  globalThis.window = browser.window;
+  globalThis.localStorage = { getItem() { return "california"; }, setItem(key, value) { writes.push([key, value]); } };
+  globalThis.fetch = async (url) => {
+    calls.push(url);
+    const area = new URL(url, "https://example.test").searchParams.get("area");
+    const data = snapshot(area);
+    data.categories.push({ ...data.categories[0], id: "finance", label: "Finance" });
+    return Response.json(url.startsWith("/api/google-trends") ? data : response(data));
+  };
+  const stopFirst = api.subscribe(() => {}); const stopSecond = api.subscribe(() => {});
+  try {
+    assert.equal(api.getSnapshot().area, "new-york"); assert.equal(api.getSnapshot().category, "finance");
+    assert.deepEqual(ui.schedule(), { interval: 600000, starts: 1, stops: 0 });
+    await ui.run(new AbortController().signal);
+    assert.deepEqual(calls, ["/api/google-trends?area=new-york", "/api/news-trial?area=new-york"]);
+    assert.deepEqual(writes, [["cafe:google-trends:area", "new-york"]]);
+    const html = renderToStaticMarkup(React.createElement(ui.categories.default));
+    assert.match(html, /data-trends-area="new-york"[^>]*aria-pressed="true"/);
+    assert.match(html, /id="[^"]+-tab-finance"[^>]*aria-selected="true"/);
+    assert.match(html, /data-cafe-google-trends=""/);
+    const before = ui.schedule();
+    api.selectCategory("tech");
+    assert.deepEqual(ui.schedule(), before, "switching an already loaded category needs no source fetch");
+    assert.equal(new URL(browser.window.location.href).searchParams.get("cafeCategory"), "tech");
+    assert.equal(new URL(browser.window.location.href).hash, "#google-trends");
+    api.selectArea("california");
+    assert.equal(api.getSnapshot().area, "california");
+    assert.equal(new URL(browser.window.location.href).searchParams.get("cafeArea"), "california");
+    assert.deepEqual(ui.schedule(), { interval: 600000, starts: 2, stops: 1 });
+    api.selectArea("california");
+    assert.deepEqual(ui.schedule(), { interval: 600000, starts: 2, stops: 1 }, "tapping the selected button does not restart its request");
+    assert.ok(api.getSnapshot().entries["new-york"].data, "the previous area keeps its own cached snapshot");
+    assert.deepEqual(browser.window.history.state, { retained: true });
+  } finally { stopFirst(); stopSecond(); Object.assign(globalThis, original); }
+  assert.equal(browser.listeners.size, 0);
+});
+
+await test("URL navigation updates both views once and invalid URL choices preserve saved preferences", async () => {
+  const original = { window: globalThis.window, localStorage: globalThis.localStorage, fetch: globalThis.fetch };
+  try {
+    const ui = await loadUi(); const api = ui.categories.__test;
+    const browser = browserLocation("https://www.dinelliscafe.com/?cafeArea=invalid&cafeCategory=invalid#newsletter");
+    globalThis.window = browser.window;
+    globalThis.localStorage = { getItem() { return "california"; }, setItem() {} };
+    globalThis.fetch = async (url) => {
+      const area = new URL(url, "https://example.test").searchParams.get("area"); const data = snapshot(area);
+      return Response.json(url.startsWith("/api/google-trends") ? data : response(data));
+    };
+    const stop = api.subscribe(() => {});
+    try {
+      assert.equal(api.getSnapshot().area, "california"); assert.equal(api.getSnapshot().category, "all");
+      browser.window.location.href = "https://www.dinelliscafe.com/?area=new-york&category=tech#google-trends";
+      browser.listeners.get("popstate")();
+      assert.equal(api.getSnapshot().area, "new-york"); assert.equal(api.getSnapshot().category, "tech");
+      assert.deepEqual(ui.schedule(), { interval: 600000, starts: 2, stops: 1 });
+      browser.listeners.get("hashchange")();
+      assert.deepEqual(ui.schedule(), { interval: 600000, starts: 2, stops: 1 }, "duplicate URL notifications do not restart refreshes");
+      await ui.run(new AbortController().signal);
+      assert.equal(api.getSnapshot().entries["new-york"].data.area, "new-york");
+    } finally { stop(); }
+    const blocked = await loadUi();
+    globalThis.window = browserLocation("https://www.dinelliscafe.com/?cafeArea=international&cafeCategory=sports#google-trends").window;
+    globalThis.localStorage = { getItem() { throw new Error("Storage blocked"); }, setItem() { throw new Error("Storage blocked"); } };
+    const unsubscribe = blocked.categories.__test.subscribe(() => {});
+    assert.equal(blocked.categories.__test.getSnapshot().area, "international");
+    assert.equal(blocked.categories.__test.getSnapshot().category, "sports");
+    unsubscribe();
+  } finally { Object.assign(globalThis, original); }
 });
 
 for (const result of tests) {
