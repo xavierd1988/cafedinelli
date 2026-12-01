@@ -22,9 +22,11 @@ async function loadUi() {
   let interval;
   let starts = 0;
   let stops = 0;
+  const popups = [];
   const feed = await compile("GoogleNewsLiveFeed.jsx");
   const categories = await compile("GoogleTrendsCategories.jsx", `
     export const __test = { subscribe, selectArea, selectCategory, getSnapshot, rankMovement, TrackingStatus,
+      claimUrlTrend, dismissUrlTrend,
       setSnapshot(value) { snapshot = value; } };
   `);
   async function compile(file, extra = "") {
@@ -50,13 +52,16 @@ async function loadUi() {
         default: ({ children }) => children({ isFullscreen: false, toggleFullscreen() {} }),
         FullscreenButton: () => null };
       if (name === "./GoogleNewsLiveFeed.jsx") return feed;
-      if (name === "./GoogleTrendsPopup.jsx") return { __esModule: true, default: () => null };
+      if (name === "./GoogleTrendsPopup.jsx") return { __esModule: true, default: (props) => {
+        popups.push(props);
+        return React.createElement("div", { "data-popup-trend": props.trend, "data-popup-area": props.area });
+      } };
       return require(name);
     };
     new Function("require", "module", "exports", compiled.outputText)(moduleRequire, module, module.exports);
     return module.exports;
   }
-  return { categories, feed, run: (signal) => refresh(signal),
+  return { categories, feed, popups, run: (signal) => refresh(signal),
     schedule: () => ({ interval, starts, stops }) };
 }
 
@@ -381,6 +386,104 @@ await test("URL navigation updates both views once and invalid URL choices prese
     assert.equal(blocked.categories.__test.getSnapshot().area, "international");
     assert.equal(blocked.categories.__test.getSnapshot().category, "sports");
     unsubscribe();
+  } finally { Object.assign(globalThis, original); }
+});
+
+await test("a widget trend opens once in the visible New York finance view with the exact decoded keyword", async () => {
+  const ui = await loadUi(); const api = ui.categories.__test;
+  const original = { window: globalThis.window, localStorage: globalThis.localStorage, fetch: globalThis.fetch };
+  const keyword = "Café & taux + marché / 纽约";
+  const url = new URL("https://www.dinelliscafe.com/?cafeArea=new-york&cafeCategory=finance#google-trends");
+  url.searchParams.set("cafeTrend", keyword);
+  const browser = browserLocation(url.href); const calls = [];
+  globalThis.window = browser.window;
+  globalThis.localStorage = { getItem() { return "california"; }, setItem() {} };
+  globalThis.fetch = async (request) => {
+    calls.push(request); const data = snapshot("new-york");
+    data.categories.push({ ...data.categories[0], id: "finance", label: "Finance" });
+    return Response.json(request.startsWith("/api/google-trends") ? data : response(data));
+  };
+  const stopFirst = api.subscribe(() => {}); const stopSecond = api.subscribe(() => {});
+  try {
+    const intent = api.getSnapshot().urlTrend;
+    assert.equal(intent.trend, keyword); assert.equal(intent.area, "new-york"); assert.equal(intent.category, "finance");
+    assert.equal(api.getSnapshot().area, "new-york"); assert.equal(api.getSnapshot().category, "finance");
+    await ui.run(new AbortController().signal);
+    assert.deepEqual(calls, ["/api/google-trends?area=new-york", "/api/news-trial?area=new-york"]);
+    let html = renderToStaticMarkup(React.createElement(ui.categories.default));
+    const owner = html.match(/<section[^>]*aria-labelledby="([^"]+)-heading"/)[1];
+    assert.equal(api.claimUrlTrend(intent.id, "hidden-desktop", { getClientRects: () => [], getBoundingClientRect: () => ({ width: 0 }) }), false);
+    assert.equal(api.claimUrlTrend(intent.id, owner, { getClientRects: () => [{}], getBoundingClientRect: () => ({ width: 320 }) }), true);
+    assert.equal(api.claimUrlTrend(intent.id, "other-instance", { getClientRects: () => [{}], getBoundingClientRect: () => ({ width: 320 }) }), false);
+    html = renderToStaticMarkup(React.createElement(ui.categories.default));
+    assert.match(html, /id="[^"]+-tab-finance"[^>]*aria-selected="true"/);
+    assert.equal(ui.popups.at(-1).trend, keyword); assert.equal(ui.popups.at(-1).area, "new-york");
+    const consumed = api.getSnapshot().urlTrend;
+    browser.listeners.get("hashchange")(); browser.listeners.get("popstate")();
+    await ui.run(new AbortController().signal);
+    assert.equal(api.getSnapshot().urlTrend, consumed, "polling and duplicate URL events retain one claimed intention");
+    assert.ok(calls.every((request) => request.endsWith("area=new-york")));
+    assert.deepEqual(ui.schedule(), { interval: 600000, starts: 1, stops: 0 });
+  } finally { stopFirst(); stopSecond(); Object.assign(globalThis, original); }
+});
+
+await test("closing a linked popup removes only cafeTrend and a subsequent identical widget link can open again", async () => {
+  const ui = await loadUi(); const api = ui.categories.__test;
+  const original = { window: globalThis.window, localStorage: globalThis.localStorage, fetch: globalThis.fetch };
+  const url = new URL("https://www.dinelliscafe.com/?cafeArea=new-york&cafeCategory=finance&keep=public#google-trends");
+  url.searchParams.set("cafeTrend", "social security benefits"); const originalLink = url.href;
+  const browser = browserLocation(originalLink);
+  globalThis.window = browser.window; globalThis.localStorage = { getItem() { return "us"; }, setItem() {} };
+  globalThis.fetch = async (request) => {
+    const data = snapshot("new-york"); return Response.json(request.startsWith("/api/google-trends") ? data : response(data));
+  };
+  const stop = api.subscribe(() => {});
+  try {
+    const firstId = api.getSnapshot().urlTrend.id;
+    let html = renderToStaticMarkup(React.createElement(ui.categories.default));
+    const owner = html.match(/<section[^>]*aria-labelledby="([^"]+)-heading"/)[1];
+    api.claimUrlTrend(firstId, owner, { getClientRects: () => [{}], getBoundingClientRect: () => ({ width: 320 }) });
+    renderToStaticMarkup(React.createElement(ui.categories.default));
+    ui.popups.at(-1).onClose();
+    assert.equal(api.getSnapshot().urlTrend, null);
+    const closed = new URL(browser.window.location.href);
+    assert.equal(closed.searchParams.has("cafeTrend"), false); assert.equal(closed.searchParams.get("keep"), "public");
+    assert.equal(closed.searchParams.get("cafeArea"), "new-york"); assert.equal(closed.searchParams.get("cafeCategory"), "finance");
+    assert.equal(closed.hash, "#google-trends");
+    browser.listeners.get("hashchange")(); await ui.run(new AbortController().signal);
+    assert.equal(api.getSnapshot().urlTrend, null);
+    const count = ui.popups.length; renderToStaticMarkup(React.createElement(ui.categories.default)); assert.equal(ui.popups.length, count);
+    browser.window.location.href = originalLink; browser.listeners.get("popstate")();
+    assert.ok(api.getSnapshot().urlTrend.id > firstId); assert.equal(api.getSnapshot().urlTrend.trend, "social security benefits");
+    browser.window.location.href = originalLink.replace("#google-trends", "#newsletter"); browser.listeners.get("hashchange")();
+    assert.equal(api.getSnapshot().urlTrend, null); assert.equal(new URL(browser.window.location.href).searchParams.has("cafeTrend"), false);
+  } finally { stop(); Object.assign(globalThis, original); }
+});
+
+await test("missing, oversized, duplicate or control-character cafeTrend values never create a popup", async () => {
+  const original = { window: globalThis.window, localStorage: globalThis.localStorage };
+  try {
+    const cases = [null, "", "   ", "x".repeat(201), "line\nbreak", "tab\tbreak", "bad\u0000value", "bad\u007fvalue", "bad\u0085value"];
+    for (const keyword of cases) {
+      const ui = await loadUi(); const api = ui.categories.__test;
+      const url = new URL("https://www.dinelliscafe.com/?cafeArea=new-york&cafeCategory=finance#google-trends");
+      if (keyword !== null) url.searchParams.set("cafeTrend", keyword);
+      globalThis.window = browserLocation(url.href).window;
+      globalThis.localStorage = { getItem() { return "california"; }, setItem() {} };
+      const stop = api.subscribe(() => {});
+      assert.equal(api.getSnapshot().urlTrend, null, JSON.stringify(keyword)); assert.equal(api.getSnapshot().area, "new-york");
+      stop();
+    }
+    for (const query of ["cafeArea=unknown&cafeCategory=finance&cafeTrend=valid", "cafeArea=los-angeles&cafeTrend=valid", "cafeArea=new-york-city&cafeTrend=valid", "cafeArea=new-york&cafeCategory=unknown&cafeTrend=valid", "cafeArea=new-york&cafeTrend=first&cafeTrend=second"]) {
+      const ui = await loadUi(); const api = ui.categories.__test;
+      globalThis.window = browserLocation(`https://www.dinelliscafe.com/?${query}#google-trends`).window;
+      const stop = api.subscribe(() => {}); assert.equal(api.getSnapshot().urlTrend, null, query); stop();
+    }
+    const boundary = await loadUi(); const url = new URL("https://www.dinelliscafe.com/?cafeArea=california#google-trends");
+    url.searchParams.set("cafeTrend", "x".repeat(200)); globalThis.window = browserLocation(url.href).window;
+    const stop = boundary.categories.__test.subscribe(() => {});
+    assert.equal(boundary.categories.__test.getSnapshot().urlTrend.trend.length, 200);
+    assert.equal(boundary.categories.__test.getSnapshot().urlTrend.category, "all"); stop();
   } finally { Object.assign(globalThis, original); }
 });
 
