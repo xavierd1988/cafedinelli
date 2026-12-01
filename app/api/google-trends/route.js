@@ -10,7 +10,11 @@ const collector = createGoogleTrendsCollector();
 export async function GET(request) {
   const area = new URL(request?.url || "https://www.dinelliscafe.com/api/google-trends").searchParams.get("area") || "us";
   const location = GOOGLE_TRENDS_AREAS.find(({ id }) => id === area);
-  if (!location) return Response.json({ error: "Unknown area. Choose us, new-york or international." }, { status: 400 });
+  if (!location) return Response.json({ error: "Unknown Google Trends area." }, { status: 400 });
+  if (location.trendingSupported === false) return Response.json({ area, label: location.label, geo: location.geo,
+    trendingSupported: false, error: location.unavailableMessage, sourceUrl: location.sourceUrl }, {
+    status: 501, headers: { "Cache-Control": "public, max-age=0, s-maxage=3600" }
+  });
   try {
     // Trial readers share the scheduled snapshot, including the final clearly
     // dated collection. Opening more tabs never creates more trial collections.

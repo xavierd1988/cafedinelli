@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { compareTrendsSnapshots } from "../lib/trendsTrial.js";
-import { GOOGLE_TRENDS_CATEGORIES } from "../lib/googleTrends.js";
+import * as googleTrends from "../lib/googleTrends.js";
 
 const require = createRequire(import.meta.url);
 const ts = require("typescript");
@@ -24,7 +24,7 @@ async function loadUi() {
   let stops = 0;
   const feed = await compile("GoogleNewsLiveFeed.jsx");
   const categories = await compile("GoogleTrendsCategories.jsx", `
-    export const __test = { subscribe, getSnapshot, rankMovement, TrackingStatus,
+    export const __test = { subscribe, selectArea, getSnapshot, rankMovement, TrackingStatus,
       setSnapshot(value) { snapshot = value; } };
   `);
   async function compile(file, extra = "") {
@@ -39,7 +39,7 @@ async function loadUi() {
     const moduleRequire = (name) => {
       if (name === "react") return { ...React, useSyncExternalStore: (_, getSnapshot) => getSnapshot() };
       if (name.endsWith(".module.css")) return css;
-      if (name === "../lib/googleTrends.js") return { GOOGLE_TRENDS_CATEGORIES };
+      if (name === "../lib/googleTrends.js") return googleTrends;
       if (name === "../lib/visibleRefresh.js") return {
         startVisibleRefresh(run, options) {
           refresh = run; interval = options.intervalMs; starts++;
@@ -81,6 +81,32 @@ function render(ui, data, trial) {
     entries: { [data.area]: { data, trial, loading: false, unavailable: false, trialUnavailable: false } } });
   return renderToStaticMarkup(React.createElement(ui.categories.default));
 }
+
+await test("California uses its own state source, hint and saved ranking", async () => {
+  const ui = await loadUi(); const data = snapshot("california", ["California trend"]);
+  data.label = "California";
+  const html = render(ui, data, response(data));
+  assert.match(html, /<option value="california" selected="">California<\/option>/);
+  assert.match(html, /The whole state, including Los Angeles/);
+  assert.match(html, /href="https:\/\/trends.google.com\/trending\?geo=US-CA&amp;/);
+  assert.match(html, /California trend/); assert.match(html, /— Baseline/);
+  assert.doesNotMatch(html, /trending\?geo=US&amp;/);
+});
+
+await test("Los Angeles explains the unsupported metro source without displaying another ranking", async () => {
+  const ui = await loadUi();
+  const data = snapshot("los-angeles", ["Must never appear"]);
+  data.sourceUrl = "https://trends.google.com/trending?geo=US&hours=24";
+  const html = render(ui, data, response(data));
+  assert.match(html, /<option value="los-angeles" selected="">Los Angeles metro<\/option>/);
+  assert.match(html, /Google does not publish a Trending Now ranking for this metro area/);
+  assert.match(html, /Metropolitan area, not the whole state/);
+  assert.match(html, /Open Google Trends Explore/);
+  assert.match(html, /href="https:\/\/trends.google.com\/trends\/explore\?geo=US-CA-803&amp;date=now%201-d"/);
+  assert.match(html, />View California<\/button>/);
+  assert.doesNotMatch(html, /Must never appear|Try again|Up to 50 per category|trending\?geo=US&amp;/);
+  assert.match(html, /24-hour tracking trial/); assert.match(html, />Active</);
+});
 
 await test("first saved collection displays a baseline, not a failed comparison", async () => {
   const ui = await loadUi(); const data = snapshot();
@@ -183,6 +209,35 @@ await test("one shared ten-minute refresh preserves independent sources and reje
     stopFirst(); stopSecond(); Object.assign(globalThis, original);
   }
   assert.equal(ui.schedule().stops, 1);
+});
+
+await test("new area preferences keep independent caches and Los Angeles skips Trending Now fetches", async () => {
+  const ui = await loadUi(); const api = ui.categories.__test;
+  const original = { window: globalThis.window, localStorage: globalThis.localStorage, fetch: globalThis.fetch };
+  const writes = [];
+  globalThis.window = { addEventListener() {}, removeEventListener() {} };
+  globalThis.localStorage = { getItem() { return "california"; }, setItem(key, value) { writes.push([key, value]); } };
+  const stop = api.subscribe(() => {});
+  try {
+    assert.equal(api.getSnapshot().area, "california", "restore the saved California preference");
+    const california = snapshot("california", ["California trend"]);
+    globalThis.fetch = async (url) => Response.json(url.startsWith("/api/google-trends") ? california : response(california));
+    await ui.run(new AbortController().signal);
+    api.selectArea("los-angeles");
+    const calls = [];
+    const losAngeles = snapshot("los-angeles", ["Invalid metro ranking"]);
+    globalThis.fetch = async (url) => { calls.push(url); return Response.json(response(losAngeles)); };
+    await ui.run(new AbortController().signal);
+    assert.deepEqual(calls, ["/api/news-trial?area=los-angeles"], "unsupported metro requests only trial status");
+    assert.equal(api.getSnapshot().entries["los-angeles"].data, null, "reject a ranking even if an API incorrectly supplied one");
+    assert.equal(api.getSnapshot().entries["los-angeles"].trial.trial.endsAt, response(california).trial.endsAt, "keep the active trial deadline");
+    assert.equal(api.getSnapshot().area, "los-angeles", "never switch automatically to California");
+    api.selectArea("california");
+    assert.equal(api.getSnapshot().entries.california.data.categories[0].trends[0].title, "California trend");
+    assert.deepEqual(writes.map(([, value]) => value), ["los-angeles", "california"]);
+  } finally {
+    stop(); Object.assign(globalThis, original);
+  }
 });
 
 for (const result of tests) {

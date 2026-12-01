@@ -33,12 +33,13 @@ try {
     return new Response(rss(encodeURIComponent(new URL(url).pathname + new URL(url).search)));
   };
   const first = await collectGoogleNewsFeeds({ redis, onFetch: (event) => events.push(event) });
-  assert.equal(count, 18, "Six category feeds for each of three views");
-  assert.equal(events.length, 18);
+  assert.equal(count, 24, "Six category feeds for each of four supported views");
+  assert.equal(events.length, 24);
   assert.ok(events.every(({ ok, responseBytes }) => ok && responseBytes > 0));
   assert.ok(maximum <= 4);
-  assert.equal(first.summary.feeds, 18);
-  for (const area of ["us", "new-york", "international"]) {
+  assert.equal(first.summary.feeds, 24);
+  assert.equal(first.feeds["los-angeles"], undefined, "No fake metro collection");
+  for (const area of ["us", "new-york", "california", "international"]) {
     assert.equal(first.feeds[area].categories.length, 7);
     assert.match(first.feeds[area].label, /US edition|US edition, English/);
     assert.equal(first.feeds[area].categories[0].id, "all");
@@ -67,8 +68,10 @@ try {
     return new Response(`<script>AF_initDataCallback({key:'ds:0',hash:'2',data:${JSON.stringify([null, [row]])},sideChannel:{}});</script>`);
   };
   const snapshots = await collectGoogleTrendsSnapshots({ onFetch: (event) => events.push(event) });
-  assert.equal(count, 21);
-  assert.equal(events.length, 21);
+  assert.equal(count, 22);
+  assert.equal(events.length, 22);
+  assert.equal(snapshots["los-angeles"], undefined);
+  assert.equal(snapshots.california.result.geo, "US-CA");
   assert.ok(maximum <= 4);
   assert.equal(snapshots.international.result.coverage.included.length, 20);
   count = 0;

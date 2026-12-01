@@ -1,6 +1,7 @@
 import { getNewsTrialStatus, getNewsTrialReport, startNewsTrial } from "../../../lib/trendsTrial.js";
 import { getTrialNewsFeeds } from "../../../lib/googleNewsFeeds.js";
 import { NEWS_TRIAL_CONFIG } from "../../../lib/newsTrialConfig.js";
+import { GOOGLE_TRENDS_AREAS } from "../../../lib/googleTrends.js";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
@@ -8,7 +9,7 @@ const headers = { "Cache-Control": "no-store" };
 
 export async function GET(request) {
   const area = new URL(request.url).searchParams.get("area") || "us";
-  if (!["us", "new-york", "international"].includes(area)) {
+  if (!GOOGLE_TRENDS_AREAS.some(({ id }) => id === area)) {
     return Response.json({ error: "invalid area" }, { status: 400, headers });
   }
   try {

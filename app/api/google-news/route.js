@@ -11,6 +11,7 @@
 import { getCachedGoogleNews, findNewsForKeyword } from "../../../lib/googleNewsStore.js";
 import { getRedis } from "../../../lib/redis.js";
 import { createHash } from "node:crypto";
+import { GOOGLE_TRENDS_AREAS } from "../../../lib/googleTrends.js";
 
 export const dynamic = "force-dynamic";
 const FRESH_MS = 10 * 60 * 1000;
@@ -40,7 +41,10 @@ function pickTag(itemXml, tag) {
 }
 
 async function fetchLiveRss(q, area) {
-  const query = area === "new-york" ? `(${q}) ("New York" OR NYC)` : q;
+  const context = area === "new-york" ? '("New York" OR NYC)'
+    : area === "california" ? '(California OR "Los Angeles" OR "San Francisco" OR "San Diego")'
+    : area === "los-angeles" ? '("Los Angeles" OR "Los Angeles County")' : "";
+  const query = context ? `(${q}) ${context}` : q;
   const rssUrl =
     `https://news.google.com/rss/search?q=${encodeURIComponent(query)}` +
     `&hl=en-US&gl=US&ceid=US:en`;
@@ -81,7 +85,7 @@ export async function GET(request) {
   const url = new URL(request.url);
   const q = (url.searchParams.get("q") || "").trim().slice(0, 200);
   const area = url.searchParams.get("area") || "us";
-  if (!["us", "new-york", "international"].includes(area)) return Response.json({ error: "invalid area" }, { status: 400 });
+  if (!GOOGLE_TRENDS_AREAS.some(({ id }) => id === area)) return Response.json({ error: "invalid area" }, { status: 400 });
   if (!q) {
     return Response.json({ error: "missing q" }, { status: 400 });
   }

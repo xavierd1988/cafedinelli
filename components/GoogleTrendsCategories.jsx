@@ -2,17 +2,13 @@
 
 import { useEffect, useId, useRef, useState, useSyncExternalStore } from "react";
 import { startVisibleRefresh } from "../lib/visibleRefresh.js";
-import { GOOGLE_TRENDS_CATEGORIES } from "../lib/googleTrends.js";
+import { GOOGLE_TRENDS_AREAS, GOOGLE_TRENDS_CATEGORIES, googleTrendsSource } from "../lib/googleTrends.js";
 import FullscreenPanel, { FullscreenButton } from "./FullscreenPanel.jsx";
 import GoogleTrendsPopup from "./GoogleTrendsPopup.jsx";
 import GoogleNewsLiveFeed from "./GoogleNewsLiveFeed.jsx";
 import styles from "./GoogleTrendsCategories.module.css";
 
-const areas = [
-  { id: "new-york", label: "New York State" },
-  { id: "us", label: "United States" },
-  { id: "international", label: "International" }
-];
+const areas = GOOGLE_TRENDS_AREAS;
 const preferenceKey = "cafe:google-trends:area";
 const emptyEntry = {
   data: null, unavailable: false, loading: false, failedCoverage: null,
@@ -34,7 +30,9 @@ function updateEntry(area, next) {
 }
 
 function validTrendsSnapshot(data, area) {
-  return data?.area === area && Array.isArray(data.categories) && data.categories.length > 0 &&
+  const location = areas.find(({ id }) => id === area);
+  return location && location.trendingSupported !== false && data?.area === area &&
+    Array.isArray(data.categories) && data.categories.length > 0 &&
     data.categories.every((category) => typeof category.id === "string" &&
       typeof category.label === "string" && Array.isArray(category.trends)) &&
     Number.isFinite(Date.parse(data.collectedAt));
@@ -44,8 +42,11 @@ function beginRefresh() {
   if (stopRefresh || !subscribers.size) return;
   stopRefresh = startVisibleRefresh(async (signal) => {
     const area = snapshot.area;
+    const location = areas.find(({ id }) => id === area);
     updateEntry(area, { ...(snapshot.entries[area] || emptyEntry), loading: true });
     const results = await Promise.allSettled([(async () => {
+      // Explore-only areas have no Trending Now source to collect or retry.
+      if (location?.trendingSupported === false) return null;
       const response = await fetch(`/api/google-trends?area=${area}`, { cache: "no-store", signal });
       const data = await response.json();
       if (!response.ok) {
@@ -221,14 +222,18 @@ function categoriesForTrend(trend) {
 
 export default function GoogleTrendsCategories({ onAvailabilityChange }) {
   const { area, entries } = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
-  const { data, unavailable, loading, failedCoverage, trial, trialUnavailable } = entries[area] || emptyEntry;
+  const { data: cachedData, unavailable, loading, failedCoverage, trial, trialUnavailable } = entries[area] || emptyEntry;
+  const location = areas.find(({ id }) => id === area);
+  const unsupported = location?.trendingSupported === false;
+  const data = unsupported ? null : cachedData;
   const [selectedId, setSelectedId] = useState(null);
   const [popupTrend, setPopupTrend] = useState(null);
   const tabRefs = useRef(new Map());
   const instanceId = useId().replace(/:/g, "");
   const categories = data?.categories || [];
   const selected = categories.find((category) => category.id === selectedId) || categories[0];
-  const areaLabel = areas.find(({ id }) => id === area)?.label || "United States";
+  const areaLabel = location?.label || "United States";
+  const areaHint = location?.hint;
   const international = area === "international";
 
   useEffect(() => {
@@ -249,8 +254,9 @@ export default function GoogleTrendsCategories({ onAvailabilityChange }) {
 
   const collectedAt = data ? collectionDate.format(new Date(data.collectedAt)) : null;
   const trends = (selected?.trends || []).slice(0, 50);
+  const configuredSource = location?.sourceUrl || (location?.geo ? googleTrendsSource(location.geo) : null);
   const sourceUrl = /^https:\/\/trends\.google\.com\//.test(data?.sourceUrl || "")
-    ? data.sourceUrl : `https://trends.google.com/trending?geo=${area === "new-york" ? "US-NY" : "US"}&hours=24`;
+    ? data.sourceUrl : configuredSource;
   const coverage = data?.coverage;
   const requestedCountries = coverage?.requested || [];
   const includedCountries = coverage?.included || [];
@@ -264,8 +270,8 @@ export default function GoogleTrendsCategories({ onAvailabilityChange }) {
       <header className={styles.header}>
         <h2 id={`${instanceId}-heading`} className={styles.title}>Google Trends</h2>
         <div className={styles.actions}>
-        {!international && <a className={styles.source} href={sourceUrl} target="_blank" rel="noopener noreferrer"
-          onClick={(event) => event.stopPropagation()}>View source</a>}
+        {!international && sourceUrl && <a className={styles.source} href={sourceUrl} target="_blank" rel="noopener noreferrer"
+          onClick={(event) => event.stopPropagation()}>{unsupported ? "Open Google Trends Explore" : "View source"}</a>}
         <FullscreenButton isFullscreen={isFullscreen} onClick={toggleFullscreen} label="Google Trends" />
         </div>
       </header>
@@ -277,11 +283,17 @@ export default function GoogleTrendsCategories({ onAvailabilityChange }) {
         </select>
       </div>
       <p id={`${instanceId}-area-description`} className={styles.subtitle}>
-        {data?.label || areaLabel} · Past {data?.hours || 24} hours · Up to 50 per category
-        {area === "new-york" && <span className={styles.areaHint}>The whole state, including New York City.</span>}
+        {data?.label || areaLabel}{!unsupported && <> · Past {data?.hours || 24} hours · Up to 50 per category</>}
+        {areaHint && <span className={styles.areaHint}>{areaHint}</span>}
       </p>
       <TrackingStatus data={trial} unavailable={trialUnavailable} loading={loading} />
-      {!data && (
+      {unsupported && <div className={styles.fallback} role="status">
+        <p>{location.unavailableMessage}</p>
+        <p>Explore search interest for this metro area, or view California’s statewide ranking.</p>
+        <button type="button" className={styles.retry}
+          onClick={(event) => { event.stopPropagation(); selectArea("california"); }}>View California</button>
+      </div>}
+      {!data && !unsupported && (
         <div className={styles.fallback} role="status">
           <p>{unavailable && !loading
             ? `Live Google Trends for ${areaLabel} are temporarily unavailable.`

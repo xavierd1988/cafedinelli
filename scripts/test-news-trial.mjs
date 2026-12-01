@@ -2,8 +2,10 @@ import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import { compareTrendsSnapshots, startNewsTrial, runNewsTrial, getNewsTrialStatus, getTrialAreaSnapshot, getNewsTrialReport } from "../lib/trendsTrial.js";
 import { createTrendsTrialStore, TRIAL_AREAS, TRIAL_DURATION_MS, TRIAL_INTERVAL_MS, TRIAL_HISTORY_MS } from "../lib/trendsTrialStore.js";
+import { GOOGLE_TRENDS_AREAS, GOOGLE_TRENDS_CATEGORIES } from "../lib/googleTrends.js";
 
 const clone = (value) => structuredClone(value);
+const expectedNewsFeeds = TRIAL_AREAS.length * GOOGLE_TRENDS_CATEGORIES.filter(({ id }) => id !== "all").length;
 function memoryStore() {
   const state = { trial: null, summary: null, latest: {}, slots: new Map(), lock: null };
   return {
@@ -100,7 +102,7 @@ await test("a slot is collected once, parallel invocations share a lock, and met
   };
   const first = runNewsTrial({ store, now, collectSnapshots, collectNews: async ({ onFetch }) => {
     onFetch({ ok: true, status: 200, responseBytes: 1000, durationMs: 5 });
-    return { summary: { feeds: 18, totalItems: 90 }, feeds: { secret: "not in trial history" } };
+    return { summary: { feeds: expectedNewsFeeds, totalItems: 90 }, feeds: { secret: "not in trial history" } };
   } });
   // Wait for the first caller to enter its injected source, without timers.
   while (!release || !store.state.summary.collections.attempted) await Promise.resolve();
@@ -113,7 +115,7 @@ await test("a slot is collected once, parallel invocations share a lock, and met
   assert.equal(status.metrics.fetchCount, 2); assert.equal(status.metrics.responseBytes, 4000);
   assert.equal(status.metrics.fetchDurationMs, 15); assert.equal(status.sources.googleNews.fetchCount, 1);
   assert.deepEqual(status.metrics.fetchStatusCounts, { 200: 2 });
-  assert.deepEqual(status.newsSummary, { feeds: 18, attemptedFeeds: 0, totalItems: 90 });
+  assert.deepEqual(status.newsSummary, { feeds: expectedNewsFeeds, attemptedFeeds: 0, expectedFeeds: expectedNewsFeeds, totalItems: 90 });
   assert.deepEqual(status.newsFeeds, { us: feed });
   assert.ok(!JSON.stringify(store.state.slots.get(0)).includes("not in trial history"));
   assert.ok(status.categories[0].rankings.every((row) => row.change === "baseline"));
@@ -137,6 +139,65 @@ await test("missed ticks are skipped and movement uses previous successful same-
   const international = await getNewsTrialStatus({ store, now, area: "international" });
   assert.equal(international.comparisonComparable, false);
   assert.equal(international.comparisonReason, "coverage_changed");
+});
+
+await test("California joins an existing trial with a local baseline and preserves its original end and history", async () => {
+  assert.ok(TRIAL_AREAS.includes("california"));
+  assert.equal(TRIAL_AREAS.length, 4); assert.equal(expectedNewsFeeds, 24);
+  const store = memoryStore(); let at = 1_800_000_000_000; const now = () => at;
+  await startNewsTrial({ store, now });
+  const originalTrial = clone(store.state.trial);
+  // Represent the already persisted three-area experiment before California
+  // was introduced. Its successful record remains successful and immutable.
+  const legacySnapshots = snapshots(at, ["Beta", "Alpha"]);
+  delete legacySnapshots.california;
+  store.state.latest = Object.fromEntries(Object.entries(legacySnapshots).map(([area, { result }]) => [area, {
+    result, collectedAt: result.collectedAt, comparedCollectedAt: null,
+    categories: compareTrendsSnapshots(result, null), comparisonComparable: false, comparisonReason: "baseline"
+  }]));
+  Object.assign(store.state.summary, { lastAttemptedSlot: 0, lastCollectedAt: new Date(at).toISOString() });
+  Object.assign(store.state.summary.collections, { attempted: 1, completed: 1, succeeded: 1 });
+  store.state.slots.set(0, { slot: 0, status: "finished", outcome: "success", snapshots: clone(store.state.latest) });
+  const originalReport = clone((await getNewsTrialReport({ store, now })).report[0]);
+  at += TRIAL_INTERVAL_MS;
+  const firstCalifornia = snapshots(at, ["Alpha", "Beta"]);
+  firstCalifornia["los-angeles"] = { result: result("los-angeles", ["Fabricated metro"], at) };
+  const collected = await runNewsTrial({ store, now, collectSnapshots: async () => firstCalifornia,
+    collectNews: async () => ({ summary: { feeds: 24, attemptedFeeds: 24, totalItems: 90 } }) });
+  assert.equal(collected.outcome, "success");
+  assert.deepEqual(store.state.trial, originalTrial);
+  assert.equal(collected.collections.succeeded, 2);
+  assert.deepEqual((await getNewsTrialReport({ store, now })).report[0], originalReport);
+  let california = await getNewsTrialStatus({ store, now, area: "california" });
+  assert.ok(california.categories[0].rankings.every(({ change }) => change === "baseline"));
+  assert.equal(california.comparedCollectedAt, null);
+  assert.equal(california.newsSummary.expectedFeeds, 24);
+  assert.ok(!store.state.latest["los-angeles"]);
+  assert.ok(!collected.lastErrors.some(({ area }) => area === "los-angeles"));
+  at += TRIAL_INTERVAL_MS;
+  await runNewsTrial({ store, now, collectSnapshots: async () => snapshots(at, ["Beta", "Alpha"]) });
+  california = await getNewsTrialStatus({ store, now, area: "california" });
+  assert.deepEqual(california.categories[0].rankings.map(({ change }) => change), ["up", "down"]);
+  assert.equal(california.comparedCollectedAt, new Date(at - TRIAL_INTERVAL_MS).toISOString());
+  assert.deepEqual(store.state.trial, originalTrial);
+});
+
+await test("Los Angeles is an unsupported read-only view and never contributes a trial area", async () => {
+  assert.ok(!TRIAL_AREAS.includes("los-angeles"));
+  const store = memoryStore(); const at = 1_800_000_000_000; const now = () => at;
+  await startNewsTrial({ store, now });
+  await runNewsTrial({ store, now, collectSnapshots: async () => snapshots(at) });
+  const before = clone({ trial: store.state.trial, summary: store.state.summary, latest: store.state.latest, slots: store.state.slots });
+  let newsReads = 0;
+  const status = await getNewsTrialStatus({ store, now, area: "los-angeles", getNewsFeeds: async () => { newsReads++; return {}; } });
+  assert.equal(status.unsupported, true); assert.equal(status.geo, "US-CA-803");
+  assert.equal(status.trial.status, "active"); assert.equal(status.trial.id, store.state.trial.id);
+  assert.equal(status.result, null); assert.deepEqual(status.categories, []); assert.deepEqual(status.newsFeeds, {});
+  assert.equal(status.comparisonComparable, false); assert.equal(status.comparisonReason, "unsupported_area");
+  assert.equal(await getTrialAreaSnapshot("los-angeles", { store, now }), null);
+  assert.equal(newsReads, 0);
+  assert.deepEqual({ trial: store.state.trial, summary: store.state.summary, latest: store.state.latest, slots: store.state.slots }, before);
+  await assert.rejects(getNewsTrialStatus({ store, now, area: "unknown" }), RangeError);
 });
 
 await test("partial source failures retain last good snapshots and sanitize errors", async () => {
@@ -181,7 +242,7 @@ await test("invalid snapshot times are rejected and RSS data from before the tri
   collected.us.result.collectedAt = new Date(at + 1).toISOString();
   collected["new-york"].result.collectedAt = new Date(at - 1).toISOString();
   const run = await runNewsTrial({ store, now, collectSnapshots: async () => collected,
-    collectNews: async () => ({ summary: { feeds: 17, attemptedFeeds: 18, totalItems: 50 } }) });
+    collectNews: async () => ({ summary: { feeds: expectedNewsFeeds - 1, attemptedFeeds: expectedNewsFeeds, totalItems: 50 } }) });
   assert.equal(run.outcome, "partial");
   assert.equal(run.lastErrors.filter(({ code }) => code === "invalid_timestamp").length, 2);
   assert.ok(run.lastErrors.some(({ code }) => code === "partial_news_feeds"));
@@ -303,7 +364,7 @@ async function loadRoute(relative, method, mocks) {
 
 await test("public GET cannot activate trial and routes fail closed without a secret", async () => {
   let starts = 0; let runs = 0;
-  const mocks = { getNewsTrialStatus: async () => ({ trial: { status: "not_started" } }),
+  const mocks = { GOOGLE_TRENDS_AREAS, getNewsTrialStatus: async () => ({ trial: { status: "not_started" } }),
     getNewsTrialReport: async () => ({ report: [{ slot: 0 }] }),
     getTrialNewsFeeds: async () => ({}), NEWS_TRIAL_CONFIG: { id: "fixture", armedUntil: "2099-01-01" },
     startNewsTrial: async () => { starts++; return { created: true }; },
@@ -311,6 +372,8 @@ await test("public GET cannot activate trial and routes fail closed without a se
     collectGoogleTrendsSnapshots() {}, collectGoogleNewsFeeds() {} };
   const get = await loadRoute("app/api/news-trial/route.js", "GET", mocks);
   assert.equal((await get(new Request("https://example.invalid/api/news-trial"))).status, 200);
+  assert.equal((await get(new Request("https://example.invalid/api/news-trial?area=california"))).status, 200);
+  assert.equal((await get(new Request("https://example.invalid/api/news-trial?area=los-angeles"))).status, 200);
   assert.deepEqual(await (await get(new Request("https://example.invalid/api/news-trial?report=1"))).json(), { report: [{ slot: 0 }] });
   assert.equal((await get(new Request("https://example.invalid/api/news-trial?area=elsewhere"))).status, 400);
   assert.equal(starts, 0);

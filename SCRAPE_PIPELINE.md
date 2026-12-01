@@ -12,12 +12,14 @@ deployments; every run checks the deadline before starting source requests.
 There are at most 144 UTC ten-minute buckets, no catch-up burst, a 50-second
 collection budget, and atomic locks/slot claims. Incomplete runs are reported.
 
-Each run collects 21 distinct Google Trends regions (US-NY and the existing
-20-country international sample, sharing the national US source) and eighteen
-Google News category feeds (six categories for each displayed area). Both
+Each run now collects 22 distinct Google Trends regions (US-NY, US-CA and the
+existing 20-country international sample, sharing the national US source) and
+24 Google News category feeds (six categories for each supported area). California
+was added after the original trial began; its first saved collection is a new
+baseline and does not reset the trial's deadline or earlier counters. Both
 collectors limit upstream concurrency to four. Category news shows at most 50
 real items; an All view deduplicates and combines them. English-language Google
-News uses the US edition; New York and international news are explicit topic
+News uses the US edition; New York, California and international news are explicit topic
 queries, not a claim to Google search geography or a 20-country news census.
 
 `GET /api/news-trial?area=us|new-york|international` exposes the trial status,
@@ -27,6 +29,12 @@ records and resource counters, without reading every full historical snapshot.
 Records expire three days after the trial ends. Category news is shared per
 area; visitors do not trigger a new scheduled collection. The completed trial's
 final Trends snapshot remains dated and visible while its records are retained.
+
+Los Angeles metro is present in the selector as a clearly unsupported Trending
+Now view with a Google Trends Explore metro link and an explicit California
+button. Google returned national US rows when asked for `US-CA-803`; the strict
+geography parser rejects them. There is no invented metro ranking, automatic
+state/national fallback, or scheduled Los Angeles collection.
 
 Rank badges compare the previous successful top 50 in the same area/category.
 They distinguish baseline, new, stable, up, down and departures. Changing the
@@ -48,13 +56,16 @@ keep the product cron and the independent expiration safeguards intact.
 
 Validation: `node scripts/test-news-trial.mjs`, `node scripts/test-news-feeds.mjs`,
 `node scripts/test-news-trial-ui.mjs`, existing API/Trends/refresh tests, and
-`npm run build`. Local live RSS validation collected all eighteen feeds.
+`npm run build`. Local live RSS validation collected all eighteen original feeds;
+native California Trending Now data was checked before extending the trial.
 
 ## Google Trends category tabs
 
 The website replaces only the newsletter's Google card with a live past-24-hours
-ranking from `/api/google-trends?area=us|new-york|international`. The US default
+ranking from `/api/google-trends?area=us|new-york|california|international`. The US default
 covers the entire country; New York means the whole state (`US-NY`), including NYC.
+California is the whole state (`US-CA`), including Los Angeles. Los Angeles metro
+has an Explore link but no Trending Now discovery ranking in the current source.
 The area preference is remembered in the browser. It offers All, News, Sports, Tech, Finance,
 Entertainment and Lifestyle, with at most
 50 genuine trends per tab. Short categories show their actual count. Groups use

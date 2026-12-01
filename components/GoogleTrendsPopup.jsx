@@ -101,7 +101,8 @@ export default function GoogleTrendsPopup({ trend, area = "us", onClose }) {
         </div>
 
         <div className="gtp-results">
-          <p className="gtp-freshness">Google News · US edition, English{area === "new-york" ? " · New York topics" : ""}
+          <p className="gtp-freshness">Google News · US edition, English{area === "new-york" ? " · New York topics"
+            : area === "california" ? " · California topics" : area === "los-angeles" ? " · Los Angeles topics" : ""}
             {collectedAt && Number.isFinite(Date.parse(collectedAt)) && <> · Collected {new Intl.DateTimeFormat("en-US", {
               timeZone: "America/New_York", hour: "numeric", minute: "2-digit", timeZoneName: "short"
             }).format(new Date(collectedAt))}</>}

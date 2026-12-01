@@ -49,6 +49,14 @@ const nyGrouped = groupGoogleTrends(ny, grouped.collectedAt, { area: "new-york" 
 assert.equal(nyGrouped.geo, "US-NY");
 assert.equal(nyGrouped.label, "New York State");
 assert.match(nyGrouped.sourceUrl, /geo=US-NY/);
+const caTrends = parseGoogleTrendsHtml(html([row("California only", 1000, [18], "US-CA"), row("US fallback", 90000, [17])]), "US-CA");
+assert.deepEqual(caTrends.map(({ title }) => title), ["California only"]);
+const caGrouped = groupGoogleTrends(caTrends, grouped.collectedAt, { area: "california" });
+assert.equal(caGrouped.geo, "US-CA");
+assert.equal(caGrouped.label, "California");
+assert.match(caGrouped.sourceUrl, /geo=US-CA/);
+assert.throws(() => parseGoogleTrendsHtml(html([row("US fallback", 1000, [17])]), "US-CA-803"), "Reject silent national fallback for LA");
+assert.throws(() => groupGoogleTrends(trends, grouped.collectedAt, { area: "los-angeles" }), "Unsupported metro cannot produce a ranking");
 assert.throws(() => groupGoogleTrends(trends, grouped.collectedAt, { area: "worldwide" }));
 const large = parseGoogleTrendsHtml(html(Array.from({ length: 65 }, (_, n) => row(`Sport ${n}`, n + 1, [17]))));
 const capped = groupGoogleTrends(large, grouped.collectedAt).categories.find((c) => c.id === "sports");
@@ -84,7 +92,8 @@ assert.ok(international[0].countries.every(({ sourceUrl, geo }) => new URL(sourc
 assert.equal(INTERNATIONAL_COUNTRIES.length, 20);
 assert.equal(new Set(INTERNATIONAL_COUNTRIES.map(({ geo }) => geo)).size, 20);
 assert.ok(!INTERNATIONAL_COUNTRIES.some(({ geo }) => geo === "US-NY"), "Do not double-count the state and national US source");
-assert.deepEqual(GOOGLE_TRENDS_AREAS.map(({ id }) => id), ["new-york", "us", "international"]);
+assert.deepEqual(GOOGLE_TRENDS_AREAS.map(({ id }) => id), ["new-york", "california", "los-angeles", "us", "international"]);
+assert.equal(GOOGLE_TRENDS_AREAS.find(({ id }) => id === "los-angeles").trendingSupported, false);
 const coverage = internationalCoverage([...INTERNATIONAL_COUNTRIES.slice(0, 12).map(({ geo }) => geo), "US", "NOT-A-COUNTRY"]);
 assert.equal(coverage.included.length, 12);
 assert.equal(coverage.unavailable.length, 8);
@@ -113,7 +122,7 @@ function mockCountries({ available = new Set(INTERNATIONAL_COUNTRIES.map(({ geo 
     maximum = Math.max(maximum, active);
     if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
     active--;
-    if (geo !== "US-NY" && !available.has(geo)) return new Response("Rate limited", { status: 429 });
+    if (!["US-NY", "US-CA"].includes(geo) && !available.has(geo)) return new Response("Rate limited", { status: 429 });
     return new Response(html([row("Shared global story", 100, [18], geo), row(`${geo} only`, 50, [17], geo)]));
   };
   return { maximum: () => maximum };
@@ -121,10 +130,11 @@ function mockCountries({ available = new Set(INTERNATIONAL_COUNTRIES.map(({ geo 
 try {
   const state = mockCountries({ delay: 2 });
   const route = await freshRoute("area-cache");
-  const responses = await Promise.all([route.GET(), route.GET(request("us")), route.GET(request("new-york")), route.GET(request("new-york"))]);
+  const responses = await Promise.all([route.GET(), route.GET(request("us")), route.GET(request("new-york")), route.GET(request("new-york")), route.GET(request("california"))]);
   assert.ok(responses.every(({ status }) => status === 200));
   assert.equal(calls.get("US"), 1, "Concurrent US readers share one upstream request");
   assert.equal(calls.get("US-NY"), 1, "Concurrent state readers share a separate state request");
+  assert.equal(calls.get("US-CA"), 1, "California has its own native state source");
   const usBody = await responses[0].json();
   const nyBody = await responses[2].json();
   assert.equal(usBody.geo, "US");
@@ -134,7 +144,7 @@ try {
   assert.ok(nyBody.categories[0].trends.some(({ title }) => title === "US-NY only"));
   await route.GET(request("us"));
   await route.GET(request("new-york"));
-  assert.equal(calls.size, 2, "Warm area requests do not refetch");
+  assert.equal(calls.size, 3, "Warm area requests do not refetch");
   const internationalResponses = await Promise.all([route.GET(request("international")), route.GET(request("international")), route.GET(request("us"))]);
   assert.ok(internationalResponses.every(({ status }) => status === 200));
   const body = await internationalResponses[0].json();
@@ -142,7 +152,7 @@ try {
   assert.equal(body.coverage.complete, true);
   assert.equal(body.categories[0].trends[0].countryCount, 20);
   assert.equal(body.categories[0].trends[0].volume, 2000);
-  assert.equal(calls.size, 21, "International uses 20 countries plus the independently requested state");
+  assert.equal(calls.size, 22, "International uses 20 countries plus independently requested NY and California");
   assert.ok([...calls.values()].every((count) => count === 1), "Area requests share per-country cache and in-flight requests");
   assert.ok(state.maximum() <= 4, "International upstream concurrency stays bounded");
 
@@ -159,6 +169,13 @@ try {
   for (const area of ["worldwide", "US-NY", "https://example.com"]) {
     assert.equal((await invalidRoute.GET(request(area))).status, 400);
   }
+  const unsupportedLA = await invalidRoute.GET(request("los-angeles"));
+  assert.equal(unsupportedLA.status, 501);
+  const laBody = await unsupportedLA.json();
+  assert.equal(laBody.geo, "US-CA-803");
+  assert.equal(laBody.trendingSupported, false);
+  assert.match(laBody.sourceUrl, /explore.*US-CA-803/);
+  assert.equal(laBody.categories, undefined);
   assert.equal(invalidFetches, 0);
 
   globalThis.fetch = async () => new Response(html([row("US fallback", 1000, [17])]));
