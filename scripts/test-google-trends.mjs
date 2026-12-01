@@ -38,7 +38,7 @@ for (const [geo, title] of [["JP", "高橋洋子"], ["EG", "الطقس غدًا"
 assert.equal(normalizeTrendTitle("  ＣＡＦＥ́　 Launch \n"), normalizeTrendTitle("café launch"));
 
 const grouped = groupGoogleTrends(trends, "2026-11-30T15:00:00.000Z");
-assert.deepEqual(grouped.categories.map((c) => c.id), ["all", "news", "sports", "tech", "finance", "entertainment", "lifestyle"]);
+assert.deepEqual(grouped.categories.map((c) => c.id), ["all", "news", "finance", "tech", "entertainment", "lifestyle", "sports"]);
 assert.equal(grouped.categories.find((c) => c.id === "finance").trends[0].title, "Central bank decision");
 assert.equal(grouped.categories.find((c) => c.id === "news").trends[0].title, "Central bank decision");
 assert.equal(grouped.categories.find((c) => c.id === "entertainment").total, 2);
@@ -57,6 +57,8 @@ assert.equal(caGrouped.label, "California");
 assert.match(caGrouped.sourceUrl, /geo=US-CA/);
 assert.throws(() => parseGoogleTrendsHtml(html([row("US fallback", 1000, [17])]), "US-CA-803"), "Reject silent national fallback for LA");
 assert.throws(() => groupGoogleTrends(trends, grouped.collectedAt, { area: "los-angeles" }), "Unsupported metro cannot produce a ranking");
+assert.throws(() => parseGoogleTrendsHtml(html([row("US fallback", 1000, [17])]), "US-NY-501"), "Reject silent national fallback for NYC");
+assert.throws(() => groupGoogleTrends(trends, grouped.collectedAt, { area: "new-york-city" }), "Unsupported NYC metro cannot produce a ranking");
 assert.throws(() => groupGoogleTrends(trends, grouped.collectedAt, { area: "worldwide" }));
 const large = parseGoogleTrendsHtml(html(Array.from({ length: 65 }, (_, n) => row(`Sport ${n}`, n + 1, [17]))));
 const capped = groupGoogleTrends(large, grouped.collectedAt).categories.find((c) => c.id === "sports");
@@ -92,7 +94,7 @@ assert.ok(international[0].countries.every(({ sourceUrl, geo }) => new URL(sourc
 assert.equal(INTERNATIONAL_COUNTRIES.length, 20);
 assert.equal(new Set(INTERNATIONAL_COUNTRIES.map(({ geo }) => geo)).size, 20);
 assert.ok(!INTERNATIONAL_COUNTRIES.some(({ geo }) => geo === "US-NY"), "Do not double-count the state and national US source");
-assert.deepEqual(GOOGLE_TRENDS_AREAS.map(({ id }) => id), ["new-york", "california", "los-angeles", "us", "international"]);
+assert.deepEqual(GOOGLE_TRENDS_AREAS.map(({ id }) => id), ["new-york", "new-york-city", "california", "los-angeles", "us", "international"]);
 assert.equal(GOOGLE_TRENDS_AREAS.find(({ id }) => id === "los-angeles").trendingSupported, false);
 const coverage = internationalCoverage([...INTERNATIONAL_COUNTRIES.slice(0, 12).map(({ geo }) => geo), "US", "NOT-A-COUNTRY"]);
 assert.equal(coverage.included.length, 12);
@@ -176,6 +178,13 @@ try {
   assert.equal(laBody.trendingSupported, false);
   assert.match(laBody.sourceUrl, /explore.*US-CA-803/);
   assert.equal(laBody.categories, undefined);
+  const unsupportedNYC = await invalidRoute.GET(request("new-york-city"));
+  assert.equal(unsupportedNYC.status, 501);
+  const nycBody = await unsupportedNYC.json();
+  assert.equal(nycBody.geo, "US-NY-501");
+  assert.equal(nycBody.trendingSupported, false);
+  assert.match(nycBody.sourceUrl, /explore.*US-NY-501/);
+  assert.equal(nycBody.categories, undefined);
   assert.equal(invalidFetches, 0);
 
   globalThis.fetch = async () => new Response(html([row("US fallback", 1000, [17])]));

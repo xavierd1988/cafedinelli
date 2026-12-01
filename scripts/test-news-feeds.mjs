@@ -39,10 +39,12 @@ try {
   assert.ok(maximum <= 4);
   assert.equal(first.summary.feeds, 24);
   assert.equal(first.feeds["los-angeles"], undefined, "No fake metro collection");
+  assert.equal(first.feeds["new-york-city"], undefined, "No fake NYC metro collection");
   for (const area of ["us", "new-york", "california", "international"]) {
     assert.equal(first.feeds[area].categories.length, 7);
     assert.match(first.feeds[area].label, /US edition|US edition, English/);
     assert.equal(first.feeds[area].categories[0].id, "all");
+    assert.deepEqual(first.feeds[area].categories.map(({ id }) => id), ["all", "news", "finance", "tech", "entertainment", "lifestyle", "sports"]);
   }
   const previous = first.feeds.us.categories.find(({ id }) => id === "tech");
   globalThis.fetch = async () => new Response("Rate limited", { status: 429 });
@@ -71,6 +73,7 @@ try {
   assert.equal(count, 22);
   assert.equal(events.length, 22);
   assert.equal(snapshots["los-angeles"], undefined);
+  assert.equal(snapshots["new-york-city"], undefined);
   assert.equal(snapshots.california.result.geo, "US-CA");
   assert.ok(maximum <= 4);
   assert.equal(snapshots.international.result.coverage.included.length, 20);

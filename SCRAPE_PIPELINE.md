@@ -30,11 +30,12 @@ Records expire three days after the trial ends. Category news is shared per
 area; visitors do not trigger a new scheduled collection. The completed trial's
 final Trends snapshot remains dated and visible while its records are retained.
 
-Los Angeles metro is present in the selector as a clearly unsupported Trending
-Now view with a Google Trends Explore metro link and an explicit California
-button. Google returned national US rows when asked for `US-CA-803`; the strict
-geography parser rejects them. There is no invented metro ranking, automatic
-state/national fallback, or scheduled Los Angeles collection.
+New York City metro and Los Angeles metro are present in the selector as clearly
+unsupported Trending Now views with Google Trends Explore metro links and
+explicit buttons for New York State or California. Metros are broader than city
+boundaries. Google returned national US rows for `US-NY-501` and `US-CA-803`; the
+strict geography parser rejects them. There is no invented metro ranking,
+automatic state/national fallback, or scheduled metro collection.
 
 Rank badges compare the previous successful top 50 in the same area/category.
 They distinguish baseline, new, stable, up, down and departures. Changing the
@@ -64,13 +65,16 @@ native California Trending Now data was checked before extending the trial.
 The website replaces only the newsletter's Google card with a live past-24-hours
 ranking from `/api/google-trends?area=us|new-york|california|international`. The US default
 covers the entire country; New York means the whole state (`US-NY`), including NYC.
-California is the whole state (`US-CA`), including Los Angeles. Los Angeles metro
-has an Explore link but no Trending Now discovery ranking in the current source.
-The area preference is remembered in the browser. It offers All, News, Sports, Tech, Finance,
-Entertainment and Lifestyle, with at most
+California is the whole state (`US-CA`), including Los Angeles. New York City and
+Los Angeles metro have Explore links but no Trending Now discovery ranking in
+the current source. The area preference is remembered in the browser. All is
+the general view; category tabs are ordered News, Finance, Tech, Entertainment,
+Lifestyle and Sports, with at most
 50 genuine trends per tab. Short categories show their actual count. Groups use
 Google's category IDs, with the broader News, Entertainment and Lifestyle tabs
 combining related native categories (see `lib/googleTrends.js`).
+The client applies this category order to older saved snapshots immediately,
+without changing their contents, timestamps or rank comparisons.
 
 This section refreshes independently from the daily edition, with its own visible
 collection time and a ten-minute cache. Desktop and mobile share one browser

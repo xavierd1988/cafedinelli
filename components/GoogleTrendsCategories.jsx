@@ -134,6 +134,7 @@ const collectionDate = new Intl.DateTimeFormat("en-US", {
   hour: "numeric", minute: "2-digit", timeZoneName: "short"
 });
 const colorCategories = GOOGLE_TRENDS_CATEGORIES.filter(({ id }) => id !== "all");
+const categoryOrder = new Map(GOOGLE_TRENDS_CATEGORIES.map(({ id }, index) => [id, index]));
 
 function validDate(value) { return typeof value === "string" && Number.isFinite(Date.parse(value)); }
 
@@ -224,13 +225,18 @@ export default function GoogleTrendsCategories({ onAvailabilityChange }) {
   const { area, entries } = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
   const { data: cachedData, unavailable, loading, failedCoverage, trial, trialUnavailable } = entries[area] || emptyEntry;
   const location = areas.find(({ id }) => id === area);
+  const fallbackLocation = areas.find(({ id, trendingSupported }) =>
+    id === location?.fallbackArea && trendingSupported !== false);
   const unsupported = location?.trendingSupported === false;
   const data = unsupported ? null : cachedData;
   const [selectedId, setSelectedId] = useState(null);
   const [popupTrend, setPopupTrend] = useState(null);
   const tabRefs = useRef(new Map());
   const instanceId = useId().replace(/:/g, "");
-  const categories = data?.categories || [];
+  // Saved trial snapshots can predate a display-order change. Sort a copy so
+  // the current tab order never depends on when Redis collected the ranking.
+  const categories = [...(data?.categories || [])].sort((left, right) =>
+    (categoryOrder.get(left.id) ?? categoryOrder.size) - (categoryOrder.get(right.id) ?? categoryOrder.size));
   const selected = categories.find((category) => category.id === selectedId) || categories[0];
   const areaLabel = location?.label || "United States";
   const areaHint = location?.hint;
@@ -289,9 +295,11 @@ export default function GoogleTrendsCategories({ onAvailabilityChange }) {
       <TrackingStatus data={trial} unavailable={trialUnavailable} loading={loading} />
       {unsupported && <div className={styles.fallback} role="status">
         <p>{location.unavailableMessage}</p>
-        <p>Explore search interest for this metro area, or view California’s statewide ranking.</p>
-        <button type="button" className={styles.retry}
-          onClick={(event) => { event.stopPropagation(); selectArea("california"); }}>View California</button>
+        <p>Explore search interest for this metro area{fallbackLocation ? ", or view the statewide ranking." : "."}</p>
+        {fallbackLocation && <button type="button" className={styles.retry}
+          onClick={(event) => { event.stopPropagation(); selectArea(fallbackLocation.id); }}>
+          {location.fallbackLabel || `View ${fallbackLocation.label}`}
+        </button>}
       </div>}
       {!data && !unsupported && (
         <div className={styles.fallback} role="status">
