@@ -98,7 +98,7 @@ await test("Los Angeles explains the unsupported metro source without displaying
   const data = snapshot("los-angeles", ["Must never appear"]);
   data.sourceUrl = "https://trends.google.com/trending?geo=US&hours=24";
   const html = render(ui, data, response(data));
-  assert.match(html, /<option value="los-angeles" selected="">Los Angeles metro<\/option>/);
+  assert.match(html, /<option value="los-angeles" selected="">Los Angeles<\/option>/);
   assert.match(html, /Google does not publish a Trending Now ranking for this metro area/);
   assert.match(html, /Metropolitan area, not the whole state/);
   assert.match(html, /Open Google Trends Explore/);
@@ -112,7 +112,7 @@ await test("New York City metro exposes Explore and an explicit state choice wit
   const ui = await loadUi(); const data = snapshot("new-york-city", ["Must never appear"]);
   data.sourceUrl = "https://trends.google.com/trending?geo=US&hours=24";
   const html = render(ui, data, response(data));
-  assert.match(html, /<option value="new-york-city" selected="">New York City metro<\/option>/);
+  assert.match(html, /<option value="new-york-city" selected="">New York City<\/option>/);
   const areaChoices = [...html.matchAll(/<option value="([^"]+)"/g)].map((match) => match[1]);
   assert.equal(areaChoices[areaChoices.indexOf("new-york") + 1], "new-york-city");
   assert.match(html, /broader than New York City limits/);
