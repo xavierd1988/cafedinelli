@@ -94,8 +94,7 @@ assert.ok(international[0].countries.every(({ sourceUrl, geo }) => new URL(sourc
 assert.equal(INTERNATIONAL_COUNTRIES.length, 20);
 assert.equal(new Set(INTERNATIONAL_COUNTRIES.map(({ geo }) => geo)).size, 20);
 assert.ok(!INTERNATIONAL_COUNTRIES.some(({ geo }) => geo === "US-NY"), "Do not double-count the state and national US source");
-assert.deepEqual(GOOGLE_TRENDS_AREAS.map(({ id }) => id), ["new-york", "new-york-city", "california", "los-angeles", "us", "international"]);
-assert.equal(GOOGLE_TRENDS_AREAS.find(({ id }) => id === "los-angeles").trendingSupported, false);
+assert.deepEqual(GOOGLE_TRENDS_AREAS.map(({ id }) => id), ["new-york", "california", "us", "international"]);
 const coverage = internationalCoverage([...INTERNATIONAL_COUNTRIES.slice(0, 12).map(({ geo }) => geo), "US", "NOT-A-COUNTRY"]);
 assert.equal(coverage.included.length, 12);
 assert.equal(coverage.unavailable.length, 8);
@@ -171,20 +170,11 @@ try {
   for (const area of ["worldwide", "US-NY", "https://example.com"]) {
     assert.equal((await invalidRoute.GET(request(area))).status, 400);
   }
-  const unsupportedLA = await invalidRoute.GET(request("los-angeles"));
-  assert.equal(unsupportedLA.status, 501);
-  const laBody = await unsupportedLA.json();
-  assert.equal(laBody.geo, "US-CA-803");
-  assert.equal(laBody.trendingSupported, false);
-  assert.match(laBody.sourceUrl, /explore.*US-CA-803/);
-  assert.equal(laBody.categories, undefined);
-  const unsupportedNYC = await invalidRoute.GET(request("new-york-city"));
-  assert.equal(unsupportedNYC.status, 501);
-  const nycBody = await unsupportedNYC.json();
-  assert.equal(nycBody.geo, "US-NY-501");
-  assert.equal(nycBody.trendingSupported, false);
-  assert.match(nycBody.sourceUrl, /explore.*US-NY-501/);
-  assert.equal(nycBody.categories, undefined);
+  for (const area of ["los-angeles", "new-york-city"]) {
+    const removed = await invalidRoute.GET(request(area));
+    assert.equal(removed.status, 400, "Removed areas are rejected before any collection");
+    assert.equal((await removed.json()).categories, undefined);
+  }
   assert.equal(invalidFetches, 0);
 
   globalThis.fetch = async () => new Response(html([row("US fallback", 1000, [17])]));

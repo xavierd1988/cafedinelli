@@ -6,9 +6,9 @@ import { GOOGLE_TRENDS_AREAS, GOOGLE_TRENDS_CATEGORIES } from "../lib/googleTren
 
 const clone = (value) => structuredClone(value);
 const expectedNewsFeeds = TRIAL_AREAS.length * GOOGLE_TRENDS_CATEGORIES.filter(({ id }) => id !== "all").length;
-const unsupportedMetros = [
-  { area: "los-angeles", geo: "US-CA-803", label: "Los Angeles" },
-  { area: "new-york-city", geo: "US-NY-501", label: "New York City" }
+const removedMetros = [
+  { area: "los-angeles", label: "Los Angeles" },
+  { area: "new-york-city", label: "New York City" }
 ];
 function memoryStore() {
   const state = { trial: null, summary: null, latest: {}, slots: new Map(), lock: null };
@@ -165,7 +165,7 @@ await test("California joins an existing trial with a local baseline and preserv
   const originalReport = clone((await getNewsTrialReport({ store, now })).report[0]);
   at += TRIAL_INTERVAL_MS;
   const firstCalifornia = snapshots(at, ["Alpha", "Beta"]);
-  for (const { area } of unsupportedMetros) {
+  for (const { area } of removedMetros) {
     firstCalifornia[area] = { result: result(area, ["Fabricated metro"], at) };
   }
   const collected = await runNewsTrial({ store, now, collectSnapshots: async () => firstCalifornia,
@@ -178,7 +178,7 @@ await test("California joins an existing trial with a local baseline and preserv
   assert.ok(california.categories[0].rankings.every(({ change }) => change === "baseline"));
   assert.equal(california.comparedCollectedAt, null);
   assert.equal(california.newsSummary.expectedFeeds, 24);
-  for (const { area } of unsupportedMetros) {
+  for (const { area } of removedMetros) {
     assert.ok(!store.state.latest[area]);
     assert.ok(!collected.lastErrors.some((error) => error.area === area));
   }
@@ -190,19 +190,16 @@ await test("California joins an existing trial with a local baseline and preserv
   assert.deepEqual(store.state.trial, originalTrial);
 });
 
-for (const { area, geo, label } of unsupportedMetros) await test(`${label} is an unsupported read-only view and never contributes a trial area`, async () => {
+for (const { area, label } of removedMetros) await test(`${label} has been removed and is rejected without reading RSS or changing the trial`, async () => {
   assert.ok(!TRIAL_AREAS.includes(area));
+  assert.ok(!GOOGLE_TRENDS_AREAS.some((location) => location.id === area));
   const store = memoryStore(); const at = 1_800_000_000_000; const now = () => at;
   await startNewsTrial({ store, now });
   await runNewsTrial({ store, now, collectSnapshots: async () => snapshots(at) });
   const before = clone({ trial: store.state.trial, summary: store.state.summary, latest: store.state.latest, slots: store.state.slots });
   let newsReads = 0;
-  const status = await getNewsTrialStatus({ store, now, area, getNewsFeeds: async () => { newsReads++; return {}; } });
-  assert.equal(status.unsupported, true); assert.equal(status.geo, geo);
-  assert.equal(status.trial.status, "active"); assert.equal(status.trial.id, store.state.trial.id);
-  assert.equal(status.result, null); assert.deepEqual(status.categories, []); assert.deepEqual(status.newsFeeds, {});
-  assert.equal(status.comparisonComparable, false); assert.equal(status.comparisonReason, "unsupported_area");
-  assert.equal(await getTrialAreaSnapshot(area, { store, now }), null);
+  await assert.rejects(getNewsTrialStatus({ store, now, area, getNewsFeeds: async () => { newsReads++; return {}; } }), RangeError);
+  await assert.rejects(getTrialAreaSnapshot(area, { store, now }), RangeError);
   assert.equal(newsReads, 0);
   assert.deepEqual({ trial: store.state.trial, summary: store.state.summary, latest: store.state.latest, slots: store.state.slots }, before);
   await assert.rejects(getNewsTrialStatus({ store, now, area: "unknown" }), RangeError);
@@ -381,8 +378,8 @@ await test("public GET cannot activate trial and routes fail closed without a se
   const get = await loadRoute("app/api/news-trial/route.js", "GET", mocks);
   assert.equal((await get(new Request("https://example.invalid/api/news-trial"))).status, 200);
   assert.equal((await get(new Request("https://example.invalid/api/news-trial?area=california"))).status, 200);
-  assert.equal((await get(new Request("https://example.invalid/api/news-trial?area=los-angeles"))).status, 200);
-  assert.equal((await get(new Request("https://example.invalid/api/news-trial?area=new-york-city"))).status, 200);
+  assert.equal((await get(new Request("https://example.invalid/api/news-trial?area=los-angeles"))).status, 400);
+  assert.equal((await get(new Request("https://example.invalid/api/news-trial?area=new-york-city"))).status, 400);
   assert.deepEqual(await (await get(new Request("https://example.invalid/api/news-trial?report=1"))).json(), { report: [{ slot: 0 }] });
   assert.equal((await get(new Request("https://example.invalid/api/news-trial?area=elsewhere"))).status, 400);
   assert.equal(starts, 0);

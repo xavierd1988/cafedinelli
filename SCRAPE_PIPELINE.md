@@ -30,12 +30,11 @@ Records expire three days after the trial ends. Category news is shared per
 area; visitors do not trigger a new scheduled collection. The completed trial's
 final Trends snapshot remains dated and visible while its records are retained.
 
-New York City metro and Los Angeles metro are present in the selector as clearly
-unsupported Trending Now views with Google Trends Explore metro links and
-explicit buttons for New York State or California. Metros are broader than city
-boundaries. Google returned national US rows for `US-NY-501` and `US-CA-803`; the
-strict geography parser rejects them. There is no invented metro ranking,
-automatic state/national fallback, or scheduled metro collection.
+The selector contains only New York State, California, United States and
+International. The previous metro views were removed at the owner's request.
+Saved city preferences migrate to their corresponding state; removed area IDs
+are rejected by the APIs and do not trigger source collection. The existing
+trial's four collected areas, original deadline and counters remain unchanged.
 
 Rank badges compare the previous successful top 50 in the same area/category.
 They distinguish baseline, new, stable, up, down and departures. Changing the
@@ -64,10 +63,8 @@ native California Trending Now data was checked before extending the trial.
 
 The website replaces only the newsletter's Google card with a live past-24-hours
 ranking from `/api/google-trends?area=us|new-york|california|international`. The US default
-covers the entire country; New York means the whole state (`US-NY`), including NYC.
-California is the whole state (`US-CA`), including Los Angeles. New York City and
-Los Angeles metro have Explore links but no Trending Now discovery ranking in
-the current source. The area preference is remembered in the browser. All is
+covers the entire country; New York means the whole state (`US-NY`), and California
+also covers its whole state (`US-CA`). The area preference is remembered in the browser. All is
 the general view; category tabs are ordered News, Finance, Tech, Entertainment,
 Lifestyle and Sports, with at most
 50 genuine trends per tab. Short categories show their actual count. Groups use

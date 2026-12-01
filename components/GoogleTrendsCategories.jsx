@@ -10,6 +10,7 @@ import styles from "./GoogleTrendsCategories.module.css";
 
 const areas = GOOGLE_TRENDS_AREAS;
 const preferenceKey = "cafe:google-trends:area";
+const retiredAreas = new Map([["los-angeles", "california"], ["new-york-city", "new-york"]]);
 const emptyEntry = {
   data: null, unavailable: false, loading: false, failedCoverage: null,
   trial: null, trialUnavailable: false
@@ -29,9 +30,18 @@ function updateEntry(area, next) {
   notifySubscribers();
 }
 
+function resolveAreaPreference(value) {
+  const area = retiredAreas.get(value) || value;
+  return areas.some(({ id }) => id === area) ? area : "us";
+}
+
+function saveAreaPreference(area) {
+  try { localStorage.setItem(preferenceKey, area); } catch { /* Private browsing can disable storage. */ }
+}
+
 function validTrendsSnapshot(data, area) {
   const location = areas.find(({ id }) => id === area);
-  return location && location.trendingSupported !== false && data?.area === area &&
+  return location && data?.area === area &&
     Array.isArray(data.categories) && data.categories.length > 0 &&
     data.categories.every((category) => typeof category.id === "string" &&
       typeof category.label === "string" && Array.isArray(category.trends)) &&
@@ -42,11 +52,8 @@ function beginRefresh() {
   if (stopRefresh || !subscribers.size) return;
   stopRefresh = startVisibleRefresh(async (signal) => {
     const area = snapshot.area;
-    const location = areas.find(({ id }) => id === area);
     updateEntry(area, { ...(snapshot.entries[area] || emptyEntry), loading: true });
     const results = await Promise.allSettled([(async () => {
-      // Explore-only areas have no Trending Now source to collect or retry.
-      if (location?.trendingSupported === false) return null;
       const response = await fetch(`/api/google-trends?area=${area}`, { cache: "no-store", signal });
       const data = await response.json();
       if (!response.ok) {
@@ -89,20 +96,25 @@ function restartRefresh() {
   beginRefresh();
 }
 
-function selectArea(area, persist = true) {
-  if (!areas.some((option) => option.id === area) || snapshot.area === area) return;
+function selectArea(value, persist = true) {
+  const area = resolveAreaPreference(value);
+  if (snapshot.area === area) {
+    if (persist && value !== area) saveAreaPreference(area);
+    return;
+  }
   stopRefresh?.();
   stopRefresh = null;
   snapshot = { ...snapshot, area };
-  if (persist) {
-    try { localStorage.setItem(preferenceKey, area); } catch { /* Private browsing can disable storage. */ }
-  }
+  if (persist) saveAreaPreference(area);
   notifySubscribers();
   beginRefresh();
 }
 
 function storageChanged(event) {
-  if (event.key === preferenceKey) selectArea(event.newValue || "us", false);
+  if (event.key !== preferenceKey && event.key !== null) return;
+  const area = resolveAreaPreference(event.newValue);
+  if (event.newValue && event.newValue !== area) saveAreaPreference(area);
+  selectArea(area, false);
 }
 
 function subscribe(listener) {
@@ -111,7 +123,9 @@ function subscribe(listener) {
     preferenceLoaded = true;
     try {
       const saved = localStorage.getItem(preferenceKey);
-      if (areas.some(({ id }) => id === saved)) snapshot = { ...snapshot, area: saved };
+      const area = resolveAreaPreference(saved);
+      snapshot = { ...snapshot, area };
+      if (saved && saved !== area) saveAreaPreference(area);
     } catch { /* Keep the US default when storage is unavailable. */ }
   }
   if (subscribers.size === 1) window.addEventListener("storage", storageChanged);
@@ -223,12 +237,8 @@ function categoriesForTrend(trend) {
 
 export default function GoogleTrendsCategories({ onAvailabilityChange }) {
   const { area, entries } = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
-  const { data: cachedData, unavailable, loading, failedCoverage, trial, trialUnavailable } = entries[area] || emptyEntry;
+  const { data, unavailable, loading, failedCoverage, trial, trialUnavailable } = entries[area] || emptyEntry;
   const location = areas.find(({ id }) => id === area);
-  const fallbackLocation = areas.find(({ id, trendingSupported }) =>
-    id === location?.fallbackArea && trendingSupported !== false);
-  const unsupported = location?.trendingSupported === false;
-  const data = unsupported ? null : cachedData;
   const [selectedId, setSelectedId] = useState(null);
   const [popupTrend, setPopupTrend] = useState(null);
   const tabRefs = useRef(new Map());
@@ -277,7 +287,7 @@ export default function GoogleTrendsCategories({ onAvailabilityChange }) {
         <h2 id={`${instanceId}-heading`} className={styles.title}>Google Trends</h2>
         <div className={styles.actions}>
         {!international && sourceUrl && <a className={styles.source} href={sourceUrl} target="_blank" rel="noopener noreferrer"
-          onClick={(event) => event.stopPropagation()}>{unsupported ? "Open Google Trends Explore" : "View source"}</a>}
+          onClick={(event) => event.stopPropagation()}>View source</a>}
         <FullscreenButton isFullscreen={isFullscreen} onClick={toggleFullscreen} label="Google Trends" />
         </div>
       </header>
@@ -289,19 +299,11 @@ export default function GoogleTrendsCategories({ onAvailabilityChange }) {
         </select>
       </div>
       <p id={`${instanceId}-area-description`} className={styles.subtitle}>
-        {data?.label || areaLabel}{!unsupported && <> · Past {data?.hours || 24} hours · Up to 50 per category</>}
+        {data?.label || areaLabel} · Past {data?.hours || 24} hours · Up to 50 per category
         {areaHint && <span className={styles.areaHint}>{areaHint}</span>}
       </p>
       <TrackingStatus data={trial} unavailable={trialUnavailable} loading={loading} />
-      {unsupported && <div className={styles.fallback} role="status">
-        <p>{location.unavailableMessage}</p>
-        <p>Explore search interest for this metro area{fallbackLocation ? ", or view the statewide ranking." : "."}</p>
-        {fallbackLocation && <button type="button" className={styles.retry}
-          onClick={(event) => { event.stopPropagation(); selectArea(fallbackLocation.id); }}>
-          {location.fallbackLabel || `View ${fallbackLocation.label}`}
-        </button>}
-      </div>}
-      {!data && !unsupported && (
+      {!data && (
         <div className={styles.fallback} role="status">
           <p>{unavailable && !loading
             ? `Live Google Trends for ${areaLabel} are temporarily unavailable.`

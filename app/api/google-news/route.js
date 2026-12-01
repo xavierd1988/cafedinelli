@@ -42,9 +42,8 @@ function pickTag(itemXml, tag) {
 
 async function fetchLiveRss(q, area) {
   const context = area === "new-york" ? '("New York" OR NYC)'
-    : area === "new-york-city" ? '("New York City" OR NYC)'
     : area === "california" ? '(California OR "Los Angeles" OR "San Francisco" OR "San Diego")'
-    : area === "los-angeles" ? '("Los Angeles" OR "Los Angeles County")' : "";
+    : "";
   const query = context ? `(${q}) ${context}` : q;
   const rssUrl =
     `https://news.google.com/rss/search?q=${encodeURIComponent(query)}` +

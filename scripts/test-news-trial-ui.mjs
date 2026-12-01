@@ -87,46 +87,28 @@ await test("California uses its own state source, hint and saved ranking", async
   data.label = "California";
   const html = render(ui, data, response(data));
   assert.match(html, /<option value="california" selected="">California<\/option>/);
-  assert.match(html, /The whole state, including Los Angeles/);
+  assert.match(html, /The whole state\./);
   assert.match(html, /href="https:\/\/trends.google.com\/trending\?geo=US-CA&amp;/);
   assert.match(html, /California trend/); assert.match(html, /— Baseline/);
   assert.doesNotMatch(html, /trending\?geo=US&amp;/);
 });
 
-await test("Los Angeles explains the unsupported metro source without displaying another ranking", async () => {
-  const ui = await loadUi();
-  const data = snapshot("los-angeles", ["Must never appear"]);
-  data.sourceUrl = "https://trends.google.com/trending?geo=US&hours=24";
+await test("the area selector contains only states, United States and International", async () => {
+  const ui = await loadUi(); const data = snapshot();
   const html = render(ui, data, response(data));
-  assert.match(html, /<option value="los-angeles" selected="">Los Angeles<\/option>/);
-  assert.match(html, /Google does not publish a Trending Now ranking for this metro area/);
-  assert.match(html, /Metropolitan area, not the whole state/);
-  assert.match(html, /Open Google Trends Explore/);
-  assert.match(html, /href="https:\/\/trends.google.com\/trends\/explore\?geo=US-CA-803&amp;date=now%201-d"/);
-  assert.match(html, />View California<\/button>/);
-  assert.doesNotMatch(html, /Must never appear|Try again|Up to 50 per category|trending\?geo=US&amp;/);
-  assert.match(html, /24-hour tracking trial/); assert.match(html, />Active</);
+  const areaChoices = [...html.matchAll(/<option value="([^"]+)"/g)].map((match) => match[1]);
+  assert.deepEqual(areaChoices, ["new-york", "california", "us", "international"]);
+  assert.doesNotMatch(html, /Los Angeles|New York City|los-angeles|new-york-city|Open Google Trends Explore/);
 });
 
-await test("New York City metro exposes Explore and an explicit state choice without a metro ranking", async () => {
-  const ui = await loadUi(); const data = snapshot("new-york-city", ["Must never appear"]);
-  data.sourceUrl = "https://trends.google.com/trending?geo=US&hours=24";
+await test("New York State retains its native statewide ranking", async () => {
+  const ui = await loadUi(); const data = snapshot("new-york", ["New York State trend"]);
+  data.label = "New York State";
   const html = render(ui, data, response(data));
-  assert.match(html, /<option value="new-york-city" selected="">New York City<\/option>/);
-  const areaChoices = [...html.matchAll(/<option value="([^"]+)"/g)].map((match) => match[1]);
-  assert.equal(areaChoices[areaChoices.indexOf("new-york") + 1], "new-york-city");
-  assert.match(html, /broader than New York City limits/);
-  assert.match(html, /Google does not publish a Trending Now ranking for this metro area/);
-  assert.match(html, /href="https:\/\/trends.google.com\/trends\/explore\?geo=US-NY-501&amp;date=now%201-d"/);
-  assert.match(html, />View New York State<\/button>/);
-  assert.doesNotMatch(html, /Must never appear|Try again|Up to 50 per category|View California|California’s statewide ranking|trending\?geo=US&amp;/);
-  assert.match(html, />Active</); assert.match(html, /dateTime="2026-12-02T14:50:00.000Z"/);
-  const state = snapshot("new-york", ["New York State trend"]);
-  state.label = "New York State";
-  const stateHtml = render(ui, state, response(state));
-  assert.match(stateHtml, /href="https:\/\/trends.google.com\/trending\?geo=US-NY&amp;/);
-  assert.match(stateHtml, /New York State trend/); assert.match(stateHtml, /— Baseline/);
-  assert.match(stateHtml, /The whole state, including New York City/);
+  assert.match(html, /href="https:\/\/trends.google.com\/trending\?geo=US-NY&amp;/);
+  assert.match(html, /New York State trend/); assert.match(html, /— Baseline/);
+  assert.match(html, /The whole state\./);
+  assert.doesNotMatch(html, /Los Angeles|New York City|trends\/explore/);
 });
 
 await test("tabs and category legend use current order even when the saved snapshot uses the old order", async () => {
@@ -247,58 +229,68 @@ await test("one shared ten-minute refresh preserves independent sources and reje
   assert.equal(ui.schedule().stops, 1);
 });
 
-await test("new area preferences keep independent caches and Los Angeles skips Trending Now fetches", async () => {
-  const ui = await loadUi(); const api = ui.categories.__test;
+await test("retired city preferences migrate to their parent states before any request", async () => {
   const original = { window: globalThis.window, localStorage: globalThis.localStorage, fetch: globalThis.fetch };
-  const writes = [];
-  globalThis.window = { addEventListener() {}, removeEventListener() {} };
-  globalThis.localStorage = { getItem() { return "california"; }, setItem(key, value) { writes.push([key, value]); } };
-  const stop = api.subscribe(() => {});
   try {
-    assert.equal(api.getSnapshot().area, "california", "restore the saved California preference");
-    const california = snapshot("california", ["California trend"]);
-    globalThis.fetch = async (url) => Response.json(url.startsWith("/api/google-trends") ? california : response(california));
-    await ui.run(new AbortController().signal);
-    api.selectArea("los-angeles");
-    const calls = [];
-    const losAngeles = snapshot("los-angeles", ["Invalid metro ranking"]);
-    globalThis.fetch = async (url) => { calls.push(url); return Response.json(response(losAngeles)); };
-    await ui.run(new AbortController().signal);
-    assert.deepEqual(calls, ["/api/news-trial?area=los-angeles"], "unsupported metro requests only trial status");
-    assert.equal(api.getSnapshot().entries["los-angeles"].data, null, "reject a ranking even if an API incorrectly supplied one");
-    assert.equal(api.getSnapshot().entries["los-angeles"].trial.trial.endsAt, response(california).trial.endsAt, "keep the active trial deadline");
-    assert.equal(api.getSnapshot().area, "los-angeles", "never switch automatically to California");
-    api.selectArea("california");
-    assert.equal(api.getSnapshot().entries.california.data.categories[0].trends[0].title, "California trend");
-    assert.deepEqual(writes.map(([, value]) => value), ["los-angeles", "california"]);
+    for (const [removed, parent] of [["los-angeles", "california"], ["new-york-city", "new-york"]]) {
+      const ui = await loadUi(); const api = ui.categories.__test;
+      const writes = []; const calls = [];
+      globalThis.window = { addEventListener() {}, removeEventListener() {} };
+      globalThis.localStorage = { getItem() { return removed; }, setItem(key, value) { writes.push(value); } };
+      const data = snapshot(parent, [`${parent} trend`]);
+      globalThis.fetch = async (url) => {
+        calls.push(url); return Response.json(url.startsWith("/api/google-trends") ? data : response(data));
+      };
+      const stop = api.subscribe(() => {});
+      try {
+        assert.equal(api.getSnapshot().area, parent);
+        assert.deepEqual(writes, [parent], "persist the migrated preference once");
+        await ui.run(new AbortController().signal);
+        assert.deepEqual(calls, [`/api/google-trends?area=${parent}`, `/api/news-trial?area=${parent}`]);
+        assert.equal(api.getSnapshot().entries[removed], undefined);
+        assert.equal(api.getSnapshot().entries[parent].trial.trial.endsAt, response(data).trial.endsAt);
+      } finally { stop(); }
+    }
   } finally {
-    stop(); Object.assign(globalThis, original);
+    Object.assign(globalThis, original);
   }
 });
 
-await test("New York City preference requests only trial status and retains the native state cache", async () => {
+await test("cross-tab city preference migration avoids removed requests and synchronization loops", async () => {
   const ui = await loadUi(); const api = ui.categories.__test;
   const original = { window: globalThis.window, localStorage: globalThis.localStorage, fetch: globalThis.fetch };
-  const writes = [];
-  globalThis.window = { addEventListener() {}, removeEventListener() {} };
-  globalThis.localStorage = { getItem() { return "new-york"; }, setItem(key, value) { writes.push(value); } };
+  const writes = []; const calls = []; const listeners = new Map();
+  globalThis.window = {
+    addEventListener(name, callback) { listeners.set(name, callback); },
+    removeEventListener(name) { listeners.delete(name); }
+  };
+  globalThis.localStorage = { getItem() { return "us"; }, setItem(key, value) { writes.push(value); } };
+  globalThis.fetch = async (url) => {
+    calls.push(url);
+    const area = new URL(url, "https://example.test").searchParams.get("area");
+    const data = snapshot(area);
+    return Response.json(url.startsWith("/api/google-trends") ? data : response(data));
+  };
   const stop = api.subscribe(() => {});
   try {
-    const state = snapshot("new-york", ["State-only trend"]);
-    globalThis.fetch = async (url) => Response.json(url.startsWith("/api/google-trends") ? state : response(state));
     await ui.run(new AbortController().signal);
-    api.selectArea("new-york-city");
-    const calls = [];
-    const city = snapshot("new-york-city", ["Invalid national fallback"]);
-    globalThis.fetch = async (url) => { calls.push(url); return Response.json(response(city)); };
-    await ui.run(new AbortController().signal);
-    assert.deepEqual(calls, ["/api/news-trial?area=new-york-city"]);
-    assert.equal(api.getSnapshot().area, "new-york-city", "no automatic state fallback");
-    assert.equal(api.getSnapshot().entries["new-york-city"].data, null);
-    assert.equal(api.getSnapshot().entries["new-york-city"].trial.trial.endsAt, response(state).trial.endsAt);
-    api.selectArea("new-york");
-    assert.equal(api.getSnapshot().entries["new-york"].data.categories[0].trends[0].title, "State-only trend");
-    assert.deepEqual(writes, ["new-york-city", "new-york"]);
+    const storageChanged = listeners.get("storage");
+    for (const [removed, parent] of [["los-angeles", "california"], ["new-york-city", "new-york"]]) {
+      calls.length = 0;
+      storageChanged({ key: "cafe:google-trends:area", newValue: removed });
+      assert.equal(api.getSnapshot().area, parent);
+      await ui.run(new AbortController().signal);
+      assert.deepEqual(calls, [`/api/google-trends?area=${parent}`, `/api/news-trial?area=${parent}`]);
+      const before = { ...ui.schedule(), writes: writes.length };
+      storageChanged({ key: "cafe:google-trends:area", newValue: parent });
+      assert.deepEqual({ ...ui.schedule(), writes: writes.length }, before, "the migrated storage event causes no new write or refresh");
+    }
+    assert.deepEqual(writes, ["california", "new-york"]);
+    assert.ok(api.getSnapshot().entries.us.data);
+    assert.ok(api.getSnapshot().entries.california.data);
+    assert.ok(api.getSnapshot().entries["new-york"].data);
+    storageChanged({ key: null, newValue: null });
+    assert.equal(api.getSnapshot().area, "us", "clearing preferences restores the default");
   } finally {
     stop(); Object.assign(globalThis, original);
   }
