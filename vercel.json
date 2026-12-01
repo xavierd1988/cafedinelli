@@ -4,10 +4,6 @@
     {
       "path": "/api/cron/generate-products",
       "schedule": "0 14,15 * * *"
-    },
-    {
-      "path": "/api/cron/news-trial",
-      "schedule": "*/10 * * * *"
     }
   ]
 }
