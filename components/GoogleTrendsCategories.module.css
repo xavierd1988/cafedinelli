@@ -17,6 +17,18 @@
 .actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px 12px; max-width: 100%; margin-left: auto; }
 .fullscreen { width: 100%; max-width: 1120px; box-sizing: border-box; margin: 0 auto; min-height: 100%; border-radius: 0; }
 .fullscreen .actions > button { display: none; }
+.controls { min-width: 0; }
+:global([data-fullscreen="true"]) .controls {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin: 0 -20px 16px;
+  padding: 1px 20px 0;
+  border-bottom: 1px solid #dbe3ee;
+  background: #fff;
+  box-shadow: 0 7px 12px -12px #263b59;
+}
+.controls .tabs { margin-top: 12px; }
 .title { margin: 0; color: #245ab5; font-size: 1.25rem; font-weight: 750; }
 .source { flex-shrink: 0; color: #245ab5; font-size: .875rem; text-decoration: underline; text-underline-offset: 3px; }
 .subtitle { margin: 6px 0 16px; color: #526174; font-size: .875rem; }
@@ -101,6 +113,7 @@
 .refreshError { margin: 10px 0 0; }
 @media (max-width: 600px) {
   .section { padding: 15px 12px; border-radius: 10px; }
+  :global([data-fullscreen="true"]) .controls { margin-right: -12px; margin-left: -12px; padding-right: 12px; padding-left: 12px; }
   .header { gap: 10px; }
   .actions { gap: 6px; }
   .title { font-size: 1.125rem; }

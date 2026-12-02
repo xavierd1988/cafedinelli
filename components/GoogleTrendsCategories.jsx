@@ -402,6 +402,7 @@ export default function GoogleTrendsCategories({ onAvailabilityChange }) {
         <FullscreenButton isFullscreen={isFullscreen} onClick={toggleFullscreen} label="Google Trends" />
         </div>
       </header>
+      <div className={styles.controls} data-trends-controls="">
       <div className={styles.areaPicker} role="group" aria-labelledby={`${instanceId}-area-label`}
         aria-describedby={`${instanceId}-area-description`}>
         <span id={`${instanceId}-area-label`} className={styles.areaLabel}>Search area</span>
@@ -413,6 +414,35 @@ export default function GoogleTrendsCategories({ onAvailabilityChange }) {
           <span className={styles.areaCheck} aria-hidden="true">{area === option.id ? "✓" : ""}</span>
           <span>{areaButtonLabels[option.id] || option.label}</span>
         </button>)}
+      </div>
+      {data && <div className={styles.tabs} role="tablist" aria-label="Google Trends categories">
+        {categories.map((category, index) => {
+          const active = category.id === selected?.id;
+          return (
+            <button key={category.id} type="button" role="tab"
+              className={`${styles.tab} ${styles[`category_${category.id}`] || ""}${active ? ` ${styles.activeTab}` : ""}`}
+              id={`${instanceId}-tab-${category.id}`}
+              aria-controls={`${instanceId}-panel-${category.id}`} aria-selected={active}
+              tabIndex={active ? 0 : -1}
+              ref={(node) => { if (node) tabRefs.current.set(category.id, node); else tabRefs.current.delete(category.id); }}
+              onClick={(event) => { event.stopPropagation(); selectTab(category); }}
+              onKeyDown={(event) => {
+                let next;
+                if (event.key === "ArrowRight") next = (index + 1) % categories.length;
+                else if (event.key === "ArrowLeft") next = (index - 1 + categories.length) % categories.length;
+                else if (event.key === "Home") next = 0;
+                else if (event.key === "End") next = categories.length - 1;
+                else return;
+                event.preventDefault();
+                event.stopPropagation();
+                selectTab(categories[next], true);
+              }}>
+              {category.id !== "all" && <span className={styles.colorDot} aria-hidden="true" />}
+              {category.label}<span className={styles.tabCount}>{Math.min(category.trends.length, 50)}</span>
+            </button>
+          );
+        })}
+      </div>}
       </div>
       <p id={`${instanceId}-area-description`} className={styles.subtitle}>
         {data?.label || areaLabel} · Past {data?.hours || 24} hours · Up to 50 per category
@@ -463,34 +493,6 @@ export default function GoogleTrendsCategories({ onAvailabilityChange }) {
           </details>
         </div>
       )}
-      {data && <div className={styles.tabs} role="tablist" aria-label="Google Trends categories">
-        {categories.map((category, index) => {
-          const active = category.id === selected?.id;
-          return (
-            <button key={category.id} type="button" role="tab"
-              className={`${styles.tab} ${styles[`category_${category.id}`] || ""}${active ? ` ${styles.activeTab}` : ""}`}
-              id={`${instanceId}-tab-${category.id}`}
-              aria-controls={`${instanceId}-panel-${category.id}`} aria-selected={active}
-              tabIndex={active ? 0 : -1}
-              ref={(node) => { if (node) tabRefs.current.set(category.id, node); else tabRefs.current.delete(category.id); }}
-              onClick={(event) => { event.stopPropagation(); selectTab(category); }}
-              onKeyDown={(event) => {
-                let next;
-                if (event.key === "ArrowRight") next = (index + 1) % categories.length;
-                else if (event.key === "ArrowLeft") next = (index - 1 + categories.length) % categories.length;
-                else if (event.key === "Home") next = 0;
-                else if (event.key === "End") next = categories.length - 1;
-                else return;
-                event.preventDefault();
-                event.stopPropagation();
-                selectTab(categories[next], true);
-              }}>
-              {category.id !== "all" && <span className={styles.colorDot} aria-hidden="true" />}
-              {category.label}<span className={styles.tabCount}>{Math.min(category.trends.length, 50)}</span>
-            </button>
-          );
-        })}
-      </div>}
       {selected?.id === "all" && (
         <div className={styles.legend}>
           <p className={styles.legendTitle}>Category colors</p>
