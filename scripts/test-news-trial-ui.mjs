@@ -5,6 +5,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { compareTrendsSnapshots } from "../lib/trendsTrial.js";
 import * as googleTrends from "../lib/googleTrends.js";
+import { startVisibleRefresh } from "../lib/visibleRefresh.js";
 
 const require = createRequire(import.meta.url);
 const ts = require("typescript");
@@ -17,7 +18,7 @@ async function test(name, task) {
 
 // Evaluate the real client components with a server-renderable fullscreen host
 // and an injected scheduler. Fixtures never enter the production app or API.
-async function loadUi() {
+async function loadUi({ refreshFactory } = {}) {
   let refresh;
   let interval;
   let starts = 0;
@@ -45,7 +46,8 @@ async function loadUi() {
       if (name === "../lib/visibleRefresh.js") return {
         startVisibleRefresh(run, options) {
           refresh = run; interval = options.intervalMs; starts++;
-          return () => { stops++; };
+          const stop = refreshFactory?.(run, options);
+          return () => { stops++; stop?.(); };
         }
       };
       if (name === "./FullscreenPanel.jsx") return { __esModule: true,
@@ -78,8 +80,9 @@ function response(result, previous = null, extra = {}) {
     comparedCollectedAt: previous?.collectedAt || null,
     comparisonComparable: Boolean(previous), comparisonReason: previous ? null : "baseline",
     categories: compareTrendsSnapshots(result, previous),
-    trial: { status: "active", intervalMinutes: 10, startedAt: beforeAt,
-      lastCollectedAt: at, nextCollectionAt: "2026-12-01T15:10:00.000Z", endsAt: "2026-12-02T14:50:00.000Z" }, ...extra };
+    trial: { status: "active", mode: "continuous", intervalMinutes: 10, startedAt: beforeAt,
+      lastCollectedAt: at, nextCollectionAt: "2026-12-01T15:10:00.000Z", endsAt: null, maxCollections: null },
+    rules: { windowHours: null, historyRetentionDays: 7 }, ...extra };
 }
 function render(ui, data, trial) {
   ui.categories.__test.setSnapshot({ area: data.area,
@@ -164,13 +167,23 @@ await test("changed international country coverage suppresses every movement bad
   assert.doesNotMatch(html, /↑ \+|↓ −|\+ New/);
 });
 
-await test("active and completed tracking show truthful collection times", async () => {
+await test("continuous tracking has no trial end and shows the saved area's collection and next schedule", async () => {
   const ui = await loadUi(); const data = snapshot(); const trial = response(data);
+  trial.trial.lastCollectedAt = "2026-12-01T15:04:00.000Z";
   const active = render(ui, data, trial);
-  assert.match(active, /Last trial collection/); assert.match(active, /Every 10 minutes/);
+  assert.match(active, /Continuous tracking/); assert.match(active, /Last saved ranking/); assert.match(active, /Every 10 minutes/);
+  assert.match(active, /dateTime="2026-12-01T15:00:00.000Z"/);
   assert.match(active, /dateTime="2026-12-01T15:10:00.000Z"/);
-  const completed = render(ui, data, { ...trial, trial: { ...trial.trial, status: "completed" } });
+  assert.match(active, /retained for up to 7 days/);assert.doesNotMatch(active, /24-hour tracking trial|Trial ends|Tracking ends|>Complete<|>Completed<|dateTime="2026-12-01T15:04:00.000Z"/);
+  const pending = render(ui, data, { ...trial, collectedAt: null, trial: { ...trial.trial, nextCollectionAt: null } });
+  assert.match(pending, /Last saved ranking<\/dt><dd>Pending/);assert.match(pending, /Next scheduled collection<\/dt><dd>Pending/);assert.doesNotMatch(pending, /Invalid Date|dateTime="2026-12-01T15:04:00.000Z"/);
+});
+
+await test("a completed finite historical run remains truthful without closing continuous tracking", async () => {
+  const ui = await loadUi(); const data = snapshot(); const trial = response(data);
+  const completed = render(ui, data, { ...trial, trial: { ...trial.trial, mode: "trial", status: "completed", endsAt: "2026-12-02T14:50:00.000Z" } });
   assert.match(completed, />Completed</); assert.match(completed, />Complete</);
+  assert.match(completed, /Tracking ends/);assert.match(completed, /dateTime="2026-12-02T14:50:00.000Z"/);
   assert.doesNotMatch(completed, /dateTime="2026-12-01T15:10:00.000Z"/);
 });
 
@@ -235,6 +248,46 @@ await test("one shared ten-minute refresh preserves independent sources and reje
     stopFirst(); stopSecond(); Object.assign(globalThis, original);
   }
   assert.equal(ui.schedule().stops, 1);
+});
+
+await test("an open tab receives new saved keywords every ten minutes and catches up on return without writes", async () => {
+  const page = new EventTarget(); page.visibilityState = "visible";
+  const view = new EventTarget(); const timers = new Map(); let timerId = 0;
+  view.setInterval = (run, delay) => { assert.equal(delay, 600000); timers.set(++timerId, run); return timerId; };
+  view.clearInterval = (id) => timers.delete(id);
+  const ui = await loadUi({ refreshFactory: (run, options) => startVisibleRefresh(run, { ...options, window: view, document: page }) });
+  const api = ui.categories.__test;
+  const original = { window: globalThis.window, localStorage: globalThis.localStorage, fetch: globalThis.fetch };
+  const settle = () => new Promise((resolve) => setImmediate(resolve));
+  const dates = [at, "2026-12-01T15:10:00.000Z", "2026-12-01T15:20:00.000Z"];
+  let version = 0; const calls = [];
+  globalThis.window = { addEventListener() {}, removeEventListener() {} };
+  globalThis.localStorage = { getItem() { return "us"; } };
+  globalThis.fetch = async (url, options) => {
+    calls.push({ url, method: options.method || "GET", cache: options.cache });
+    const data = snapshot("us", [version ? `Fresh keyword ${version}` : "Original keyword"], dates[version]);
+    const saved = response(data, null, { trial: { mode: "continuous", status: "active", intervalMinutes: 10,
+      startedAt: "2026-11-01T00:00:00.000Z", endsAt: null, maxCollections: null,
+      lastCollectedAt: "2026-12-01T15:21:00.000Z", nextCollectionAt: "2026-12-01T15:30:00.000Z" } });
+    return Response.json(url.startsWith("/api/google-trends") ? data : saved);
+  };
+  const stopFirst = api.subscribe(() => {}); const stopSecond = api.subscribe(() => {});
+  try {
+    await settle(); assert.equal(calls.length, 2); assert.equal(api.getSnapshot().entries.us.data.collectedAt, at);
+    version = 1; for (const run of timers.values()) run(); await settle();
+    assert.equal(calls.length, 4); assert.equal(api.getSnapshot().entries.us.data.collectedAt, dates[1]);
+    let html = renderToStaticMarkup(React.createElement(ui.categories.default));
+    assert.match(html, /Fresh keyword 1/); assert.match(html, /Continuous tracking/); assert.match(html, /dateTime="2026-12-01T15:10:00.000Z"/);
+    assert.doesNotMatch(html, /Original keyword|24-hour tracking trial|Tracking ends|>Completed<|dateTime="2026-12-01T15:21:00.000Z"/);
+    page.visibilityState = "hidden"; version = 2; for (const run of timers.values()) run(); await settle();
+    assert.equal(calls.length, 4); assert.equal(api.getSnapshot().entries.us.data.collectedAt, dates[1]);
+    page.visibilityState = "visible"; page.dispatchEvent(new Event("visibilitychange")); await settle();
+    assert.equal(calls.length, 6); assert.equal(api.getSnapshot().entries.us.data.collectedAt, dates[2]);
+    html = renderToStaticMarkup(React.createElement(ui.categories.default)); assert.match(html, /Fresh keyword 2/);
+    assert.ok(calls.every(({ method, cache }) => method === "GET" && cache === "no-store"));
+    assert.deepEqual(ui.schedule(), { interval: 600000, starts: 1, stops: 0 });
+  } finally { stopFirst(); stopSecond(); Object.assign(globalThis, original); }
+  assert.equal(timers.size, 0); assert.equal(ui.schedule().stops, 1);
 });
 
 await test("retired city preferences migrate to their parent states before any request", async () => {

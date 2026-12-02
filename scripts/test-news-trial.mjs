@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
-import { compareTrendsSnapshots, startNewsTrial, runNewsTrial, getNewsTrialStatus, getTrialAreaSnapshot, getNewsTrialReport } from "../lib/trendsTrial.js";
-import { createTrendsTrialStore, TRIAL_AREAS, TRIAL_DURATION_MS, TRIAL_INTERVAL_MS, TRIAL_HISTORY_MS } from "../lib/trendsTrialStore.js";
+import { compareTrendsSnapshots, startNewsTrial, startContinuousNews, runNewsTrial, getNewsTrialStatus, getTrialAreaSnapshot, getNewsTrialReport } from "../lib/trendsTrial.js";
+import { createTrendsTrialStore, TRIAL_AREAS, TRIAL_DURATION_MS, TRIAL_INTERVAL_MS, TRIAL_HISTORY_MS, CONTINUOUS_HISTORY_DAYS, CONTINUOUS_HISTORY_SLOTS } from "../lib/trendsTrialStore.js";
 import { GOOGLE_TRENDS_AREAS, GOOGLE_TRENDS_CATEGORIES } from "../lib/googleTrends.js";
 
 const clone = (value) => structuredClone(value);
@@ -20,6 +20,10 @@ function memoryStore() {
       if (state.trial) return false;
       Object.assign(state, clone({ trial, summary }));
       return true;
+    },
+    async activateContinuous(trial, summary, token) {
+      if (state.lock !== token || state.trial && state.trial.id !== trial.id) return false;
+      state.trial = clone(trial); state.summary ||= clone(summary); return true;
     },
     async acquireLock() { if (state.lock) return null; state.lock = "token"; return state.lock; },
     async releaseLock(token) { if (state.lock === token) state.lock = null; },
@@ -372,7 +376,7 @@ await test("public GET cannot activate trial and routes fail closed without a se
   const mocks = { GOOGLE_TRENDS_AREAS, getNewsTrialStatus: async () => ({ trial: { status: "not_started" } }),
     getNewsTrialReport: async () => ({ report: [{ slot: 0 }] }),
     getTrialNewsFeeds: async () => ({}), NEWS_TRIAL_CONFIG: { id: "fixture", armedUntil: "2099-01-01" },
-    startNewsTrial: async () => { starts++; return { created: true }; },
+    startContinuousNews: async () => { starts++; return { created: true }; },
     runNewsTrial: async () => { runs++; return { collected: false }; },
     collectGoogleTrendsSnapshots() {}, collectGoogleNewsFeeds() {} };
   const get = await loadRoute("app/api/news-trial/route.js", "GET", mocks);
@@ -397,14 +401,78 @@ await test("public GET cannot activate trial and routes fail closed without a se
       ...mocks, NEWS_TRIAL_CONFIG: { id: "fixture", armedUntil: "2000-01-01" }
     });
     assert.equal((await closed(new Request("https://example.invalid/api/cron/news-trial", { headers: { authorization: "Bearer test-only" } }))).status, 200);
-    assert.equal(starts, 1); assert.equal(runs, 2);
+    assert.equal(starts, 2); assert.equal(runs, 2);
     const post = await loadRoute("app/api/news-trial/route.js", "POST", {
       ...mocks, NEWS_TRIAL_CONFIG: { id: "fixture", armedUntil: "2000-01-01" }
     });
-    assert.equal((await post(new Request("https://example.invalid/api/news-trial", { method: "POST", headers: { authorization: "Bearer test-only" } }))).status, 409);
+    assert.equal((await post(new Request("https://example.invalid/api/news-trial", { method: "POST", headers: { authorization: "Bearer test-only" } }))).status, 200);
+    assert.equal(starts, 3);
   } finally {
     if (originalSecret === undefined) delete process.env.CRON_SECRET; else process.env.CRON_SECRET = originalSecret;
   }
+});
+
+await test("authenticated continuous activation migrates an ended experiment without resetting snapshots or metrics", async () => {
+  const store = memoryStore(); let at = 1_800_000_000_000; const now = () => at;
+  await startNewsTrial({ store, now });
+  await runNewsTrial({ store, now, collectSnapshots: async () => snapshots(at) });
+  const original = clone(store.state); at += TRIAL_DURATION_MS + TRIAL_INTERVAL_MS;
+  const activated = await startContinuousNews({ store, now, idempotencyKey: "continuous" });
+  assert.equal(activated.created, false); assert.equal(activated.migrated, true);
+  assert.equal(store.state.trial.id, original.trial.id); assert.equal(store.state.trial.startedAt, original.trial.startedAt);
+  assert.equal(store.state.trial.originalEndsAt, original.trial.endsAt); assert.equal(store.state.trial.endsAt, null);
+  assert.deepEqual(store.state.summary, original.summary); assert.deepEqual(store.state.latest, original.latest);
+  assert.equal((await startContinuousNews({ store, now })).migrated, false);
+  const run = await runNewsTrial({ store, now, collectSnapshots: async ({ deadlineAt }) => {
+    assert.equal(deadlineAt, at + 50_000); return snapshots(at, ["Beta", "Alpha"]);
+  } });
+  assert.equal(run.collected, true); assert.equal(run.slot, 145); assert.equal(run.trial.mode, "continuous");
+  assert.equal(run.trial.status, "active"); assert.equal(run.trial.endsAt, null); assert.equal(run.trial.maxCollections, null);
+  assert.equal(run.collections.completed, original.summary.collections.completed + 1);
+  assert.equal((await runNewsTrial({ store, now, collectSnapshots: async () => { throw Error("duplicate fetch"); } })).reason, "already_collected");
+  const status = await getNewsTrialStatus({ store, now }); assert.equal(status.rules.windowHours, null);
+  assert.equal(status.rules.historyRetentionDays, 7); assert.ok(status.categories[0].rankings.some(row => row.change === "up"));
+  at += 73_000; assert.equal((await getNewsTrialStatus({ store, now })).trial.nextCollectionAt, new Date((Math.floor(at / TRIAL_INTERVAL_MS) + 1) * TRIAL_INTERVAL_MS).toISOString());
+});
+
+await test("continuous collection starts without a trial, survives long outages, and reports only a bounded history", async () => {
+  const store = memoryStore(); let at = 1_800_000_000_000; const now = () => at;
+  assert.equal((await startContinuousNews({ store, now })).created, true);
+  const id = store.state.trial.id;
+  store.state.summary.collections.attempted = 1; store.state.summary.lastAttemptedSlot = 0;
+  store.state.summary.lastAttemptedAt = new Date(at).toISOString();
+  at += 20 * TRIAL_DURATION_MS;
+  const run = await runNewsTrial({ store, now, collectSnapshots: async () => snapshots(at) });
+  assert.equal(run.collected, true); assert.equal(run.slot, 2880); assert.equal(run.collections.completed, 2);
+  assert.equal(run.collections.failed, 1); assert.equal(store.state.summary.metrics.unmeasuredCollections, 1);
+  assert.equal(store.state.trial.id, id); assert.equal(run.trial.status, "active");
+  store.readReport = async () => Array.from({ length: 3000 }, (_, slot) => ({ slot }));
+  const report = await getNewsTrialReport({ store, now }); assert.equal(report.recordedSlots, CONTINUOUS_HISTORY_SLOTS);
+  assert.equal(report.report[0].slot, 3000 - CONTINUOUS_HISTORY_SLOTS); assert.equal(report.expectedSlots, null);
+  assert.equal(report.historyRetentionDays, CONTINUOUS_HISTORY_DAYS);
+});
+
+await test("continuous Redis metadata and latest are durable while only seven days of bucket records are read and retained", async () => {
+  let at = 1_800_000_000_000; const start = at, calls = [], trial = { id: "continuous-fixture", mode: "continuous", startedAt: at, endsAt: null };
+  const redis = { async get(key) { return key.endsWith(":current") ? trial : null; },
+    async mget(...keys) { calls.push({ type: "mget", keys }); return keys.map(() => null); },
+    async eval(script, keys, args) { calls.push({ script, keys, args }); return 1; } };
+  const store = createTrendsTrialStore({ redis, now: () => at });
+  await store.activateContinuous(trial, {}, "token"); assert.ok(calls.at(-1).script.includes("redis.call('PERSIST', KEYS[3])"));
+  await store.claimSlot(trial, 0, { status: "running" }, {}, "token");
+  assert.equal(calls.at(-1).args[3], 7 * 24 * 60 * 60); assert.equal(calls.at(-1).args.at(-1), "continuous");
+  assert.ok(calls.at(-1).script.includes("then redis.call('SET', KEYS[3], ARGV[3])"));
+  await store.finishSlot(trial, 0, { slot: 0, snapshots: {} }, {}, { us: { result: "latest" } }, "token");
+  assert.ok(calls.at(-1).script.includes("then redis.call('SET', KEYS[i], ARGV[i + 1])"));
+  assert.ok(!Object.hasOwn(JSON.parse(calls.at(-1).args[1]), "snapshots"), "Finished bucket markers are compact, while latest snapshots stay complete.");
+  at = start + 30 * TRIAL_DURATION_MS; await store.readReport(trial);
+  assert.equal(calls.at(-1).keys.length, CONTINUOUS_HISTORY_SLOTS);
+  assert.ok(calls.at(-1).keys.every(key => key.includes(":report:")));
+  assert.equal(calls.at(-1).keys[0].split(":").at(-1), String(4320 - CONTINUOUS_HISTORY_SLOTS + 1));
+  const legacy = { ...trial, mode: undefined, endsAt: start + TRIAL_DURATION_MS };
+  redis.get = async () => legacy; await store.activateContinuous(trial, {}, "token");
+  const migration = calls.at(-1), deadlines = JSON.parse(migration.args[4]); assert.equal(deadlines.length, 144);
+  assert.ok(migration.script.includes("EXPIREAT")); assert.equal(deadlines[0], Math.ceil((start + TRIAL_INTERVAL_MS + 7 * TRIAL_DURATION_MS) / 1000));
 });
 
 for (const test of tests) console.log(`${test.ok ? "PASS" : "FAIL"} ${test.name}${test.error ? `\n${test.error}` : ""}`);

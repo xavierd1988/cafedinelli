@@ -142,12 +142,12 @@ function beginRefresh() {
       const response = await fetch(`/api/news-trial?area=${area}`, { cache: "no-store", signal });
       const data = await response.json();
       if (!response.ok || data?.area !== area || !data?.trial ||
-          typeof data.trial.status !== "string") throw new Error("Tracking trial unavailable");
+          typeof data.trial.status !== "string") throw new Error("Tracking unavailable");
       return data;
     })()]);
     if (signal.aborted) return;
     const [trends, trial] = results;
-    // The trial returns the saved snapshot used for its rank comparisons.
+    // Tracking returns the saved snapshot used for its rank comparisons.
     // Prefer it over a live response collected concurrently at the boundary.
     const savedTrends = trial.status === "fulfilled" && validTrendsSnapshot(trial.value.result, area)
       ? trial.value.result : null;
@@ -253,13 +253,16 @@ function CollectionTime({ value, fallback = "Pending" }) {
 
 function TrackingStatus({ data, unavailable, loading }) {
   const trial = data?.trial;
+  const continuous = trial?.mode === "continuous";
   const labels = { active: "Active", baseline: "Baseline collected", completed: "Completed", not_started: "Not started" };
   const label = labels[trial?.status] || (!unavailable || loading ? "Checking status…" : "Status unavailable");
-  const completed = trial?.status === "completed";
+  const completed = !continuous && trial?.status === "completed";
+  const retentionDays = data?.rules?.historyRetentionDays;
+  const title = continuous ? "Continuous tracking" : "Tracking";
   return (
-    <aside className={styles.tracking} aria-label="24-hour tracking trial">
+    <aside className={styles.tracking} aria-label={title}>
       <div className={styles.trackingHeader}>
-        <h3>24-hour tracking trial</h3>
+        <h3>{title}</h3>
         <span className={`${styles.trackingState}${trial?.status === "active" || trial?.status === "baseline" ? ` ${styles.trackingActive}` : ""}`}>
           {label}
         </span>
@@ -267,10 +270,13 @@ function TrackingStatus({ data, unavailable, loading }) {
       {trial && <>
         <p className={styles.trackingCadence}>Google Trends and related news · Every {trial.intervalMinutes || 10} minutes</p>
         <dl className={styles.trackingTimes}>
-          <div><dt>Last trial collection</dt><dd><CollectionTime value={trial.lastCollectedAt} /></dd></div>
-          <div><dt>Next collection</dt><dd><CollectionTime value={completed ? null : trial.nextCollectionAt} fallback={completed ? "Complete" : "Pending"} /></dd></div>
-          <div><dt>Trial ends</dt><dd><CollectionTime value={trial.endsAt} /></dd></div>
+          <div><dt>Last saved ranking</dt><dd><CollectionTime value={data.collectedAt} /></dd></div>
+          <div><dt>Next scheduled collection</dt><dd><CollectionTime value={completed ? null : trial.nextCollectionAt} fallback={completed ? "Complete" : "Pending"} /></dd></div>
+          {!continuous && validDate(trial.endsAt) && <div><dt>Tracking ends</dt><dd><CollectionTime value={trial.endsAt} /></dd></div>}
         </dl>
+        {continuous && Number.isInteger(retentionDays) && retentionDays > 0 && <p className={styles.trackingCadence}>
+          Saved history is retained for up to {retentionDays} days.
+        </p>}
       </>}
       {unavailable && <p className={styles.trackingWarning} role="status">
         {trial ? "Tracking status could not refresh. Showing the last saved status." : "Tracking status is temporarily unavailable. Rank changes will appear after a saved collection."}
