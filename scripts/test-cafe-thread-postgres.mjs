@@ -61,17 +61,18 @@ async function worker(mode,args){
   if(mode==='memory'){
    for(const kind of kinds){
     const store=stores[kind];await store.clear();
-    // Explicit local-only fallback seeds stale memory without any Redis URL.
+    const initial=await store.append('user',{message:'canonical-old'},owner);
+    await store.clear(initial.id);
+    // Historical flags never permit a memory success or a different source.
     process.env.CAFE_STORAGE_BACKEND='upstash';
-    const memory=await store.append('user',{message:'memory-only'},owner);
-    process.env.CAFE_STORAGE_BACKEND='supabase';
-    assert.equal(await store.get(),null,'empty canonical storage must not resurrect memory');
+    assert.equal(await store.get(),null);
     const localUrl=process.env.CAFE_DATABASE_URL;delete process.env.CAFE_DATABASE_URL;
-    try{await assert.rejects(store.get(),error=>error.code==='CAFE_STORAGE_UNAVAILABLE');}
+    try{await assert.rejects(store.get(),error=>error.code==='CAFE_STORAGE_UNAVAILABLE');await assert.rejects(store.append('user',{message:'must not be acknowledged'},owner),error=>error.code==='CAFE_STORAGE_UNAVAILABLE');}
     finally{process.env.CAFE_DATABASE_URL=localUrl;}
-    assert.equal(await store.append('assistant',{message:'stale memory reply'},owner,memory.id),null);
+    assert.equal(await store.get(),null,'canonical storage never resurrects an old conversation');
+    assert.equal(await store.append('assistant',{message:'stale reply'},owner,initial.id),null);
     const canonical=await store.append('user',{message:'canonical-only'},owner,null);
-    assert.notEqual(canonical.id,memory.id);assert.deepEqual((await store.get()).turns.map(turn=>turn.message),['canonical-only']);
+    assert.notEqual(canonical.id,initial.id);assert.deepEqual((await store.get()).turns.map(turn=>turn.message),['canonical-only']);
    }
   }
   return Object.fromEntries(await Promise.all(kinds.map(async kind=>[kind,await stores[kind].get()])));

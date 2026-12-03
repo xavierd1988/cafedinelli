@@ -1,12 +1,12 @@
 # Café : préparation du stockage Supabase
 
 Source de départ vérifiée avec le déploiement : `30df8b78884385f08a4b6f15055873615e78624e`.
-Le site reste sur Vercel. Supabase est le backend par défaut et échoue explicitement si sa configuration manque. La préparation reste sur la source avec `CAFE_STORAGE_BACKEND=upstash` explicite jusqu’à la bascule coordonnée.
+Le site reste sur Vercel. Le runtime courant utilise exclusivement Supabase ; les anciens drapeaux de backend et credentials Redis sont ignorés. Une configuration PostgreSQL absente ou invalide échoue explicitement. Les paragraphes de préparation ci-dessous décrivent le déploiement source immuable archivé, pas un chemin réactivable dans ce runtime.
 Aucun outil ci-dessous ne charge `.env`, ne crée un compte ou ne déploie le site.
 
 ## Stockage et accès
 
-`lib/redis.js` conserve l’interface utilisée par tous les stores. Le choix `CAFE_STORAGE_BACKEND=supabase` active `pg` et les fonctions SQL déterministes `cafe.redis_command` et `cafe.redis_script`. Il n’existe aucun RPC HTTP public ni exécution de SQL/Lua arbitraire. Les six opérations Lua connues sont reconnus par empreinte ; un changement non pris en charge échoue explicitement.
+`lib/redis.js` conserve l’interface utilisée par tous les stores et utilise uniquement `pg` et les fonctions SQL déterministes `cafe.redis_command` et `cafe.redis_script`. Il n’existe aucun RPC HTTP public ni exécution de SQL/Lua arbitraire. Les six opérations Lua connues sont reconnus par empreinte ; un changement non pris en charge échoue explicitement.
 
 Le schéma `cafe` contient `entries` et `migration_stages`. Il reste hors des schémas exposés de l’API Supabase. Les valeurs string/hash/list/zset gardent les types de lecture du SDK Upstash, les échéances absolues et la présence des valeurs nulles. Les valeurs numériques qui perdraient leur précision sont refusées. Les mutations et scripts sont transactionnels, avec verrous par clé. L’expiration est contrôlée à la lecture et un nettoyage physique borné retire au plus 100 expirés par transaction.
 
@@ -14,7 +14,6 @@ Le template SQL crée `cafe_runtime` sans LOGIN s’il n’existe pas. Il prése
 
 Configuration serveur, exclusivement privée :
 
-- `CAFE_STORAGE_BACKEND=supabase`
 - `CAFE_DATABASE_URL` : connexion du rôle `cafe_runtime` via le pooler Supabase.
 - `CAFE_DATABASE_CA` : certificat racine PEM officiel si nécessaire.
 

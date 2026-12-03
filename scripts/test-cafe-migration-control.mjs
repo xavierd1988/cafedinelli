@@ -107,10 +107,6 @@ test('cleanup removes only exact test seat and full regular record, preserving c
  const before=f.source.reads;assert.equal((await f.handleAdmin(request({action:'cleanupTest',entry:{...entry,message:'Keep this message'}}))).status,400);assert.equal(f.source.reads,before);
  f.source.control=JSON.stringify({version:1,phase:'activated',id:'x',frozenAt:at,activatedAt:at});assert.equal((await f.handleAdmin(request({action:'cleanupTest',entry,regular}))).status,409);assert.equal(f.source.reads,before);
 });
-test('route and proxy import under Node; disabled production entry points never initialize storage',async()=>{
- const previous=process.env.MIGRATION_ENABLED;process.env.MIGRATION_ENABLED='false';try{
-  const route=await import('../app/api/internal/cafe-migration/route.js');assert.equal(route.runtime,'nodejs');assert.equal((await route.POST(request())).status,404);
-  const {proxy,config}=await import('../proxy.js');assert.equal(config.matcher,'/api/:path*');const response=await proxy(new Request('https://fixture.invalid/api/seats'));assert.equal(response.headers.get('x-middleware-next'),'1');
-  assert.equal(typeof makeHandleAdmin({deps:{env:{MIGRATION_ENABLED:'false'}}}),'function');assert.equal(typeof makeMigrationGuard({env:{MIGRATION_ENABLED:'false'}}),'function');
- }finally{if(previous===undefined)delete process.env.MIGRATION_ENABLED;else process.env.MIGRATION_ENABLED=previous;}
+test('archived operator helpers remain importable without deployed API or proxy',async()=>{
+ assert.equal(typeof makeHandleAdmin({deps:{env:{MIGRATION_ENABLED:'false'}}}),'function');assert.equal(typeof makeMigrationGuard({env:{MIGRATION_ENABLED:'false'}}),'function');
 });

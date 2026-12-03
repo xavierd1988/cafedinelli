@@ -12,7 +12,15 @@ const row = (title, volume, categories, region = "US") =>
 const html = (rows) => `<script>AF_initDataCallback({key: 'ds:0', hash: '2', data:${JSON.stringify([null, rows])}, sideChannel: {}});</script>`;
 const parsed = (title, volume, categories, geo = "US") => parseGoogleTrendsHtml(html([row(title, volume, categories, geo)]), geo)[0];
 const request = (area) => new Request(`https://www.dinelliscafe.com/api/google-trends?area=${encodeURIComponent(area)}`);
-const freshRoute = (name) => import(`../app/api/google-trends/route.js?test=${name}`);
+// Exercise live-source collection after an explicit healthy-store cache miss.
+// Canonical storage outages have their own actual-PG tests and never fall back.
+const freshRoute = async (name) => {
+  const routeURL = new URL('../app/api/google-trends/route.js', import.meta.url);
+  const source = (await readFile(routeURL, 'utf8'))
+    .replace(/import \{ getTrialAreaSnapshot \} from [^;]+;/, 'const getTrialAreaSnapshot = async () => null;')
+    .replace(/from "(\.[^"]+)"/g, (_, relative) => 'from ' + JSON.stringify(new URL(relative, routeURL).href));
+  return import('data:text/javascript;base64,' + Buffer.from(source + '\n// fixture ' + name).toString('base64'));
+};
 const maxAge = (response) => Number(response.headers.get("cache-control")?.match(/s-maxage=(\d+)/)?.[1]);
 
 // The source may silently fall back to a default country. Never present that
@@ -111,8 +119,6 @@ assert.match(internationalGrouped.rules.join(" "), /not an official worldwide/);
 assert.equal(internationalGrouped.categories[0].trends[0].countryCount, 3);
 
 const originalFetch = globalThis.fetch;
-const originalBackend = process.env.CAFE_STORAGE_BACKEND;
-process.env.CAFE_STORAGE_BACKEND = "upstash"; // These isolated source fixtures exercise the legacy cache-miss path.
 const calls = new Map();
 function mockCountries({ available = new Set(INTERNATIONAL_COUNTRIES.map(({ geo }) => geo)), delay = 0 } = {}) {
   calls.clear();
@@ -222,8 +228,6 @@ try {
   assert.equal(failure.headers.get("cache-control"), "no-store");
 } finally {
   globalThis.fetch = originalFetch;
-  if (originalBackend === undefined) delete process.env.CAFE_STORAGE_BACKEND;
-  else process.env.CAFE_STORAGE_BACKEND = originalBackend;
 }
 
 for (const file of process.argv.slice(2)) {
