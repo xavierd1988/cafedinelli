@@ -50,6 +50,8 @@ Le fichier privé de configuration doit contenir `target:{allowImport:true,stagi
 node migration/import-redis.mjs --config /private/config.json --snapshot /private/cafe-snapshot
 ```
 
+Les outils opérateur utilisent des délais bornés distincts du runtime : requête client 90 secondes et `SET LOCAL statement_timeout='60s'` dans chaque transaction d’import/activation (sans modifier la session suivante). Les INSERT sont limités à 1 MiB et 100 lignes ; la relecture exacte utilise des pages de 8 lignes et un SHA incrémental. Le CLI ne publie en erreur qu’une phase fixe et un code validé.
+
 L’import vérifie les permissions et empreintes du dump, refuse une cible non vide non reconnue, un autre stagingId ou tout état autre que `staging`. Il remplace atomiquement le contenu du staging, préserve les échéances absolues et vérifie chaque clé/type/valeur/échéance avant commit. Les entrées déjà expirées restent exclues. L’import ne marque jamais la cible active. L’outil opérateur séparé ci-dessous exige une autorisation et une empreinte figée avant d’activer la cible ; tout réimport est alors refusé. Ne jamais réinitialiser un staging actif.
 
 ## Vérification
