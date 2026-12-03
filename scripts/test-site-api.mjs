@@ -1,3 +1,4 @@
+import * as storagePolicy from '../lib/storagePolicy.js';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -26,6 +27,7 @@ async function load(relative, method, mocks = {}, at = instant) {
   let source = await fs.readFile(path.join(routes, relative), 'utf8');
   source = source.replace(/^import [^\n]+;\r?\n/gm, '').replace(/\bexport /g, '');
   const globals = {
+    ...storagePolicy,
     Date: clock(at),
     fetch: () => { throw new Error('Unexpected network access in offline API test'); },
     ...mocks,

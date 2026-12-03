@@ -1,3 +1,4 @@
+import { withStorageErrors } from "../../../../lib/storagePolicy.js";
 // =============================================================================
 // ENDPOINT — re-scrape Amazon sans repasser par Groq
 // =============================================================================
@@ -130,7 +131,7 @@ async function scrapeAmazonForImage(product) {
   return lastResult;
 }
 
-export async function GET(request) {
+async function handleGET(request) {
   const url = new URL(request.url);
   const dry = url.searchParams.get("dry") === "1";
   const all = url.searchParams.get("all") === "1";
@@ -201,3 +202,5 @@ export async function GET(request) {
     dry
   });
 }
+
+export const GET = withStorageErrors(handleGET);

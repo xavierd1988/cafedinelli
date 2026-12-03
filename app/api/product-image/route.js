@@ -1,3 +1,4 @@
+import { withStorageErrors, throwIfPersistentStorage } from "../../../lib/storagePolicy.js";
 // Récupère la photo du 1er résultat Amazon pour un mot-clé donné.
 //
 // Comportement :
@@ -56,7 +57,7 @@ function looksLikeRobotCheck(html) {
   );
 }
 
-export async function GET(request) {
+async function handleGET(request) {
   const url = new URL(request.url);
   const q = (url.searchParams.get("q") || "").trim();
   const asin = (url.searchParams.get("asin") || "").trim().toUpperCase();
@@ -91,7 +92,7 @@ export async function GET(request) {
           return Response.json({ imageUrl: cached, price: null });
         }
       }
-    } catch {}
+    } catch (error) { throwIfPersistentStorage(error); }
   }
 
   // Fetch Amazon. Deux modes :
@@ -187,7 +188,7 @@ export async function GET(request) {
     response = { imageUrl, price };
     try {
       await getRedis().set(cacheKey, JSON.stringify(response), { ex: TTL_AMAZON_SEC });
-    } catch {}
+    } catch (error) { throwIfPersistentStorage(error); }
   } else {
     response = { imageUrl: null, price, fallback: true };
     try {
@@ -196,8 +197,10 @@ export async function GET(request) {
         JSON.stringify(response),
         { ex: robotCheck ? TTL_ROBOT_SEC : TTL_NO_IMAGE_SEC }
       );
-    } catch {}
+    } catch (error) { throwIfPersistentStorage(error); }
   }
 
   return Response.json(response);
 }
+
+export const GET = withStorageErrors(handleGET);

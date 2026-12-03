@@ -1,7 +1,8 @@
+import { withStorageErrors, throwIfPersistentStorage, isStorageUnavailableError } from "../../../lib/storagePolicy.js";
 // =============================================================================
 // SSE STREAM — temps-réel sub-seconde au lieu du polling 3s
 // =============================================================================
-// Edge runtime + ReadableStream :
+// Node runtime + ReadableStream :
 //   1. Le client ouvre une seule connexion HTTP longue durée
 //   2. Le serveur envoie un snapshot initial complet (équiv. /api/seats GET)
 //   3. Toutes les ~1.2s le serveur re-lit le snapshot, compare via une
@@ -23,10 +24,10 @@
 import { extractIp } from "../../../lib/presenceStore.js";
 import { getCafeState, snapshotSignature } from "../../../lib/stateStore.js";
 
-// Edge runtime : streaming long-lived, démarrage rapide, pas de
-// cold-start lourd. Limite ~25s sur Hobby, mais EventSource côté client
-// reconnecte de façon transparente.
-export const runtime = "edge";
+// Le pool PostgreSQL utilise TCP/TLS côté serveur. Le protocole SSE et
+// sa rotation restent identiques pour les navigateurs et écrans connectés.
+export const runtime = "nodejs";
+export const maxDuration = 60;
 
 // Pas de cache CDN — c'est du streaming temps-réel.
 export const dynamic = "force-dynamic";
@@ -62,7 +63,7 @@ function sseComment(text) {
   return encoder.encode(`: ${text}\n\n`);
 }
 
-export async function GET(request) {
+async function handleGET(request) {
   const ip = extractIp(request);
   // sessionId fourni par le client (sessionStorage) → permet de compter
   // 2 onglets sur la même IP comme 2 visiteurs distincts. Fallback sur
@@ -81,67 +82,56 @@ export async function GET(request) {
     ? Math.max(MIN_TICK_MS, Math.min(MAX_TICK_MS, tickQuery))
     : DEFAULT_TICK_MS;
   const startedAt = Date.now();
-  let lastSig = "";
-
+  // Resolve canonical storage before committing HTTP 200 to the stream.
+  let initial;
+  try {
+    initial = await getCafeState(ip, { recordPing, sessionId });
+  } catch (error) {
+    throwIfPersistentStorage(error);
+    initial = { seats: [], regulars: { total: 0, recent: [] },
+      mike: null, eye: null, taxi: null, online: 1, secretRoom: [] };
+  }
+  let lastSig = snapshotSignature(initial);
+  let timer;
+  let cancelled = false;
   const stream = new ReadableStream({
-    async start(controller) {
-      // 1. Snapshot initial (avec recordPresence à la connexion)
-      try {
-        const initial = await getCafeState(ip, { recordPing, sessionId });
-        lastSig = snapshotSignature(initial);
-        controller.enqueue(sseEvent("snapshot", initial));
-      } catch {
-        // Si Redis est HS, on envoie au moins un snapshot vide pour que
-        // le client ne reste pas bloqué.
-        controller.enqueue(sseEvent("snapshot", {
-          seats: [], regulars: { total: 0, recent: [] },
-          mike: null, eye: null, taxi: null, online: 1, secretRoom: []
-        }));
-      }
-
-      // 2. Boucle de polling
-      let timer;
+    start(controller) {
+      controller.enqueue(sseEvent("snapshot", initial));
+      const close = () => {
+        cancelled = true;
+        clearTimeout(timer);
+        try { controller.close(); } catch { /* already disconnected */ }
+      };
       const tick = async () => {
-        // Sortie propre avant la limite Vercel (le client reconnecte)
+        if (cancelled || request.signal.aborted) return close();
         if (Date.now() - startedAt > MAX_CONNECTION_MS) {
-          try {
-            controller.enqueue(sseEvent("bye", { reason: "rotate" }));
-            controller.close();
-          } catch { /* ignore */ }
-          return;
+          try { controller.enqueue(sseEvent("bye", { reason: "rotate" })); } catch {}
+          return close();
         }
-
         try {
-          // Pas de recordPresence à chaque tick : on l'a fait à la
-          // connexion, et la fenêtre de présence est de 15s alors que les
-          // reconnexions SSE sont ~24s → on remet le ping dans le tick
-          // pour rester "online" pendant la connexion longue.
           const state = await getCafeState(ip, { recordPing, sessionId });
+          if (cancelled) return;
           const sig = snapshotSignature(state);
           if (sig !== lastSig) {
             lastSig = sig;
             controller.enqueue(sseEvent("state", state));
-          } else {
-            // État inchangé → on envoie juste un commentaire heartbeat
-            // pour garder la connexion vivante (proxies, CDN, mobile)
-            controller.enqueue(sseComment("hb"));
+          } else controller.enqueue(sseComment("hb"));
+        } catch (error) {
+          if (isStorageUnavailableError(error)) {
+            // Headers are already sent: signal the outage and reconnect through
+            // the initial read, which will return HTTP 503 until storage recovers.
+            try { controller.enqueue(sseEvent("error", { error: "Shared storage unavailable", status: 503 })); } catch {}
+            return close();
           }
-        } catch {
-          // Erreur isolée (ex: Redis quota dépassé) — on continue,
-          // le prochain tick re-essaiera.
-          controller.enqueue(sseComment("err"));
+          try { controller.enqueue(sseComment("err")); } catch { return close(); }
         }
-
-        timer = setTimeout(tick, TICK_MS);
+        if (!cancelled) timer = setTimeout(tick, TICK_MS);
       };
       timer = setTimeout(tick, TICK_MS);
-
-      // 3. Cleanup quand le client se déconnecte
-      request.signal.addEventListener("abort", () => {
-        clearTimeout(timer);
-        try { controller.close(); } catch { /* ignore */ }
-      });
-    }
+      request.signal.addEventListener("abort", close, { once: true });
+      if (request.signal.aborted) close();
+    },
+    cancel() { cancelled = true; clearTimeout(timer); }
   });
 
   return new Response(stream, {
@@ -154,3 +144,5 @@ export async function GET(request) {
     }
   });
 }
+
+export const GET = withStorageErrors(handleGET);

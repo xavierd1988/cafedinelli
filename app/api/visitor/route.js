@@ -1,3 +1,4 @@
+import { withStorageErrors, rethrowStorageUnavailable } from "../../../lib/storagePolicy.js";
 // =============================================================================
 // VISITOR — ping côté Node runtime pour notifications "nouveau visiteur"
 // =============================================================================
@@ -16,7 +17,7 @@ import { notifyNewOnline } from "../../../lib/onlineNotifier.js";
 
 export const runtime = "nodejs";
 
-export async function POST(request) {
+async function handlePOST(request) {
   const ip = extractIp(request);
   let sessionId = null;
   try {
@@ -32,6 +33,9 @@ export async function POST(request) {
     }
     return Response.json({ ok: true, isNew, notified });
   } catch (e) {
+    rethrowStorageUnavailable(e);
     return Response.json({ ok: false, error: e?.message }, { status: 500 });
   }
 }
+
+export const POST = withStorageErrors(handlePOST);

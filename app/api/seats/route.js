@@ -1,3 +1,4 @@
+import { withStorageErrors, throwIfPersistentStorage } from "../../../lib/storagePolicy.js";
 import { recordSeatMessage, getActiveSeats, findActiveSeatForIp, findActiveSeatForSession, markSeatReleased, leaveSeatForIp } from "../../../lib/seatStore.js";
 import { recordRegular, getRegulars } from "../../../lib/regularsStore.js";
 import { getMikeThread } from "../../../lib/mikeThreadStore.js";
@@ -22,7 +23,7 @@ function getIp(request) {
 const lastPost = new Map();
 const COOLDOWN_MS = 1000;
 
-export async function GET(request) {
+async function handleGET(request) {
   const ip = getIp(request);
   const url = new URL(request.url);
   // Le client SSE/polling envoie un sessionId stable par onglet ; on
@@ -40,7 +41,7 @@ export async function GET(request) {
   if (!silent) {
     const isNew = await recordPresence(ip, sid);
     if (isNew) {
-      try { invalidateCafeState(); } catch {}
+      try { await invalidateCafeState(); } catch (error) { throwIfPersistentStorage(error); }
     }
   }
 
@@ -49,16 +50,17 @@ export async function GET(request) {
   // /api/seats au complet (HTTP 500). Chaque sous-store a son propre
   // try/catch interne, mais cette ceinture+bretelles couvre le cas
   // d'un getRedis().get() inline (taxi).
-  const safe = (p, fallback = null) => p.then((v) => v).catch(() => fallback);
+  const db = getRedis();
+  const safe = (p, fallback = null) => p.then((v) => v).catch((error) => { throwIfPersistentStorage(error); return fallback; });
   const [seats, regulars, mikeRaw, eyeRaw, taxiRaw, online, secretRoom, pixooMutedRaw] = await Promise.all([
     safe(getActiveSeats(), []),
     safe(getRegulars(), { total: 0, recent: [] }),
     safe(getMikeThread(), null),
     safe(getEyeThread(), null),
-    safe(getRedis().get("cafe:taxi:summonedAt"), null),
+    safe(db.get("cafe:taxi:summonedAt"), null),
     safe(getOnlineCount(), 1),
     safe(getSecretRoomSeats(), []),
-    safe(getRedis().get("cafe:pixoo:muted"), 0)
+    safe(db.get("cafe:pixoo:muted"), 0)
   ]);
   let mike = null;
   if (mikeRaw) {
@@ -78,7 +80,7 @@ export async function GET(request) {
   return Response.json({ seats, regulars, mike, eye, taxi, online, secretRoom, pixooMuted });
 }
 
-export async function POST(request) {
+async function handlePOST(request) {
   const ip = getIp(request);
   const now = Date.now();
   if (now - (lastPost.get(ip) || 0) < COOLDOWN_MS) {
@@ -163,7 +165,7 @@ export async function POST(request) {
 // DELETE = "I'm leaving my bar seat". Hard-delete l'entrée Redis pour
 // que les autres visiteurs voient le siège libre IMMÉDIATEMENT — pas de
 // délai 120s. Déclenché par le clic sur la silhouette côté client.
-export async function DELETE(request) {
+async function handleDELETE(request) {
   const ip = getIp(request);
   const left = await leaveSeatForIp(ip);
   if (left) {
@@ -171,3 +173,7 @@ export async function DELETE(request) {
   }
   return Response.json({ ok: true, left });
 }
+
+export const GET = withStorageErrors(handleGET);
+export const POST = withStorageErrors(handlePOST);
+export const DELETE = withStorageErrors(handleDELETE);

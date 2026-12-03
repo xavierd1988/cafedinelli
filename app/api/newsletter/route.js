@@ -1,3 +1,4 @@
+import { withStorageErrors } from "../../../lib/storagePolicy.js";
 import { getLatestNewsletter, saveNewsletter } from "../../../lib/newsletterStore.js";
 
 // Si le HTML envoyé contient <body>...</body>, on garde uniquement le contenu
@@ -9,12 +10,12 @@ function extractBody(html) {
   return match ? match[1] : html;
 }
 
-export async function GET() {
+async function handleGET() {
   const newsletter = await getLatestNewsletter();
   return Response.json({ newsletter });
 }
 
-export async function POST(request) {
+async function handlePOST(request) {
   const expected = process.env.NEWSLETTER_SECRET;
   if (!expected) {
     return Response.json(
@@ -65,3 +66,6 @@ export async function POST(request) {
   await saveNewsletter(entry);
   return Response.json({ ok: true, entry: { subject, date, receivedAt: entry.receivedAt } });
 }
+
+export const GET = withStorageErrors(handleGET);
+export const POST = withStorageErrors(handlePOST);

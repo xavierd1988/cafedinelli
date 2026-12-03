@@ -1,3 +1,4 @@
+import { withStorageErrors, throwIfPersistentStorage } from "../../../../lib/storagePolicy.js";
 // =============================================================================
 // CRON : génération quotidienne des produits du jour
 // =============================================================================
@@ -193,7 +194,7 @@ function authorized(request) {
   return auth === `Bearer ${expected}`;
 }
 
-export async function GET(request) {
+async function handleGET(request) {
   if (!authorized(request)) {
     return Response.json({ error: "unauthorized" }, { status: 401 });
   }
@@ -209,7 +210,7 @@ export async function GET(request) {
     return Response.json({ skipped: true, reason: "outside 10 AM America/New_York", date: today });
   }
 
-  const newsletter = await getLatestNewsletter().catch(() => null);
+  const newsletter = await getLatestNewsletter().catch((error) => { throwIfPersistentStorage(error); return null; });
   if (newsletter?.date !== today || typeof newsletter?.html !== "string" || !newsletter.html.trim()) {
     return Response.json({
       skipped: true,
@@ -320,3 +321,5 @@ export async function GET(request) {
     sourceUsed
   });
 }
+
+export const GET = withStorageErrors(handleGET);

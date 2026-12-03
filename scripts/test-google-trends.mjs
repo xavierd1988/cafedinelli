@@ -111,6 +111,8 @@ assert.match(internationalGrouped.rules.join(" "), /not an official worldwide/);
 assert.equal(internationalGrouped.categories[0].trends[0].countryCount, 3);
 
 const originalFetch = globalThis.fetch;
+const originalBackend = process.env.CAFE_STORAGE_BACKEND;
+process.env.CAFE_STORAGE_BACKEND = "upstash"; // These isolated source fixtures exercise the legacy cache-miss path.
 const calls = new Map();
 function mockCountries({ available = new Set(INTERNATIONAL_COUNTRIES.map(({ geo }) => geo)), delay = 0 } = {}) {
   calls.clear();
@@ -220,6 +222,8 @@ try {
   assert.equal(failure.headers.get("cache-control"), "no-store");
 } finally {
   globalThis.fetch = originalFetch;
+  if (originalBackend === undefined) delete process.env.CAFE_STORAGE_BACKEND;
+  else process.env.CAFE_STORAGE_BACKEND = originalBackend;
 }
 
 for (const file of process.argv.slice(2)) {

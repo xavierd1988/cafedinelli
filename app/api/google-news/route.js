@@ -1,3 +1,4 @@
+import { withStorageErrors, throwIfPersistentStorage } from "../../../lib/storagePolicy.js";
 // =============================================================================
 // /api/google-news?q=keyword
 // =============================================================================
@@ -81,7 +82,7 @@ async function fetchLiveRss(q, area) {
   return items;
 }
 
-export async function GET(request) {
+async function handleGET(request) {
   const url = new URL(request.url);
   const q = (url.searchParams.get("q") || "").trim().slice(0, 200);
   const area = url.searchParams.get("area") || "us";
@@ -99,7 +100,7 @@ export async function GET(request) {
     previous = await getRedis().get(key);
     if (typeof previous === "string") previous = JSON.parse(previous);
     if (fresh(previous)) return Response.json(previous, { headers });
-  } catch { /* A missing live cache never blocks the source fallback. */ }
+  } catch (error) { throwIfPersistentStorage(error); }
 
   // A daily snapshot is usable only while genuinely less than ten minutes old.
   try {
@@ -120,6 +121,7 @@ export async function GET(request) {
       }
     }
   } catch (err) {
+    throwIfPersistentStorage(err);
     console.warn("google-news cache read:", err?.message || err);
   }
 
@@ -132,7 +134,9 @@ export async function GET(request) {
   const result = { query: q, area, items, source: "live", collectedAt: new Date().toISOString(),
     edition: "Google News US edition, English" };
   if (items.length) {
-    try { await getRedis().set(key, result, { ex: 24 * 3600 }); } catch { /* Keep a working live response. */ }
+    try { await getRedis().set(key, result, { ex: 24 * 3600 }); } catch (error) { throwIfPersistentStorage(error); }
   }
   return Response.json(result, { headers });
 }
+
+export const GET = withStorageErrors(handleGET);

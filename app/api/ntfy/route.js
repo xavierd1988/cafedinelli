@@ -1,3 +1,4 @@
+import { withStorageErrors, throwIfPersistentStorage } from "../../../lib/storagePolicy.js";
 import { getRedis } from "../../../lib/redis.js";
 import { invalidateCafeState } from "../../../lib/stateStore.js";
 
@@ -13,17 +14,18 @@ function isMuted(val) {
   return val === 1 || val === true || val === "1";
 }
 
-export async function GET() {
+async function handleGET() {
   try {
     const redis = getRedis();
     const v = await redis.get(KEY);
     return Response.json({ muted: isMuted(v) });
-  } catch {
+  } catch (error) {
+    throwIfPersistentStorage(error);
     return Response.json({ muted: false });
   }
 }
 
-export async function POST(request) {
+async function handlePOST(request) {
   try {
     const url = new URL(request.url);
     // ?set=1 → force mute ON, ?set=0 → force mute OFF.
@@ -40,9 +42,13 @@ export async function POST(request) {
       nextMuted = !isMuted(v);
     }
     await redis.set(KEY, nextMuted ? 1 : 0);
-    try { await invalidateCafeState(); } catch {}
+    try { await invalidateCafeState(); } catch (error) { throwIfPersistentStorage(error); }
     return Response.json({ muted: nextMuted });
   } catch (e) {
+    throwIfPersistentStorage(e);
     return Response.json({ error: "redis failed", detail: e?.message }, { status: 500 });
   }
 }
+
+export const GET = withStorageErrors(handleGET);
+export const POST = withStorageErrors(handlePOST);

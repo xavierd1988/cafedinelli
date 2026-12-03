@@ -1,3 +1,4 @@
+import { withStorageErrors } from "../../../lib/storagePolicy.js";
 import { getNickname, setNickname } from "../../../lib/nicknameStore.js";
 
 // La requête arrive typiquement derrière un proxy (Vercel, etc.) qui pose
@@ -8,13 +9,13 @@ function getIp(request) {
   return request.headers.get("x-real-ip") || "127.0.0.1";
 }
 
-export async function GET(request) {
+async function handleGET(request) {
   const ip = getIp(request);
   const nickname = await getNickname(ip);
   return Response.json({ nickname: nickname || "" });
 }
 
-export async function POST(request) {
+async function handlePOST(request) {
   const ip = getIp(request);
   let body;
   try {
@@ -29,3 +30,6 @@ export async function POST(request) {
   await setNickname(ip, raw);
   return Response.json({ nickname: raw });
 }
+
+export const GET = withStorageErrors(handleGET);
+export const POST = withStorageErrors(handlePOST);

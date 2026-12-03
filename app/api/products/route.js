@@ -1,3 +1,4 @@
+import { withStorageErrors } from "../../../lib/storagePolicy.js";
 // Liste quotidienne des 30 produits "On the shelf".
 //
 // Source de vérité, par ordre de priorité :
@@ -14,7 +15,7 @@
 import { getDailyProducts as getStaticDailyProducts, getProductsDateKey } from "../../../lib/productsStore.js";
 import { getCachedDailyProducts } from "../../../lib/dailyProductsStore.js";
 
-export async function GET() {
+async function handleGET() {
   const today = getProductsDateKey();
 
   // 1. Tente le cache "live" généré par le cron
@@ -53,3 +54,5 @@ export async function GET() {
     products: getStaticDailyProducts(30)
   });
 }
+
+export const GET = withStorageErrors(handleGET);

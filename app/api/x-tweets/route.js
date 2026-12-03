@@ -1,3 +1,4 @@
+import { withStorageErrors } from "../../../lib/storagePolicy.js";
 // =============================================================================
 // /api/x-tweets?q=keyword — lit les tweets scrapés par "eye"
 // =============================================================================
@@ -13,7 +14,7 @@ import { getCachedXTweets, findTweetsForKeyword } from "../../../lib/xTweetsStor
 
 export const revalidate = 300; // 5 min cache CDN
 
-export async function GET(request) {
+async function handleGET(request) {
   const url = new URL(request.url);
   const q = (url.searchParams.get("q") || "").trim().slice(0, 200);
   if (!q) {
@@ -40,3 +41,5 @@ export async function GET(request) {
     stale
   });
 }
+
+export const GET = withStorageErrors(handleGET);

@@ -32,6 +32,7 @@ export default function MobileShell() {
   const [editionNow, setEditionNow] = useState(null);
   const [chatDraft, setChatDraft] = useState("");
   const [chatBusy, setChatBusy] = useState(false);
+  const [chatError, setChatError] = useState("");
   const [mikeQ, setMikeQ] = useState("");
   const [mikeBusy, setMikeBusy] = useState(false);
   const [mikeOpen, setMikeOpen] = useState(false);
@@ -161,6 +162,7 @@ export default function MobileShell() {
     setTimeout(() => {
       setBalloons((b) => b.filter((x) => x.id !== id));
     }, duration * 1000 + 200);
+    return id;
   }
 
   function commitNickname() {
@@ -172,14 +174,16 @@ export default function MobileShell() {
     const trimmed = chatDraft.trim();
     if (!trimmed || chatBusy) return;
     setChatBusy(true);
+    setChatError("");
     const seatId =
       myStickySeatRef.current || Math.floor(Math.random() * 6) + 1;
     const speaker = nickname || "anonymous";
     // spawn local immédiat pour feedback + marque le contenu pour la dédup poll
     const localEntry = { nickname: speaker, message: trimmed, timestamp: Date.now() };
     seenTimestampsRef.current.add(localEntry.timestamp);
-    recentLocalRef.current.set(`${speaker}|${trimmed}`, Date.now());
-    spawnBalloon(localEntry);
+    const localKey = `${speaker}|${trimmed}`;
+    recentLocalRef.current.set(localKey, localEntry.timestamp);
+    const balloonId = spawnBalloon(localEntry);
     try {
       let res = await fetch("/api/seats", {
         method: "POST",
@@ -201,7 +205,8 @@ export default function MobileShell() {
         });
         data = await res.json().catch(() => null);
       }
-      if (res.ok && data?.entry?.id) {
+      if (!res.ok) throw new Error("Message not sent");
+      if (data?.entry?.id) {
         myStickySeatRef.current = data.entry.id;
         trackEvent("counter_message_submit", {
           seat_id: data.entry.id,
@@ -217,9 +222,15 @@ export default function MobileShell() {
         askMikeWith(trimmed);
       }
     } catch {
-      /* silencieux */
+      setBalloons((current) => current.filter((balloon) => balloon.id !== balloonId));
+      if (recentLocalRef.current.get(localKey) === localEntry.timestamp) {
+        recentLocalRef.current.delete(localKey);
+      }
+      seenTimestampsRef.current.delete(localEntry.timestamp);
+      setChatError("Message not sent. Please try again.");
+    } finally {
+      setChatBusy(false);
     }
-    setChatBusy(false);
   }
 
   async function askMikeWith(question) {
@@ -487,10 +498,19 @@ export default function MobileShell() {
           sendChat();
         }}
       >
+        {chatError && (
+          <span role="alert" style={{ position: "absolute", bottom: "100%", left: 12,
+            right: 12, padding: "8px 12px", background: "#291b13", color: "#f5e6c5" }}>
+            {chatError}
+          </span>
+        )}
         <input
           placeholder="Say something at the bar…"
           value={chatDraft}
-          onChange={(e) => setChatDraft(e.target.value.slice(0, 140))}
+          onChange={(e) => {
+            setChatDraft(e.target.value.slice(0, 140));
+            setChatError("");
+          }}
           maxLength={140}
           disabled={chatBusy}
         />

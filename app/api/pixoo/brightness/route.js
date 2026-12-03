@@ -1,3 +1,4 @@
+import { withStorageErrors, throwIfPersistentStorage } from "../../../../lib/storagePolicy.js";
 import { getRedis } from "../../../../lib/redis.js";
 import { invalidateCafeState } from "../../../../lib/stateStore.js";
 
@@ -15,18 +16,19 @@ function parseLevel(val) {
   return Number.isFinite(n) ? n : null;
 }
 
-export async function GET() {
+async function handleGET() {
   try {
     const redis = getRedis();
     const v = await redis.get(KEY);
     const level = parseLevel(v);
     return Response.json({ level: level !== null ? level : DEFAULT_LEVEL });
-  } catch {
+  } catch (error) {
+    throwIfPersistentStorage(error);
     return Response.json({ level: DEFAULT_LEVEL });
   }
 }
 
-export async function POST(request) {
+async function handlePOST(request) {
   let body;
   try {
     body = await request.json();
@@ -40,9 +42,13 @@ export async function POST(request) {
   try {
     const redis = getRedis();
     await redis.set(KEY, level);
-    try { await invalidateCafeState(); } catch {}
+    try { await invalidateCafeState(); } catch (error) { throwIfPersistentStorage(error); }
     return Response.json({ level });
   } catch (e) {
+    throwIfPersistentStorage(e);
     return Response.json({ error: "redis failed", detail: e?.message }, { status: 500 });
   }
 }
+
+export const GET = withStorageErrors(handleGET);
+export const POST = withStorageErrors(handlePOST);

@@ -1,3 +1,4 @@
+import { throwIfPersistentStorage } from "../../../lib/storagePolicy.js";
 import { GOOGLE_TRENDS_AREAS, googleTrendsSource } from "../../../lib/googleTrends.js";
 import { createGoogleTrendsCollector } from "../../../lib/googleTrendsSource.js";
 import { getTrialAreaSnapshot } from "../../../lib/trendsTrial.js";
@@ -18,7 +19,7 @@ export async function GET(request) {
   try {
     // Trial readers share the scheduled snapshot, including the final clearly
     // dated collection. Opening more tabs never creates more trial collections.
-    const trial = await getTrialAreaSnapshot(area).catch(() => null);
+    const trial = await getTrialAreaSnapshot(area).catch((error) => { throwIfPersistentStorage(error); return null; });
     if (trial?.result && ["active", "completed"].includes(trial.trial?.status)) {
       return Response.json(trial.result, { headers: { "Cache-Control": "public, max-age=0, s-maxage=30" } });
     }

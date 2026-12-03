@@ -1,3 +1,4 @@
+import { withStorageErrors, throwIfPersistentStorage } from "../../../lib/storagePolicy.js";
 // =============================================================================
 // /api/youtube-search?q=keyword
 // =============================================================================
@@ -101,7 +102,7 @@ async function fetchLiveFirst(q) {
   }];
 }
 
-export async function GET(request) {
+async function handleGET(request) {
   const url = new URL(request.url);
   const q = (url.searchParams.get("q") || "").trim().slice(0, 200);
   if (!q) {
@@ -123,6 +124,7 @@ export async function GET(request) {
       }
     }
   } catch (err) {
+    throwIfPersistentStorage(err);
     console.warn("youtube-search cache read:", err?.message || err);
   }
 
@@ -130,3 +132,5 @@ export async function GET(request) {
   const items = await fetchLiveFirst(q);
   return Response.json({ query: q, items, source: "live" });
 }
+
+export const GET = withStorageErrors(handleGET);

@@ -29,6 +29,7 @@ export default function Seat({ seat }) {
   const [seatPersona, setSeatPersona] = useState(seat.persona || null);
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
+  const [sendError, setSendError] = useState("");
   const [activeMessage, setActiveMessage] = useState(seat.message || "");
   const [activeNickname, setActiveNickname] = useState(seat.nickname || "");
   const [isLatest, setIsLatest] = useState(false);
@@ -38,6 +39,7 @@ export default function Seat({ seat }) {
   const bubbleRef = useRef(null);
   const messageTimerRef = useRef(null);
   const personTimerRef = useRef(null);
+  const pendingSubmissionRef = useRef(null);
   // Timestamp du dernier message qu'on a appliqué (local ou remote) — sert
   // à ignorer les ré-applications du même message lors du polling.
   const lastSeenTimestampRef = useRef(0);
@@ -232,7 +234,6 @@ export default function Seat({ seat }) {
     clearTimeout(personTimerRef.current);
     setActiveMessage("");
     setEditing(false);
-    setDraft("");
   }
 
   // Click sur la silhouette = LEAVE (libère totalement le siège). Seule la
@@ -248,6 +249,8 @@ export default function Seat({ seat }) {
     setActiveNickname("");
     setEditing(false);
     setDraft("");
+    setSendError("");
+    pendingSubmissionRef.current = null;
     setMySeat(null);
     lastSourceRef.current = null;
     // Empêche le prochain poll de re-appliquer mon propre message déjà
@@ -260,6 +263,8 @@ export default function Seat({ seat }) {
   }
 
   function commit() {
+    // Enter can also blur the input. Keep one request for this draft.
+    if (pendingSubmissionRef.current) return;
     const trimmed = draft.trim();
     setEditing(false);
     if (!trimmed) {
@@ -270,6 +275,9 @@ export default function Seat({ seat }) {
 
     const speaker = nickname || "anonymous";
     const ts = Date.now();
+    const submission = { previousTimestamp: lastSeenTimestampRef.current };
+    pendingSubmissionRef.current = submission;
+    setSendError("");
     // On marque la dernière timestamp vue à maintenant pour que le polling
     // ne re-applique pas notre propre message dans 1-2s.
     lastSeenTimestampRef.current = ts;
@@ -280,12 +288,6 @@ export default function Seat({ seat }) {
     // Mon siège m'affiche avec MON persona local — feedback immédiat,
     // pas besoin d'attendre le prochain poll.
     setSeatPersona(persona);
-
-    window.dispatchEvent(
-      new CustomEvent("seat-spoke", {
-        detail: { id, nickname: speaker, message: trimmed, timestamp: ts, source: "local" }
-      })
-    );
 
     clearTimeout(messageTimerRef.current);
     clearTimeout(personTimerRef.current);
@@ -310,33 +312,47 @@ export default function Seat({ seat }) {
       body: JSON.stringify({ id, nickname: speaker, message: trimmed, persona, sessionId })
     })
       .then(async (res) => {
-        if (res.status === 409) {
-          // Cette IP est déjà à un autre siège — on annule l'UI locale et on
-          // libère mySeat pour que les autres tabourets restent "non-mine".
-          clearTimeout(messageTimerRef.current);
-          clearTimeout(personTimerRef.current);
-          setActiveMessage("");
-          setActiveNickname("");
-          if (getMySeat() === id) setMySeat(null);
-          lastSourceRef.current = null;
-          return;
-        }
+        if (pendingSubmissionRef.current !== submission) return;
+        if (!res.ok) throw new Error("Message not sent");
         // En cas de succès on récupère le timestamp serveur et on l'inscrit
         // dans lastSeenTimestampRef. Sinon le prochain poll re-applique notre
         // propre message comme "remote" (server.ts > client.ts par quelques ms).
         const data = await res.json().catch(() => null);
-        if (data?.entry?.timestamp) {
+        if (pendingSubmissionRef.current !== submission) return;
+        if (data?.entry?.timestamp && lastSeenTimestampRef.current === ts) {
           lastSeenTimestampRef.current = data.entry.timestamp;
         }
-        if (res.ok) {
-          trackEvent("counter_message_submit", {
-            seat_id: id,
-            source: "counter"
-          });
-          trackSeatTaken({ seatId: id, source: "counter" });
-        }
+        setDraft("");
+        window.dispatchEvent(new CustomEvent("seat-spoke", {
+          detail: { id, nickname: speaker, message: trimmed,
+            timestamp: data?.entry?.timestamp || ts, source: "local" }
+        }));
+        trackEvent("counter_message_submit", {
+          seat_id: id,
+          source: "counter"
+        });
+        trackSeatTaken({ seatId: id, source: "counter" });
       })
-      .catch(() => {});
+      .catch(() => {
+        if (pendingSubmissionRef.current !== submission) return;
+        // Only remove this optimistic message. A newer poll may already have
+        // replaced it with another visitor's message.
+        if (lastSeenTimestampRef.current === ts && lastSourceRef.current === "local") {
+          clearTimeout(messageTimerRef.current);
+          clearTimeout(personTimerRef.current);
+          setActiveMessage("");
+          setActiveNickname("");
+          setSeatPersona(null);
+          if (getMySeat() === id) setMySeat(null);
+          lastSeenTimestampRef.current = submission.previousTimestamp;
+          lastSourceRef.current = null;
+          setEditing(true);
+        }
+        setSendError("Message not sent. Please try again.");
+      })
+      .finally(() => {
+        if (pendingSubmissionRef.current === submission) pendingSubmissionRef.current = null;
+      });
   }
 
   function cancel() {
@@ -344,6 +360,7 @@ export default function Seat({ seat }) {
     // (silhouette + bulle vide). Pour quitter le siège, click la silhouette.
     setEditing(false);
     setDraft("");
+    setSendError("");
   }
 
   function handleKeyDown(e) {
@@ -365,7 +382,7 @@ export default function Seat({ seat }) {
   // le 3e cas (assis sans message encore). const = temporal dead zone si
   // l'ordre est inversé → ReferenceError au render → Seat crash.
   const showPerson = !!activeNickname;
-  const showBubble = editing || !!activeMessage || (isMyLocalSeat && showPerson);
+  const showBubble = editing || !!activeMessage || !!sendError || (isMyLocalSeat && showPerson);
 
   useEffect(() => {
     window.dispatchEvent(
@@ -404,11 +421,10 @@ export default function Seat({ seat }) {
         e.stopPropagation();
         // Bulle d'un autre IP : ne rien faire.
         if (lastSourceRef.current === "remote") return;
-        if (editing) return;
+        if (editing || pendingSubmissionRef.current) return;
         clearTimeout(messageTimerRef.current);
         setActiveMessage("");
         setEditing(true);
-        setDraft("");
       }}
     >
       {editing ? (
@@ -416,7 +432,10 @@ export default function Seat({ seat }) {
           ref={inputRef}
           className="bubble-input"
           value={draft}
-          onChange={(e) => setDraft(e.target.value.slice(0, 140))}
+          onChange={(e) => {
+            setDraft(e.target.value.slice(0, 140));
+            setSendError("");
+          }}
           onKeyDown={handleKeyDown}
           onBlur={commit}
           placeholder="Say something…"
@@ -433,6 +452,7 @@ export default function Seat({ seat }) {
         // pour cliquer la bulle pour ouvrir l'input.
         <span className="bubble-hint">Say something…</span>
       )}
+      {sendError && <span role="alert">{sendError}</span>}
     </span>
   ) : null;
 

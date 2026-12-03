@@ -1,3 +1,4 @@
+import { withStorageErrors } from "../../../lib/storagePolicy.js";
 import {
   getEyeThread,
   appendEyeTurn,
@@ -28,12 +29,12 @@ function getIp(request) {
 const lastCall = new Map();
 const COOLDOWN_MS = 4000;
 
-export async function GET() {
+async function handleGET() {
   const thread = await getEyeThread();
   return Response.json({ thread });
 }
 
-export async function POST(request) {
+async function handlePOST(request) {
   const ip = getIp(request);
   const now = Date.now();
   if (now - (lastCall.get(ip) || 0) < COOLDOWN_MS) {
@@ -59,7 +60,7 @@ export async function POST(request) {
   const isPasswordCorrect = PASSWORD_RE.test(question);
   const ttlMs = isPasswordCorrect ? PASSWORD_TTL_MS : REJECT_TTL_MS;
 
-  await appendEyeTurn(
+  const afterUser = await appendEyeTurn(
     "user",
     { asker: asker || "anonymous", message: question },
     ip,
@@ -76,13 +77,15 @@ export async function POST(request) {
     "gatekeeper",
     { message: answer },
     null,
-    ttlMs
+    ttlMs,
+    afterUser.id
   );
-  invalidateCafeState();
+  if(!finalThread)return Response.json({error:"Conversation changed. Please refresh."},{status:409});
+  await invalidateCafeState();
   return Response.json({ thread: finalThread });
 }
 
-export async function DELETE(request) {
+async function handleDELETE(request) {
   const ip = getIp(request);
   const thread = await getEyeThread();
   // Seul le starter (même IP) peut clore la conversation.
@@ -92,7 +95,11 @@ export async function DELETE(request) {
       { status: 403 }
     );
   }
-  await clearEyeThread();
-  invalidateCafeState();
+  if(!await clearEyeThread(thread?.id??null))return Response.json({error:"Conversation changed. Please refresh."},{status:409});
+  await invalidateCafeState();
   return Response.json({ ok: true });
 }
+
+export const GET = withStorageErrors(handleGET);
+export const POST = withStorageErrors(handlePOST);
+export const DELETE = withStorageErrors(handleDELETE);

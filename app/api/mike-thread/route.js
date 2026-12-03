@@ -1,3 +1,4 @@
+import { withStorageErrors, throwIfPersistentStorage, rethrowStorageUnavailable } from "../../../lib/storagePolicy.js";
 import { askGroq } from "../../../lib/groqClient.js";
 import {
   getMikeThread,
@@ -80,12 +81,12 @@ function htmlToText(html) {
 const lastCall = new Map();
 const COOLDOWN_MS = 4000;
 
-export async function GET() {
+async function handleGET() {
   const thread = await getMikeThread();
   return Response.json({ thread });
 }
 
-export async function POST(request) {
+async function handlePOST(request) {
   const ip = getIp(request);
   const now = Date.now();
   if (now - (lastCall.get(ip) || 0) < COOLDOWN_MS) {
@@ -111,7 +112,7 @@ export async function POST(request) {
     { asker: asker || "anonymous", message: question },
     ip
   );
-  invalidateCafeState();
+  await invalidateCafeState();
 
   // 1.b — Commandes admin : Mike intercepte certains messages avant
   // l'appel Groq. Permet de toggler le mute des notifs (ntfy + Telegram)
@@ -144,10 +145,12 @@ export async function POST(request) {
       const nextMuted = isUnmuteCmd ? false : true;
       await redis.set("cafe:ntfy:muted", nextMuted ? 1 : 0);
       const answer = nextMuted ? "It's muted." : "It's unmuted.";
-      const finalThread = await appendMikeTurn("mike", { message: answer });
-      invalidateCafeState();
+      const finalThread = await appendMikeTurn("mike", { message: answer }, null, afterUser.id);
+      if(!finalThread)return Response.json({error:"Conversation changed. Please refresh."},{status:409});
+      await invalidateCafeState();
       return Response.json({ thread: finalThread });
-    } catch {
+    } catch (error) {
+      throwIfPersistentStorage(error);
       /* fallback: laisse Groq répondre normalement */
     }
   }
@@ -198,17 +201,19 @@ If a question is genuinely outside the digest, you can say so briefly, but pivot
     });
     answer = raw.replace(/^["“'']+|["”'']+$/g, "").trim();
   } catch (err) {
+    rethrowStorageUnavailable(err);
     console.error("/api/mike-thread groq error:", err);
     return Response.json({ error: "ai error", thread: afterUser }, { status: 500 });
   }
 
   // 4. on append le turn mike
-  const finalThread = await appendMikeTurn("mike", { message: answer });
-  invalidateCafeState();
+  const finalThread = await appendMikeTurn("mike", { message: answer }, null, afterUser.id);
+  if(!finalThread)return Response.json({error:"Conversation changed. Please refresh."},{status:409});
+  await invalidateCafeState();
   return Response.json({ thread: finalThread });
 }
 
-export async function DELETE(request) {
+async function handleDELETE(request) {
   const ip = getIp(request);
   const thread = await getMikeThread();
   // Seul le starter (même IP) peut clore la conversation.
@@ -218,7 +223,11 @@ export async function DELETE(request) {
       { status: 403 }
     );
   }
-  await clearMikeThread();
-  invalidateCafeState();
+  if(!await clearMikeThread(thread?.id??null))return Response.json({error:"Conversation changed. Please refresh."},{status:409});
+  await invalidateCafeState();
   return Response.json({ ok: true });
 }
+
+export const GET = withStorageErrors(handleGET);
+export const POST = withStorageErrors(handlePOST);
+export const DELETE = withStorageErrors(handleDELETE);

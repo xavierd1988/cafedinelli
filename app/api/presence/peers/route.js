@@ -1,3 +1,4 @@
+import { withStorageErrors } from "../../../../lib/storagePolicy.js";
 // =============================================================================
 // PRESENCE DEBUG — liste les IPs actives + l'IP vue pour le requester
 // =============================================================================
@@ -17,7 +18,7 @@ import { extractIp, getOnlinePeers } from "../../../../lib/presenceStore.js";
 export const dynamic = "force-dynamic";
 export const fetchCache = "force-no-store";
 
-export async function GET(request) {
+async function handleGET(request) {
   const me = extractIp(request);
   const headers = request.headers;
   const candidates = {
@@ -64,3 +65,5 @@ export async function GET(request) {
     peers: peersDecorated
   });
 }
+
+export const GET = withStorageErrors(handleGET);

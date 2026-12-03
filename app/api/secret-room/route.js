@@ -1,3 +1,4 @@
+import { withStorageErrors } from "../../../lib/storagePolicy.js";
 // Sièges partagés de la pièce secrète. Architecturalement, ce sont les
 // 7e et 8e sièges du café — même pattern que /api/seats (POST + GET +
 // DELETE, soft-release sur changement de siège), simplement séparés
@@ -26,12 +27,12 @@ function getIp(request) {
 const lastPost = new Map();
 const COOLDOWN_MS = 1000;
 
-export async function GET() {
+async function handleGET() {
   const seats = await getSecretRoomSeats();
   return Response.json({ seats });
 }
 
-export async function POST(request) {
+async function handlePOST(request) {
   const ip = getIp(request);
   const now = Date.now();
   if (now - (lastPost.get(ip) || 0) < COOLDOWN_MS) {
@@ -102,9 +103,13 @@ export async function POST(request) {
   return Response.json({ ok: true, entry });
 }
 
-export async function DELETE(request) {
+async function handleDELETE(request) {
   const ip = getIp(request);
   await leaveSecretSeatForIp(ip);
-  invalidateCafeState();
+  await invalidateCafeState();
   return Response.json({ ok: true });
 }
+
+export const GET = withStorageErrors(handleGET);
+export const POST = withStorageErrors(handlePOST);
+export const DELETE = withStorageErrors(handleDELETE);
