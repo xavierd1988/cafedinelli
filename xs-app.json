@@ -1,0 +1,13 @@
+{
+  "app": "Café",
+  "suite": "XS",
+  "hub": "https://xs-app-control-center.vercel.app",
+  "repository": "https://github.com/xavierd1988/cafedinelli",
+  "productionUrl": "https://www.dinelliscafe.com",
+  "hosting": "Vercel",
+  "database": {
+    "provider": "Supabase",
+    "projectRef": "knnkdjaoyllmliejksqg",
+    "schema": "cafe"
+  }
+}
