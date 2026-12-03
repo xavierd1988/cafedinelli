@@ -40,7 +40,7 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
-# local data (legacy file-based store, now Upstash Redis)
+# Local data and exports; production data lives in Supabase
 /data
 
 # editor backups

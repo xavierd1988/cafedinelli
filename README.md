@@ -1,36 +1,45 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Café Dinelli · Suite XS
 
-## Getting Started
+Site : https://www.dinelliscafe.com · Centre : https://xs-app-control-center.vercel.app
 
-First, run the development server:
+Code canonique de Café Dinelli. Le dépôt est relié au projet Vercel `cafedinelli` : une mise à jour de `main` publie le site. Les données du chat, des tendances et des robots vivent dans le schéma privé `cafe` du projet Supabase `xs-cockpit`.
 
-```bash
+## Branches
+
+- `main` : version stable, déployée sur Vercel.
+- `develop` : préparation des prochaines versions.
+- `feature/<sujet>` : travail isolé avant intégration.
+
+Le centre XS référence les autres applications : [Bank](https://github.com/xavierd1988/xs-bank), [Focus](https://github.com/xavierd1988/xs-focus), [Health](https://github.com/xavierd1988/xs-health) et [Ithac](https://github.com/xavierd1988/xs-ithac).
+
+## Développement
+
+```sh
+npm ci
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm run build
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Lire `AGENTS.md` et la documentation Next.js incluse avant de modifier le code. Les dépendances sont verrouillées par `package-lock.json`.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Configuration
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+Configurer les valeurs privées dans Vercel et dans un fichier `.env.local` ignoré par Git. Ne pas les placer dans ce dépôt.
 
-## Learn More
+| Variable | Usage |
+| --- | --- |
+| `CAFE_STORAGE_BACKEND=supabase` | Stockage canonique |
+| `CAFE_DATABASE_URL` | Connexion PostgreSQL du rôle dédié `cafe_runtime` |
+| `CAFE_DATABASE_CA` | Certificat CA pour TLS vérifié |
+| `GROQ_API_KEY` | Générations existantes |
+| `CRON_SECRET` | Authentification des tâches planifiées |
+| `NEWSLETTER_SECRET` | Opérations newsletter |
+| `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `NTFY_TOPIC` | Notifications lorsqu’elles sont configurées |
 
-To learn more about Next.js, take a look at the following resources:
+Upstash n’est plus utilisé par le fonctionnement en production. Les outils historiques de migration qui le mentionnent servent à la traçabilité et ne constituent pas un stockage de secours. Les anciennes voies d’administration de migration ont été retirées de l’API publique.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+Les exports, messages, bases et sauvegardes restent hors Git. L’exclusion Gitleaks vise uniquement une capacité fictive de test, avec son empreinte précise dans l’historique ; elle ne masque aucun dossier.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Vérifications
 
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Les tests de stockage et de chat utilisent des données synthétiques. Les commandes de migration qui exigent des configurations privées ne doivent pas être exécutées comme un test ordinaire. Aucun nouveau message public n’est nécessaire pour vérifier une modification de documentation.
