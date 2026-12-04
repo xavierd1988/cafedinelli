@@ -1,4 +1,5 @@
 import { withStorageErrors } from "../../../lib/storagePolicy.js";
+import { communityRejection, getAuthorId } from "../../../lib/communitySafety.js";
 import {
   getEyeThread,
   appendEyeTurn,
@@ -29,9 +30,15 @@ function getIp(request) {
 const lastCall = new Map();
 const COOLDOWN_MS = 4000;
 
-async function handleGET() {
+function publicThread(thread, ip) {
+  if (!thread) return null;
+  const { ownerIp, ...rest } = thread;
+  return { ...rest, isYours: !ownerIp || ownerIp === ip };
+}
+
+async function handleGET(request) {
   const thread = await getEyeThread();
-  return Response.json({ thread });
+  return Response.json({ thread: publicThread(thread, getIp(request)) });
 }
 
 async function handlePOST(request) {
@@ -49,10 +56,12 @@ async function handlePOST(request) {
     return Response.json({ error: "invalid json" }, { status: 400 });
   }
   const question = typeof body?.question === "string" ? body.question.trim() : "";
-  const asker = typeof body?.asker === "string" ? body.asker.trim().slice(0, 40) : "";
-  if (!question || question.length > 500) {
+  const asker = typeof body?.asker === "string" ? body.asker.trim() : "";
+  if (!question || question.length > 500 || asker.length > 40) {
     return Response.json({ error: "bad question" }, { status: 400 });
   }
+  const rejected = communityRejection(asker, question);
+  if (rejected) return rejected;
 
   // 1. Append le turn user (avec l'IP comme owner si premier turn). On
   //    décide tout de suite du TTL final : si le password est correct on
@@ -62,7 +71,7 @@ async function handlePOST(request) {
 
   const afterUser = await appendEyeTurn(
     "user",
-    { asker: asker || "anonymous", message: question },
+    { asker: asker || "anonymous", message: question, authorId: getAuthorId(ip) },
     ip,
     ttlMs
   );
@@ -82,7 +91,7 @@ async function handlePOST(request) {
   );
   if(!finalThread)return Response.json({error:"Conversation changed. Please refresh."},{status:409});
   await invalidateCafeState();
-  return Response.json({ thread: finalThread });
+  return Response.json({ thread: publicThread(finalThread, ip) });
 }
 
 async function handleDELETE(request) {

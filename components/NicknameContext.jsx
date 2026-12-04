@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { CommunitySafetyProvider } from "./CommunitySafety.jsx";
 
 const NicknameContext = createContext({
   nickname: "",
@@ -46,7 +47,7 @@ export function NicknameProvider({ children }) {
 
   return (
     <NicknameContext.Provider value={{ nickname, setNickname, loading }}>
-      {children}
+      <CommunitySafetyProvider>{children}</CommunitySafetyProvider>
     </NicknameContext.Provider>
   );
 }

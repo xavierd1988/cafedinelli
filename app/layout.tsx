@@ -31,8 +31,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
   return (
     <html lang="en">
       <head>
-        <link rel="canonical" href="https://www.dinelliscafe.com/" />
-        {gtmId && (
+        {Boolean(gtmId) && (
           <script
             dangerouslySetInnerHTML={{
               __html:
@@ -46,7 +45,7 @@ export default function RootLayout({ children }: Readonly<{ children: ReactNode 
         )}
       </head>
       <body>
-        {gtmId && (
+        {Boolean(gtmId) && (
           <noscript>
             <iframe
               src={`https://www.googletagmanager.com/ns.html?id=${gtmId}`}

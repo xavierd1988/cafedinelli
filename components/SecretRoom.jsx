@@ -420,6 +420,8 @@ export default function SecretRoom() {
   // Phase d'édition (input ouvert pour taper un message)
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState("");
+  const [sendError, setSendError] = useState("");
+  const sendingRef = useRef(false);
   const inputRef = useRef(null);
 
   // Sièges remote partagés via Redis. Reçus via SeatsPoller.
@@ -550,28 +552,40 @@ export default function SecretRoom() {
     fetch("/api/secret-room", { method: "DELETE" }).catch(() => {});
   }
 
-  function commitMessage() {
+  async function commitMessage() {
+    if (sendingRef.current) return;
     const trimmed = draft.trim();
+    const previousMessage = userMessage;
     setEditing(false);
     setUserMessage(trimmed);
     setDraft("");
     if (!userSeatId) return;
+    sendingRef.current = true;
+    setSendError("");
     // sessionId pour le verrou "1 seat par session" côté serveur.
     const sessionId = typeof window !== "undefined"
       ? window.sessionStorage.getItem("cafe-session-id") || ""
       : "";
     // POST live au serveur — visible par les autres visiteurs au prochain poll.
-    fetch("/api/secret-room", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        seatId: userSeatId,
-        nickname,
-        message: trimmed,
-        persona,
-        sessionId
-      })
-    }).catch(() => { /* silencieux */ });
+    try {
+      const response = await fetch("/api/secret-room", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          seatId: userSeatId,
+          nickname,
+          message: trimmed,
+          persona,
+          sessionId
+        })
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.message || data.error || "Message not sent. Please try again.");
+    } catch (error) {
+      setUserMessage(previousMessage);
+      setDraft(trimmed);
+      setSendError(error.message || "Message not sent. Please try again.");
+    } finally { sendingRef.current = false; }
   }
 
   function cancelMessage() {
@@ -772,7 +786,7 @@ export default function SecretRoom() {
       </div>
 
       <p className="secret-room-hint">
-        click outside the table or press Esc to leave
+        {sendError ? <span role="alert">{sendError}</span> : "click outside the table or press Esc to leave"}
       </p>
     </div>
   );

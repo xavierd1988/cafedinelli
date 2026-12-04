@@ -81,6 +81,9 @@ export default function Homepage() {
           <p>
             Dinelli’s Café is operated by ITHAC LLC ·{" "}
             <a href="mailto:hello@dinelliscafe.com">hello@dinelliscafe.com</a>
+            {" · "}<a href="/dinellis-cafe">About</a>
+            {" · "}<a href="/support">Support</a>
+            {" · "}<a href="/privacy">Privacy</a>
           </p>
         </footer>
         {editMode && <ModuleNameBadge />}

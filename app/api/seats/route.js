@@ -1,4 +1,5 @@
 import { withStorageErrors, throwIfPersistentStorage } from "../../../lib/storagePolicy.js";
+import { communityRejection } from "../../../lib/communitySafety.js";
 import { recordSeatMessage, getActiveSeats, findActiveSeatForIp, findActiveSeatForSession, markSeatReleased, leaveSeatForIp } from "../../../lib/seatStore.js";
 import { recordRegular, getRegulars } from "../../../lib/regularsStore.js";
 import { getMikeThread } from "../../../lib/mikeThreadStore.js";
@@ -108,6 +109,11 @@ async function handlePOST(request) {
   if (!message) {
     return Response.json({ error: "empty message" }, { status: 400 });
   }
+  if (message.length > 140 || nickname.length > 40) {
+    return Response.json({ error: "Message or nickname is too long." }, { status: 400 });
+  }
+  const rejected = communityRejection(nickname, message);
+  if (rejected) return rejected;
 
   // === Verrou session ===========================================
   // Si cette session a déjà un siège ACTIF différent → on refuse.
@@ -134,7 +140,7 @@ async function handlePOST(request) {
   }
 
   const entry = await recordSeatMessage({ id, ip, sessionId, nickname, message, persona });
-  const regulars = await recordRegular({ id, nickname, message });
+  const regulars = await recordRegular({ id, nickname, message, authorId: entry.authorId });
   // Hot rebuild : on remplit la cache snapshot AVANT que le SSE tick
   // s'en rende compte → le prochain tick push direct au Pixoo (~30ms
   // cache read) sans reconstruire le snapshot lui-même (~150ms).

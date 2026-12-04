@@ -1,4 +1,5 @@
 import { askGroq } from "../../../lib/groqClient.js";
+import { communityRejection, isAbusiveContent, mikeConsentRejection } from "../../../lib/communitySafety.js";
 
 const MIKE_SYSTEM = `You are Mike, the bartender at Dinelli's Café.
 
@@ -195,12 +196,16 @@ export async function POST(request) {
   } catch {
     return Response.json({ error: "invalid body" }, { status: 400 });
   }
+  const consentRequired = mikeConsentRejection(body);
+  if (consentRequired) return consentRequired;
 
   const question = typeof body?.question === "string" ? body.question.trim() : "";
-  const speaker = typeof body?.speaker === "string" ? body.speaker.trim().slice(0, 40) : "";
-  if (!question || question.length > 500) {
+  const speaker = typeof body?.speaker === "string" ? body.speaker.trim() : "";
+  if (!question || question.length > 500 || speaker.length > 40) {
     return Response.json({ error: "bad question" }, { status: 400 });
   }
+  const rejected = communityRejection(speaker, question);
+  if (rejected) return rejected;
 
   const customerLine = speaker
     ? `${speaker} sits at the counter and says: "${question}"`
@@ -214,7 +219,8 @@ export async function POST(request) {
       temperature: 0.85
     });
     // Llama enveloppe parfois sa réplique dans des guillemets (style scripted).
-    const answer = raw.replace(/^["“'']+|["”'']+$/g, "").trim();
+    const cleaned = raw.replace(/^["“'']+|["”'']+$/g, "").trim();
+    const answer = isAbusiveContent(cleaned) ? "Let's keep the café respectful. Try another question." : cleaned;
     return Response.json({ answer });
   } catch (err) {
     console.error("/api/mike error:", err);

@@ -8,6 +8,8 @@ import { getNewsletterEdition } from "../lib/newsletterEdition.js";
 import { fetchFreshJson, startVisibleRefresh } from "../lib/visibleRefresh.js";
 import MobileNewsletter from "./MobileNewsletter.jsx";
 import FullscreenPanel, { FullscreenButton } from "./FullscreenPanel.jsx";
+import { useCommunitySafety } from "./CommunitySafety.jsx";
+import { filterCommunityPayload, MIKE_CONSENT_VERSION, readBlockedAuthors } from "../lib/communityClient.js";
 
 const MIKE_MENTION = /(^|[^a-z])mike\b|@mike/i;
 const RECENT_LOCAL_TTL_MS = 6000;
@@ -25,6 +27,8 @@ const WMO_ICONS = {
 
 export default function MobileShell() {
   const { nickname, setNickname } = useNickname();
+  const { requestMikeConsent } = useCommunitySafety();
+  const [mikeError, setMikeError] = useState("");
   const [nickDraft, setNickDraft] = useState("");
   const [newsletter, setNewsletter] = useState(null);
   const [newsletterLoading, setNewsletterLoading] = useState(true);
@@ -42,6 +46,18 @@ export default function MobileShell() {
   // nouveau thread démarre (id différent).
   const dismissedThreadIdRef = useRef(null);
   const [balloons, setBalloons] = useState([]);
+  useEffect(() => {
+    const hideBlocked = () => {
+      const authors = new Set(readBlockedAuthors().map((entry) => entry.authorId));
+      setBalloons((current) => current.filter((entry) => !authors.has(entry.authorId)));
+    };
+    window.addEventListener("cafe-blocklist-change", hideBlocked);
+    window.addEventListener("storage", hideBlocked);
+    return () => {
+      window.removeEventListener("cafe-blocklist-change", hideBlocked);
+      window.removeEventListener("storage", hideBlocked);
+    };
+  }, []);
 
   // Radio FIP
   const audioRef = useRef(null);
@@ -152,6 +168,7 @@ export default function MobileShell() {
     const duration = 9 + Math.random() * 4;
     const next = {
       id,
+      authorId: entry.authorId,
       nickname: entry.nickname || "anonymous",
       message: entry.message,
       left,
@@ -205,7 +222,7 @@ export default function MobileShell() {
         });
         data = await res.json().catch(() => null);
       }
-      if (!res.ok) throw new Error("Message not sent");
+      if (!res.ok) throw new Error(data?.message || data?.error || "Message not sent. Please try again.");
       if (data?.entry?.id) {
         myStickySeatRef.current = data.entry.id;
         trackEvent("counter_message_submit", {
@@ -221,13 +238,13 @@ export default function MobileShell() {
       if (MIKE_MENTION.test(trimmed)) {
         askMikeWith(trimmed);
       }
-    } catch {
+    } catch (error) {
       setBalloons((current) => current.filter((balloon) => balloon.id !== balloonId));
       if (recentLocalRef.current.get(localKey) === localEntry.timestamp) {
         recentLocalRef.current.delete(localKey);
       }
       seenTimestampsRef.current.delete(localEntry.timestamp);
-      setChatError("Message not sent. Please try again.");
+      setChatError(error.message || "Message not sent. Please try again.");
     } finally {
       setChatBusy(false);
     }
@@ -235,17 +252,20 @@ export default function MobileShell() {
 
   async function askMikeWith(question) {
     setMikeOpen(true);
+    if (!await requestMikeConsent()) return;
+    setMikeError("");
     setMikeBusy(true);
     try {
       const res = await fetch("/api/mike-thread", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question, asker: nickname || "" })
+        body: JSON.stringify({ question, asker: nickname || "", aiConsent: MIKE_CONSENT_VERSION })
       });
       const data = await res.json().catch(() => ({}));
-      if (data?.thread) setMikeThread(data.thread);
+      if (!res.ok) throw new Error(data.message || "Mike could not reply. Please try again.");
+      if (data?.thread) setMikeThread(filterCommunityPayload({ mike: data.thread }).mike);
     } catch {
-      /* silencieux */
+      setMikeError("Mike could not reply. Please check your message and try again.");
     }
     setMikeBusy(false);
   }
@@ -557,6 +577,7 @@ export default function MobileShell() {
               </button>
             </div>
             <div className="m-mike-sheet-body">
+              {mikeError && <p role="alert">{mikeError}</p>}
               {mikeThread && mikeThread.turns.length > 0 ? (
                 <div className="m-mike-thread">
                   {mikeThread.turns.map((t) => (

@@ -1,4 +1,5 @@
 import { withStorageErrors } from "../../../lib/storagePolicy.js";
+import { communityRejection } from "../../../lib/communitySafety.js";
 // Sièges partagés de la pièce secrète. Architecturalement, ce sont les
 // 7e et 8e sièges du café — même pattern que /api/seats (POST + GET +
 // DELETE, soft-release sur changement de siège), simplement séparés
@@ -57,6 +58,11 @@ async function handlePOST(request) {
   const nickname = typeof body?.nickname === "string" ? body.nickname.trim() : "";
   const message = typeof body?.message === "string" ? body.message.trim() : "";
   const persona = body?.persona && typeof body.persona === "object" ? body.persona : null;
+  if (message.length > 140 || nickname.length > 40) {
+    return Response.json({ error: "Message or nickname is too long." }, { status: 400 });
+  }
+  const rejected = communityRejection(nickname, message);
+  if (rejected) return rejected;
 
   // Verrou par session browser : refresh ne libère pas le seat. Seule
   // une nouvelle session (nouvel onglet) permet de changer.

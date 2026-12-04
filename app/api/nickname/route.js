@@ -1,5 +1,6 @@
 import { withStorageErrors } from "../../../lib/storagePolicy.js";
 import { getNickname, setNickname } from "../../../lib/nicknameStore.js";
+import { communityRejection } from "../../../lib/communitySafety.js";
 
 // La requête arrive typiquement derrière un proxy (Vercel, etc.) qui pose
 // l'IP cliente dans x-forwarded-for. En dev local on retombe sur 127.0.0.1.
@@ -27,6 +28,8 @@ async function handlePOST(request) {
   if (raw.length > 40) {
     return Response.json({ error: "too long" }, { status: 400 });
   }
+  const rejected = communityRejection(raw);
+  if (rejected) return rejected;
   await setNickname(ip, raw);
   return Response.json({ nickname: raw });
 }

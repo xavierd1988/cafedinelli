@@ -1,4 +1,5 @@
 import { withStorageErrors, throwIfPersistentStorage, rethrowStorageUnavailable } from "../../../lib/storagePolicy.js";
+import { communityRejection, getAuthorId, isAbusiveContent, mikeConsentRejection } from "../../../lib/communitySafety.js";
 import { askGroq } from "../../../lib/groqClient.js";
 import {
   getMikeThread,
@@ -81,9 +82,15 @@ function htmlToText(html) {
 const lastCall = new Map();
 const COOLDOWN_MS = 4000;
 
-async function handleGET() {
+function publicThread(thread, ip) {
+  if (!thread) return null;
+  const { ownerIp, ...rest } = thread;
+  return { ...rest, isYours: !ownerIp || ownerIp === ip };
+}
+
+async function handleGET(request) {
   const thread = await getMikeThread();
-  return Response.json({ thread });
+  return Response.json({ thread: publicThread(thread, getIp(request)) });
 }
 
 async function handlePOST(request) {
@@ -100,16 +107,20 @@ async function handlePOST(request) {
   } catch {
     return Response.json({ error: "invalid json" }, { status: 400 });
   }
+  const consentRequired = mikeConsentRejection(body);
+  if (consentRequired) return consentRequired;
   const question = typeof body?.question === "string" ? body.question.trim() : "";
-  const asker = typeof body?.asker === "string" ? body.asker.trim().slice(0, 40) : "";
-  if (!question || question.length > 500) {
+  const asker = typeof body?.asker === "string" ? body.asker.trim() : "";
+  if (!question || question.length > 500 || asker.length > 40) {
     return Response.json({ error: "bad question" }, { status: 400 });
   }
+  const rejected = communityRejection(asker, question);
+  if (rejected) return rejected;
 
   // 1. on append le turn user (avec l'IP comme owner si premier turn)
   const afterUser = await appendMikeTurn(
     "user",
-    { asker: asker || "anonymous", message: question },
+    { asker: asker || "anonymous", message: question, authorId: getAuthorId(ip), aiConsent: body.aiConsent },
     ip
   );
   await invalidateCafeState();
@@ -148,7 +159,7 @@ async function handlePOST(request) {
       const finalThread = await appendMikeTurn("mike", { message: answer }, null, afterUser.id);
       if(!finalThread)return Response.json({error:"Conversation changed. Please refresh."},{status:409});
       await invalidateCafeState();
-      return Response.json({ thread: finalThread });
+      return Response.json({ thread: publicThread(finalThread, ip) });
     } catch (error) {
       throwIfPersistentStorage(error);
       /* fallback: laisse Groq répondre normalement */
@@ -156,7 +167,7 @@ async function handlePOST(request) {
   }
 
   // 2. on construit l'historique pour Groq (alternance user/assistant)
-  const messages = afterUser.turns.map((t) =>
+  const messages = afterUser.turns.filter((t) => t.role !== "user" || t.aiConsent === "groq-v1").map((t) =>
     t.role === "user"
       ? {
           role: "user",
@@ -200,17 +211,18 @@ If a question is genuinely outside the digest, you can say so briefly, but pivot
       temperature: 0.85
     });
     answer = raw.replace(/^["“'']+|["”'']+$/g, "").trim();
+    if (isAbusiveContent(answer)) answer = "Let's keep the café respectful. Try another question.";
   } catch (err) {
     rethrowStorageUnavailable(err);
     console.error("/api/mike-thread groq error:", err);
-    return Response.json({ error: "ai error", thread: afterUser }, { status: 500 });
+    return Response.json({ error: "ai error", thread: publicThread(afterUser, ip) }, { status: 500 });
   }
 
   // 4. on append le turn mike
   const finalThread = await appendMikeTurn("mike", { message: answer }, null, afterUser.id);
   if(!finalThread)return Response.json({error:"Conversation changed. Please refresh."},{status:409});
   await invalidateCafeState();
-  return Response.json({ thread: finalThread });
+  return Response.json({ thread: publicThread(finalThread, ip) });
 }
 
 async function handleDELETE(request) {

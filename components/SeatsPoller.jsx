@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { publishCommunityPayload, redispatchCommunityPayload } from "../lib/communityClient.js";
 
 // =============================================================================
 // REAL-TIME STATE BUS — SSE-first, polling fallback
@@ -61,9 +62,7 @@ function dispatchPayload(data) {
     secretRoom: Array.isArray(data.secretRoom) ? data.secretRoom : [],
     pixooMuted: typeof data.pixooMuted === "boolean" ? data.pixooMuted : false
   };
-  window.dispatchEvent(
-    new CustomEvent("seats-remote-update", { detail: payload })
-  );
+  publishCommunityPayload(payload);
 }
 
 export default function SeatsPoller() {
@@ -168,6 +167,7 @@ export default function SeatsPoller() {
       }
     }
     document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("storage", redispatchCommunityPayload);
 
     startSSE();
 
@@ -179,6 +179,7 @@ export default function SeatsPoller() {
       if (pollTimer) clearTimeout(pollTimer);
       if (healthTimer) clearInterval(healthTimer);
       document.removeEventListener("visibilitychange", onVisible);
+      window.removeEventListener("storage", redispatchCommunityPayload);
     };
   }, []);
 

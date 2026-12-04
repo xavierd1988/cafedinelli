@@ -4,12 +4,16 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { registerBubble, unregisterBubble } from "./bubbleManager.js";
 import { useNickname } from "./NicknameContext.jsx";
+import { useCommunitySafety } from "./CommunitySafety.jsx";
+import { filterCommunityPayload, MIKE_CONSENT_VERSION } from "../lib/communityClient.js";
 
 const MIKE_ID = -1;
 const MIKE_MENTION = /(^|[^a-z])mike\b|@mike/i;
 
 export default function Mike() {
   const { nickname } = useNickname();
+  const { requestMikeConsent } = useCommunitySafety();
+  const [sendError, setSendError] = useState("");
   const [bubbleHost, setBubbleHost] = useState(null);
   // Thread partagé reçu via le polling (/api/seats inclut .mike). null = pas
   // de conversation active.
@@ -83,6 +87,8 @@ export default function Mike() {
 
   async function ask(question, asker) {
     if (thinking) return;
+    if (!await requestMikeConsent()) return;
+    setSendError("");
     setShowGreeting(false);
     setThinking(true);
     setEditing(false);
@@ -90,12 +96,13 @@ export default function Mike() {
       const res = await fetch("/api/mike-thread", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question, asker: asker || nickname || "" })
+        body: JSON.stringify({ question, asker: asker || nickname || "", aiConsent: MIKE_CONSENT_VERSION })
       });
       const data = await res.json().catch(() => ({}));
-      if (data?.thread) setThread(data.thread);
+      if (!res.ok) throw new Error(data.message || "Mike could not reply. Please try again.");
+      if (data?.thread) setThread(filterCommunityPayload({ mike: data.thread }).mike);
     } catch {
-      /* silencieux */
+      setSendError("Mike could not reply. Please check your message and try again.");
     }
     setThinking(false);
   }
@@ -142,7 +149,7 @@ export default function Mike() {
   }
 
   const hasThread = !!(thread && thread.turns.length > 0);
-  const showBubble = editing || thinking || hasThread || showGreeting;
+  const showBubble = editing || thinking || hasThread || showGreeting || !!sendError;
   // On ne montre que le dernier échange : la dernière question d'un user et la
   // dernière réponse de Mike. Plus simple visuellement qu'un thread déroulant.
   const turns = thread?.turns || [];
@@ -242,6 +249,7 @@ export default function Mike() {
               + reply
             </button>
           )}
+          {sendError && <span role="alert">{sendError}</span>}
         </span>,
         bubbleHost
       )}

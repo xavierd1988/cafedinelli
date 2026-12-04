@@ -1,0 +1,21 @@
+.launch { position: fixed; right: 12px; bottom: calc(env(safe-area-inset-bottom, 0px) + 62px); z-index: 12000; border: 1px solid #8e745e; border-radius: 20px; padding: 9px 13px; background: #211812; color: #fff8ef; font: 600 .875rem/1.2 system-ui, sans-serif; cursor: pointer; }
+.dialog { width: min(560px, calc(100vw - 28px)); max-height: min(80dvh, 760px); box-sizing: border-box; border: 1px solid #806a59; border-radius: 16px; padding: 22px; background: #fffaf4; color: #251b15; font: 1rem/1.5 system-ui, sans-serif; box-shadow: 0 20px 70px #0007; }
+.dialog::backdrop { background: #0008; }
+.dialog h2 { font-size: 1.375rem; line-height: 1.25; margin: 0 0 12px; }
+.dialog p { margin: 10px 0; }
+.dialog a { color: #754018; text-decoration: underline; }
+.head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.dialog button, .dialog select, .dialog textarea { font: inherit; }
+.dialog button { border: 1px solid #8e745e; border-radius: 7px; padding: 7px 12px; color: #251b15; background: #fff; cursor: pointer; min-height: 40px; }
+.dialog button:disabled { cursor: wait; opacity: .65; }
+.dialog .primary { color: #fff; background: #3e2b20; }
+.dialog button:focus-visible, .launch:focus-visible, .dialog a:focus-visible { outline: 3px solid #b9712e; outline-offset: 3px; }
+.list { margin: 14px 0; padding: 0; list-style: none; }
+.entry { padding: 13px 0; border-top: 1px solid #d8cbbb; }
+.message { white-space: pre-wrap; overflow-wrap: anywhere; margin: 5px 0; }
+.meta { font-size: .875rem; color: #665447; }
+.status { padding: 10px; border: 1px solid #b6aa95; border-radius: 7px; background: #f1eadd; }
+.note { font-size: .875rem; color: #665447; }
+.reason { display: block; width: 100%; box-sizing: border-box; margin: 7px 0; min-height: 76px; border: 1px solid #8e745e; border-radius: 6px; padding: 9px; color: #251b15; background: #fff; }
+@media (max-width: 600px) { .dialog { padding: 18px; } .launch { padding: 8px 11px; } }
