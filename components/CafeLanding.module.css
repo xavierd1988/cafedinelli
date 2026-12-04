@@ -20,7 +20,7 @@
 .srOnly { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .skip { position: fixed; top: -90px; left: 20px; z-index: 100; background: #f5f5f3; color: #08090a !important; padding: 12px 20px; }
 .skip:focus { top: 16px; }
-.header { position: sticky; top: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 20px; height: 80px; margin-bottom: -80px; padding: 0 clamp(24px,4vw,64px); background: linear-gradient(#08090af2, #08090a9c 72%, transparent); }
+.header { position: relative; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 20px; height: 80px; margin-bottom: -80px; padding: 0 clamp(24px,4vw,64px); background: linear-gradient(#08090af2, #08090a9c 72%, transparent); }
 .brand { font-size: 19px; font-weight: 800; letter-spacing: -.045em; white-space: nowrap; }
 .headerEnter { display: inline-flex; align-items: center; min-height: 44px; padding: 0 20px; border: 1px solid #ffffff45; border-radius: 40px; font-size: 14px; font-weight: 600; backdrop-filter: blur(12px); transition: background .2s, border-color .2s; }
 .headerEnter:hover { background: #ffffff13; border-color: #ffffffa6; }
