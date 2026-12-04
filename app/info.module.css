@@ -24,7 +24,7 @@
 .button { display: inline-block; background: #e6af65; color: #21120d !important; padding: 13px 24px; border-radius: 6px; text-decoration: none; font-weight: 700; margin-top: 14px; }
 .button:hover { background: #f1c187; }
 .photo { margin: 0; }
-.photo img { display: block; width: 100%; height: auto; max-height: 680px; object-fit: cover; border: 1px solid #544031; border-radius: 10px; }
+.photo img { display: block; width: 100%; height: auto; border: 1px solid #544031; border-radius: 10px; }
 .photo figcaption { color: #bba999; font-size: .875rem; margin-top: 10px; }
 .section { display: grid; grid-template-columns: .8fr 1.2fr; gap: 60px; padding: 64px 0; border-bottom: 1px solid #493b31; scroll-margin-top: 24px; }
 .section h2 { font: 400 clamp(1.75rem, 4vw, 2.7rem)/1.2 Georgia, serif; margin: 12px 0 0; letter-spacing: -.02em; }
@@ -44,5 +44,4 @@
   .header { align-items: flex-start; flex-direction: column; gap: 14px; padding: 20px 0; }
   .hero { padding-top: 40px; }
   .section { grid-template-columns: 1fr; gap: 18px; padding: 40px 0; }
-  .photo img { min-height: 260px; }
 }

@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import Image from "next/image";
 import InfoFrame from "@/components/InfoFrame";
 import styles from "../info.module.css";
 
@@ -6,7 +7,7 @@ export const metadata: Metadata = {
   title: "Dinelli’s Café — Le café internet",
   description: "Découvrez le café virtuel Dinelli’s Café, ses conversations au comptoir et son journal d’actualités et de tendances.",
   alternates: { canonical: "/dinellis-cafe" },
-  openGraph: { title: "Dinelli’s Café", description: "Le café internet pour prendre le pouls du jour.", images: [{ url: "/images/cafe-officiel.jpg", width: 624, height: 435, alt: "Le café virtuel Dinelli’s Café" }] }
+  openGraph: { title: "Dinelli’s Café", description: "Le café internet pour prendre le pouls du jour.", images: [{ url: "/images/cafe-hopper-v1.png", width: 1536, height: 1024, alt: "Illustration peinte du café virtuel Dinelli’s Café" }] }
 };
 export const viewport: Viewport = { maximumScale: 5 };
 
@@ -21,10 +22,11 @@ export default function CafePresentation() {
           <a className={styles.button} href="/">Entrer dans le Café</a>
         </section>
         <figure className={styles.photo}>
-          {/* Capture fidèle du site officiel, sans image de café inventée. */}
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/images/cafe-officiel.jpg" width="624" height="435" alt="La façade du café virtuel Dinelli’s Café, son enseigne lumineuse et ses six sièges au comptoir." fetchPriority="high" />
-          <figcaption>Vue du café virtuel sur le site officiel.</figcaption>
+          <Image src="/images/cafe-hopper-v1.png" width={1536} height={1024}
+            sizes="(max-width: 1120px) calc(100vw - 40px), 1080px"
+            alt="Illustration peinte du café Dinelli : lumière ambrée, enseignes lumineuses, six tabourets, porte rouge, télévision, radio et chat noir à la fenêtre."
+            loading="eager" fetchPriority="high" />
+          <figcaption>Le décor du Café, réinterprété en peinture.</figcaption>
         </figure>
         <section className={styles.section} id="reseau-social" aria-labelledby="social-title">
           <div><p className={styles.eyebrow}>Le réseau social</p><h2 id="social-title">La conversation commence au comptoir.</h2></div>
