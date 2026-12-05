@@ -25,6 +25,7 @@ async function loadUi({ refreshFactory } = {}) {
   let stops = 0;
   const popups = [];
   const feed = await compile("GoogleNewsLiveFeed.jsx");
+  const demandPreview = await compile("SearchDemandPreview.jsx");
   const categories = await compile("GoogleTrendsCategories.jsx", `
     export const __test = { subscribe, selectArea, selectCategory, getSnapshot, rankMovement, TrackingStatus,
       claimUrlTrend, dismissUrlTrend,
@@ -54,6 +55,7 @@ async function loadUi({ refreshFactory } = {}) {
         default: ({ children }) => children({ isFullscreen: false, toggleFullscreen() {} }),
         FullscreenButton: () => null };
       if (name === "./GoogleNewsLiveFeed.jsx") return feed;
+      if (name === "./SearchDemandPreview.jsx") return demandPreview;
       if (name === "./GoogleTrendsPopup.jsx") return { __esModule: true, default: (props) => {
         popups.push(props);
         return React.createElement("div", { "data-popup-trend": props.trend, "data-popup-area": props.area });

@@ -6,19 +6,21 @@ import { GOOGLE_TRENDS_AREAS, GOOGLE_TRENDS_CATEGORIES, googleTrendsSource } fro
 import FullscreenPanel, { FullscreenButton } from "./FullscreenPanel.jsx";
 import GoogleTrendsPopup from "./GoogleTrendsPopup.jsx";
 import GoogleNewsLiveFeed from "./GoogleNewsLiveFeed.jsx";
+import SearchDemandPreview from "./SearchDemandPreview.jsx";
 import styles from "./GoogleTrendsCategories.module.css";
 
 const areas = GOOGLE_TRENDS_AREAS;
 const areaButtonLabels = { "new-york": "New York", california: "California", us: "United States", international: "International" };
 const preferenceKey = "cafe:google-trends:area";
 const retiredAreas = new Map([["los-angeles", "california"], ["new-york-city", "new-york"]]);
+const previewCategoryIds = new Set(["news", "finance", "tech", "lifestyle"]);
 const emptyEntry = {
   data: null, unavailable: false, loading: false, failedCoverage: null,
   trial: null, trialUnavailable: false
 };
 // One shared selection and refresh for desktop/mobile, with independent caches
 // for each area. A failed regional request must never display another area.
-const initialSnapshot = { area: "us", category: "all", entries: {}, urlTrend: null };
+const initialSnapshot = { area: "us", category: "all", view: "live", entries: {}, urlTrend: null };
 let snapshot = initialSnapshot;
 const subscribers = new Set();
 let stopRefresh = null;
@@ -51,12 +53,13 @@ function urlSelection() {
     const requestedCategory = params.get("cafeCategory") ?? params.get("category");
     const area = areas.some(({ id }) => id === migratedArea) ? migratedArea : null;
     const category = GOOGLE_TRENDS_CATEGORIES.some(({ id }) => id === requestedCategory) ? requestedCategory : null;
+    const view = params.get("cafeView") === "preview" ? "preview" : "live";
     const value = params.get("cafeTrend");
     const trend = url.hash === "#google-trends" && area && requestedArea === area && (!requestedCategory || category)
       && params.getAll("cafeTrend").length === 1 && value?.trim() && value.length <= 200
       && !/[\u0000-\u001f\u007f-\u009f\ud800-\udfff]/u.test(value) ? value : null;
-    return { area, category, trend };
-  } catch { return { area: null, category: null, trend: null }; }
+    return { area, category, trend, view };
+  } catch { return { area: null, category: null, trend: null, view: "live" }; }
 }
 
 function applyUrlTrend(selection) {
@@ -69,7 +72,7 @@ function applyUrlTrend(selection) {
   const signature = JSON.stringify([selection.area, category, selection.trend]);
   if (signature === lastTrendSignature) return;
   lastTrendSignature = signature;
-  snapshot = { ...snapshot, urlTrend: { id: ++trendIntentSequence, area: selection.area,
+  snapshot = { ...snapshot, view: "live", urlTrend: { id: ++trendIntentSequence, area: selection.area,
     category, trend: selection.trend, owner: null } };
   notifySubscribers();
 }
@@ -98,15 +101,29 @@ function syncUrlSelection() {
     url.searchParams.set("cafeArea", snapshot.area);
     if (snapshot.category && snapshot.category !== "all") url.searchParams.set("cafeCategory", snapshot.category);
     else url.searchParams.delete("cafeCategory");
+    if (snapshot.view === "preview") url.searchParams.set("cafeView", "preview");
+    else url.searchParams.delete("cafeView");
     window.history.replaceState(window.history.state, "", url);
   } catch { /* The controls also work when history is unavailable. */ }
 }
 
 function selectCategory(value, syncUrl = true) {
   if (!GOOGLE_TRENDS_CATEGORIES.some(({ id }) => id === value)) return;
+  const category = snapshot.view === "preview" && !previewCategoryIds.has(value) ? "news" : value;
   if (syncUrl) dismissUrlTrend();
-  if (snapshot.category !== value) {
-    snapshot = { ...snapshot, category: value };
+  if (snapshot.category !== category) {
+    snapshot = { ...snapshot, category };
+    notifySubscribers();
+  }
+  if (syncUrl) syncUrlSelection();
+}
+
+function selectView(view, syncUrl = true) {
+  if (!["live", "preview"].includes(view)) return;
+  if (syncUrl) dismissUrlTrend();
+  const category = view === "preview" && !previewCategoryIds.has(snapshot.category) ? "news" : snapshot.category;
+  if (snapshot.view !== view || snapshot.category !== category) {
+    snapshot = { ...snapshot, view, category };
     notifySubscribers();
   }
   if (syncUrl) syncUrlSelection();
@@ -195,6 +212,7 @@ function storageChanged(event) {
 
 function urlChanged() {
   const selection = urlSelection();
+  selectView(selection.trend ? "live" : selection.view, false);
   if (selection.category || selection.trend) selectCategory(selection.category || "all", false);
   if (selection.area) {
     saveAreaPreference(selection.area);
@@ -213,7 +231,10 @@ function subscribe(listener) {
       saved = localStorage.getItem(preferenceKey);
     } catch { /* Keep the US default when storage is unavailable. */ }
     const area = selection.area || resolveAreaPreference(saved);
-    snapshot = { ...snapshot, area, category: selection.category || "all" };
+    const view = selection.trend ? "live" : selection.view;
+    const category = view === "preview" && !previewCategoryIds.has(selection.category)
+      ? "news" : selection.category || "all";
+    snapshot = { ...snapshot, area, category, view };
     if (selection.area || saved && saved !== area) saveAreaPreference(area);
     applyUrlTrend(selection);
   }
@@ -337,7 +358,8 @@ function categoriesForTrend(trend) {
 }
 
 export default function GoogleTrendsCategories({ onAvailabilityChange }) {
-  const { area, category: selectedId, entries, urlTrend } = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  const { area, category: selectedId, view = "live", entries, urlTrend } = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  const preview = view === "preview";
   const { data, unavailable, loading, failedCoverage, trial, trialUnavailable } = entries[area] || emptyEntry;
   const location = areas.find(({ id }) => id === area);
   const [popupTrend, setPopupTrend] = useState(null);
@@ -356,9 +378,9 @@ export default function GoogleTrendsCategories({ onAvailabilityChange }) {
   useEffect(() => {
     // The original edition contains US data, so it is only a valid fallback
     // for the US selection. Regional failures never reveal it under NY/World.
-    onAvailabilityChange?.(area !== "us" || Boolean(data));
-  }, [area, data, onAvailabilityChange]);
-  useEffect(() => { setPopupTrend(null); }, [area, selectedId]);
+    onAvailabilityChange?.(preview || area !== "us" || Boolean(data));
+  }, [area, data, preview, onAvailabilityChange]);
+  useEffect(() => { setPopupTrend(null); }, [area, selectedId, view]);
   useEffect(() => {
     setPopupTrend(null);
     if (urlTrend?.area === area && urlTrend.category === (selectedId || "all")) {
@@ -390,19 +412,36 @@ export default function GoogleTrendsCategories({ onAvailabilityChange }) {
   const unavailableCountries = coverage?.unavailable || [];
 
   return (
-    <FullscreenPanel title="Google Trends">
+    <FullscreenPanel title={preview ? "Search demand" : "Google Trends"}>
       {({ isFullscreen, toggleFullscreen }) => (
       <>
-    <section ref={sectionRef} className={`${styles.section}${isFullscreen ? ` ${styles.fullscreen}` : ""}`} data-cafe-google-trends="" aria-labelledby={`${instanceId}-heading`} aria-busy={loading}>
+    <section ref={sectionRef} className={`${styles.section}${isFullscreen ? ` ${styles.fullscreen}` : ""}`} data-cafe-google-trends="" data-search-view={view} aria-labelledby={`${instanceId}-heading`} aria-busy={!preview && loading}>
       <header className={styles.header}>
-        <h2 id={`${instanceId}-heading`} className={styles.title}>Google Trends</h2>
+        <h2 id={`${instanceId}-heading`} className={styles.title}>{preview ? "Search demand" : "Google Trends"}</h2>
         <div className={styles.actions}>
-        {!international && sourceUrl && <a className={styles.source} href={sourceUrl} target="_blank" rel="noopener noreferrer"
+        {!preview && !international && sourceUrl && <a className={styles.source} href={sourceUrl} target="_blank" rel="noopener noreferrer"
           onClick={(event) => event.stopPropagation()}>View source</a>}
-        <FullscreenButton isFullscreen={isFullscreen} onClick={toggleFullscreen} label="Google Trends" />
+        <FullscreenButton isFullscreen={isFullscreen} onClick={toggleFullscreen} label={preview ? "Search demand" : "Google Trends"} />
         </div>
       </header>
       <div className={styles.controls} data-trends-controls="">
+      <div className={styles.viewTabs} role="tablist" aria-label="Search data presentation">
+        {[{ id: "live", label: "Trending now" }, { id: "preview", label: "Search demand preview" }].map((option) => (
+          <button key={option.id} type="button" role="tab" id={`${instanceId}-view-${option.id}`}
+            className={`${styles.viewTab}${view === option.id ? ` ${styles.activeView}` : ""}`}
+            aria-selected={view === option.id} aria-controls={`${instanceId}-view-panel-${option.id}`}
+            tabIndex={view === option.id ? 0 : -1}
+            onPointerDown={(event) => event.stopPropagation()}
+            onClick={(event) => { event.stopPropagation(); selectView(option.id); }}
+            onKeyDown={(event) => {
+              if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
+              event.preventDefault(); event.stopPropagation();
+              const nextView = event.key === "Home" ? "live" : event.key === "End" ? "preview" : view === "live" ? "preview" : "live";
+              selectView(nextView);
+              sectionRef.current?.querySelector(`[id="${instanceId}-view-${nextView}"]`)?.focus({ preventScroll: true });
+            }}>{option.label}</button>
+        ))}
+      </div>
       <div className={styles.areaPicker} role="group" aria-labelledby={`${instanceId}-area-label`}
         aria-describedby={`${instanceId}-area-description`}>
         <span id={`${instanceId}-area-label`} className={styles.areaLabel}>Search area</span>
@@ -415,7 +454,7 @@ export default function GoogleTrendsCategories({ onAvailabilityChange }) {
           <span>{areaButtonLabels[option.id] || option.label}</span>
         </button>)}
       </div>
-      {data && <div className={styles.tabs} role="tablist" aria-label="Google Trends categories">
+      {!preview && data && <div className={styles.tabs} role="tablist" aria-label="Google Trends categories">
         {categories.map((category, index) => {
           const active = category.id === selected?.id;
           return (
@@ -445,9 +484,16 @@ export default function GoogleTrendsCategories({ onAvailabilityChange }) {
       </div>}
       </div>
       <p id={`${instanceId}-area-description`} className={styles.subtitle}>
-        {data?.label || areaLabel} · Past {data?.hours || 24} hours · Up to 50 per category
+        {preview ? <>{areaLabel} · Monthly search estimates · Layout preview</>
+          : <>{data?.label || areaLabel} · Past {data?.hours || 24} hours · Up to 50 per category</>}
         {areaHint && <span className={styles.areaHint}>{areaHint}</span>}
       </p>
+      <div role="tabpanel" id={`${instanceId}-view-panel-preview`} aria-labelledby={`${instanceId}-view-preview`}
+        hidden={!preview} className={styles.viewPanel}>
+        {preview && <SearchDemandPreview area={area} categoryId={selectedId} onSelectCategory={selectCategory} />}
+      </div>
+      <div role="tabpanel" id={`${instanceId}-view-panel-live`} aria-labelledby={`${instanceId}-view-live`}
+        hidden={preview} className={styles.viewPanel}>
       <TrackingStatus data={trial} unavailable={trialUnavailable} loading={loading} />
       {!data && (
         <div className={styles.fallback} role="status">
@@ -598,8 +644,9 @@ export default function GoogleTrendsCategories({ onAvailabilityChange }) {
           onClick={(event) => { event.stopPropagation(); restartRefresh(); }}>Try again</button>
       </div>}
       <GoogleNewsLiveFeed categoryId={selected?.id || "all"} area={area} trial={trial} loading={loading} unavailable={trialUnavailable} />
+      </div>
     </section>
-    {activePopupTrend && <GoogleTrendsPopup trend={activePopupTrend} area={linkedPopup && !popupTrend ? linkedPopup.area : area} onClose={closePopup} />}
+    {!preview && activePopupTrend && <GoogleTrendsPopup trend={activePopupTrend} area={linkedPopup && !popupTrend ? linkedPopup.area : area} onClose={closePopup} />}
       </>
       )}
     </FullscreenPanel>
