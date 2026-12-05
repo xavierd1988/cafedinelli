@@ -484,7 +484,7 @@ export default function GoogleTrendsCategories({ onAvailabilityChange }) {
       </div>}
       </div>
       <p id={`${instanceId}-area-description`} className={styles.subtitle}>
-        {preview ? <>{areaLabel} · Monthly search estimates · Layout preview</>
+        {preview ? <>{areaLabel} · Past 7 days · Up to 10 phrases per category</>
           : <>{data?.label || areaLabel} · Past {data?.hours || 24} hours · Up to 50 per category</>}
         {areaHint && <span className={styles.areaHint}>{areaHint}</span>}
       </p>

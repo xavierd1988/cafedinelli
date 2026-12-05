@@ -56,6 +56,47 @@
 .areaLabel { color: #64748b; font-size: .875rem; }
 .area strong { font-size: .875rem; font-weight: 650; }
 
+.countryControl {
+  width: min(100%, 300px);
+  margin: 0 0 16px;
+}
+.countryControl label,
+.topicControl label {
+  display: block;
+  margin-bottom: 5px;
+  color: #526174;
+  font-size: .875rem;
+  font-weight: 650;
+}
+.selectWrapper { position: relative; min-width: 0; }
+.selectWrapper::after {
+  position: absolute;
+  top: 15px;
+  right: 14px;
+  width: 7px;
+  height: 7px;
+  border-right: 2px solid #526174;
+  border-bottom: 2px solid #526174;
+  content: "";
+  pointer-events: none;
+  transform: rotate(45deg);
+}
+.selectWrapper select {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 42px;
+  padding: 8px 34px 8px 10px;
+  appearance: none;
+  border: 1px solid #b8c6d9;
+  border-radius: 6px;
+  background: #fff;
+  color: #33465f;
+  font: inherit;
+  text-overflow: ellipsis;
+}
+.selectWrapper select:focus-visible { outline: 3px solid #183e7a; outline-offset: 2px; }
+
 .categoryGrid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -119,17 +160,59 @@
 .resultsTitle { margin: 0; color: var(--demand-color); font-size: 1rem; font-weight: 750; }
 .period { color: #526174; font-size: .875rem; }
 
+.resultControls {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding: 12px 14px;
+}
+.modeControls {
+  display: grid;
+  flex: 1 1 240px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding: 3px;
+  border: 1px solid #d8e1ed;
+  border-radius: 7px;
+  background: #f5f7fa;
+}
+.modeControls button {
+  min-height: 36px;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: #526174;
+  font: inherit;
+  font-size: .875rem;
+  line-height: 1.3;
+  cursor: pointer;
+}
+.modeControls button:hover { color: var(--demand-color); background: #fff; }
+.modeControls .activeMode {
+  border-color: var(--demand-color);
+  background: #fff;
+  color: var(--demand-color);
+  font-weight: 700;
+}
+.modeControls button:focus-visible { outline: 3px solid #183e7a; outline-offset: 2px; }
+.topicControl { flex: 1 1 230px; min-width: 0; }
+.sourceCategory { margin: 0; padding: 0 14px 12px; color: #526174; font-size: .875rem; }
+.sourceCategory strong { color: #33465f; font-weight: 650; }
+.sourceCategory a { color: var(--demand-color); text-underline-offset: 2px; }
+.sourceCategory a:focus-visible { outline: 3px solid #183e7a; outline-offset: 2px; }
+
 .table {
   width: 100%;
   table-layout: fixed;
   border-collapse: collapse;
   color: #40516a;
-  font-size: .875rem;
+  font-size: 1rem;
 }
 
-.phraseColumn { width: 44%; }
-.volumeColumn { width: 28%; }
-.trendColumn { width: 28%; }
+.phraseColumn { width: 70%; }
+.metricColumn { width: 30%; }
 .table th {
   padding: 10px 12px;
   border-bottom: 1px solid #e2e8f0;
@@ -142,7 +225,12 @@
   overflow-wrap: anywhere;
 }
 
-.table td { padding: 10px 12px; }
+.table td { padding: 10px 12px; overflow-wrap: anywhere; }
+.phraseRow td { border-bottom: 1px solid #edf1f6; }
+.phraseRow:last-child td { border-bottom: 0; }
+.phraseRow:nth-child(even) { background: #fafbfd; }
+.metricValue { color: var(--demand-color); font-weight: 650; font-variant-numeric: tabular-nums; }
+.phraseTopic { display: block; margin-top: 3px; color: #64748b; font-size: .875rem; }
 .table .emptyCell { padding: 18px 12px 14px; }
 .emptyState { display: flex; flex-direction: column; gap: 3px; text-align: center; }
 .emptyState strong { color: #40516a; font-size: 1rem; font-weight: 650; }
@@ -158,7 +246,6 @@
 }
 .phrasePlaceholder { width: 83%; }
 .volumePlaceholder { width: 63%; }
-.trendPlaceholder { width: 91%; }
 .placeholderRow:nth-child(odd) .phrasePlaceholder { width: 65%; }
 
 .metadata {
@@ -178,14 +265,15 @@
   .table th,
   .table td { padding-right: 8px; padding-left: 8px; }
   .resultsHeader { padding-right: 10px; padding-left: 10px; }
+  .resultControls { padding-right: 10px; padding-left: 10px; }
+  .sourceCategory { padding-right: 10px; padding-left: 10px; }
 }
 
 @container search-demand (max-width: 300px) {
   .categoryGrid { gap: 8px; }
   .card { padding-right: 9px; padding-left: 9px; }
   .table th { padding-right: 5px; padding-left: 5px; }
-  .phraseColumn { width: 38%; }
-  .volumeColumn { width: 31%; }
-  .trendColumn { width: 31%; }
+  .phraseColumn { width: 65%; }
+  .metricColumn { width: 35%; }
   .metadata { gap: 10px; }
 }
