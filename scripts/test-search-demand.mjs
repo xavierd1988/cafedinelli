@@ -11,7 +11,7 @@ import {
   selectSearchDemandPhrases, searchDemandGroupRows, searchDemandDatasetStatus, validateSearchDemandSnapshot
 } from "../lib/searchDemand.js";
 import { INTERNATIONAL_COUNTRIES } from "../lib/googleTrends.js";
-import { searchDemandTasks, searchDemandPlan, parseExploreResponse, collectSearchDemand, DATAFORSEO_EXPLORE_LIVE_URL } from "../lib/searchDemandCollector.js";
+import { searchDemandTasks, searchDemandPlan, parseExploreResponse, collectSearchDemand, dataForSeoAuthorization, DATAFORSEO_EXPLORE_LIVE_URL } from "../lib/searchDemandCollector.js";
 
 const run = promisify(execFile);
 const root = new URL("../", import.meta.url);
@@ -158,6 +158,14 @@ await test("the collector sends authenticated bounded requests, retries once and
   assert.equal(new Set(lifestyle.groups.flatMap(({ top }) => top.map(({ query }) => query))).size, 17, "Every phrase, shared ones once");
   assert.ok(!JSON.stringify(snapshot).includes("fixture-password") && !JSON.stringify(stats).includes("fixture-password"));
   await assert.rejects(collectSearchDemand({ fetch }), /credentials are required/);
+});
+
+await test("pasted keys with spaces, line breaks or quotes still authenticate", async () => {
+  const expected = `Basic ${Buffer.from("me@example.com:abc123").toString("base64")}`;
+  assert.equal(dataForSeoAuthorization("me@example.com", "abc123"), expected);
+  assert.equal(dataForSeoAuthorization(" me@example.com\n", " \"abc123\" "), expected);
+  assert.equal(dataForSeoAuthorization("'me@example.com'", "abc123\r\n"), expected);
+  assert.throws(() => dataForSeoAuthorization("me@example.com", "  "), /credentials are required/);
 });
 
 await test("the command plans without spending, validates files and refuses to run without credentials", async () => {
