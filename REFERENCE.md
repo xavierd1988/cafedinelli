@@ -103,6 +103,8 @@ Liste des modules indexés :
 | `/api/cron/rescrape-only` | GET | Re-scrape Amazon sans Groq (par défaut misses-only, `?all=1` pour forcer). |
 | `/api/cron/news-trial` | GET | Cron toutes les 10 min — Google Trends + Google News (auth `Bearer CRON_SECRET`). Voir `docs/continuous-keywords.md`. |
 | `/api/news-trial` | GET | État de la collecte et dernier classement : `?area=us\|new-york\|california\|international`. `?report=1` (+ `&hours=1..168`) : compteurs et historique des collectes. |
+| `/api/cron/search-demand` | GET | Cron toutes les 10 min — collecte DataForSEO (mode test : une seule ; ensuite 2 par jour). Auth `Bearer CRON_SECRET`. Voir `docs/search-demand.md`. |
+| `/api/search-demand` | GET | Dernière collecte DataForSEO pour le site (`?area=…`). `?status=1` : mode, collecte en cours, coût, historique (sans les données). |
 | `/api/google-trends` | GET | Classement « Trending now » de la zone (`?area=…`), lu depuis la dernière collecte. Chaque tendance a `queries` : jusqu'à 12 recherches exactes que Google y regroupe. |
 
 ---
