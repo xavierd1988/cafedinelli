@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs/promises";
 import { compareTrendsSnapshots, startNewsTrial, startContinuousNews, runNewsTrial, getNewsTrialStatus, getTrialAreaSnapshot, getNewsTrialReport } from "../lib/trendsTrial.js";
-import { createTrendsTrialStore, TRIAL_AREAS, TRIAL_DURATION_MS, TRIAL_INTERVAL_MS, TRIAL_HISTORY_MS, CONTINUOUS_HISTORY_DAYS, CONTINUOUS_HISTORY_SLOTS } from "../lib/trendsTrialStore.js";
+import { createTrendsTrialStore, TRIAL_AREAS, TRIAL_DURATION_MS, TRIAL_INTERVAL_MS, TRIAL_HISTORY_MS, CONTINUOUS_HISTORY_DAYS, CONTINUOUS_HISTORY_SLOTS, REPORT_PAGE_SIZE, REPORT_MAX_HOURS } from "../lib/trendsTrialStore.js";
 import { GOOGLE_TRENDS_AREAS, GOOGLE_TRENDS_CATEGORIES } from "../lib/googleTrends.js";
 
 const clone = (value) => structuredClone(value);
@@ -326,12 +326,16 @@ await test("cron jitter does not skip the next UTC ten-minute bucket", async () 
 });
 
 await test("Redis adapter uses fixed retention, atomic claims/completion, and token-safe unlock", async () => {
-  let at = 1_800_000_000_000; const calls = [];
+  let at = 1_800_000_000_000; const calls = []; const reportKeys = [];
   const trial = { id: "fixture", startedAt: at, endsAt: at + TRIAL_DURATION_MS };
   const redis = {
     async get(key) { return key.endsWith(":current") ? JSON.stringify(trial) : null; },
     async mget(...keys) {
-      if (keys.length === 144) { assert.ok(keys.every((key) => key.includes(":report:"))); return [JSON.stringify({ slot: 0 }), ...Array(143).fill(null)]; }
+      if (keys.every((key) => key.includes(":report:"))) {
+        assert.ok(keys.length <= REPORT_PAGE_SIZE, "Report reads are paged");
+        reportKeys.push(...keys);
+        return keys.map((key) => key.endsWith(":report:0") ? JSON.stringify({ slot: 0 }) : null);
+      }
       assert.equal(keys.length, 2); return [JSON.stringify({ collections: {} }), JSON.stringify({ result: "fixture" })];
     },
     async set(...args) { calls.push({ type: "set", args }); return "OK"; },
@@ -360,6 +364,8 @@ await test("Redis adapter uses fixed retention, atomic claims/completion, and to
   assert.ok(!JSON.stringify(compact).includes('"snapshots"'));
   assert.ok(calls.at(-1).script.includes("cjson.decode(previous).status"));
   assert.deepEqual(await store.readReport(trial), [{ slot: 0 }]);
+  assert.equal(reportKeys.length, 144); assert.equal(new Set(reportKeys).size, 144);
+  assert.equal(reportKeys[0].split(":").at(-1), "0"); assert.equal(reportKeys.at(-1).split(":").at(-1), "143");
   await store.releaseLock(token);
   assert.deepEqual(calls.at(-1).args, [token]);
   assert.ok(calls.at(-1).script.includes("redis.call('GET', KEYS[1]) == ARGV[1]"));
@@ -372,9 +378,9 @@ async function loadRoute(relative, method, mocks) {
 }
 
 await test("public GET cannot activate trial and routes fail closed without a secret", async () => {
-  let starts = 0; let runs = 0;
+  let starts = 0; let runs = 0; const reportOptions = [];
   const mocks = { GOOGLE_TRENDS_AREAS, getNewsTrialStatus: async () => ({ trial: { status: "not_started" } }),
-    getNewsTrialReport: async () => ({ report: [{ slot: 0 }] }),
+    getNewsTrialReport: async (options) => { reportOptions.push(options); return { report: [{ slot: 0 }] }; }, REPORT_MAX_HOURS,
     getTrialNewsFeeds: async () => ({}), NEWS_TRIAL_CONFIG: { id: "fixture", armedUntil: "2099-01-01" },
     startContinuousNews: async () => { starts++; return { created: true }; },
     runNewsTrial: async () => { runs++; return { collected: false }; },
@@ -385,6 +391,12 @@ await test("public GET cannot activate trial and routes fail closed without a se
   assert.equal((await get(new Request("https://example.invalid/api/news-trial?area=los-angeles"))).status, 400);
   assert.equal((await get(new Request("https://example.invalid/api/news-trial?area=new-york-city"))).status, 400);
   assert.deepEqual(await (await get(new Request("https://example.invalid/api/news-trial?report=1"))).json(), { report: [{ slot: 0 }] });
+  assert.equal((await get(new Request("https://example.invalid/api/news-trial?report=1&hours=24"))).status, 200);
+  assert.deepEqual(reportOptions, [{ hours: undefined }, { hours: 24 }]);
+  for (const hours of ["0", "169", "1.5", "abc", ""]) {
+    assert.equal((await get(new Request(`https://example.invalid/api/news-trial?report=1&hours=${hours}`))).status, 400, hours);
+  }
+  assert.equal(reportOptions.length, 2, "Invalid windows never read storage");
   assert.equal((await get(new Request("https://example.invalid/api/news-trial?area=elsewhere"))).status, 400);
   assert.equal(starts, 0);
   const cron = await loadRoute("app/api/cron/news-trial/route.js", "GET", mocks);
@@ -465,14 +477,41 @@ await test("continuous Redis metadata and latest are durable while only seven da
   await store.finishSlot(trial, 0, { slot: 0, snapshots: {} }, {}, { us: { result: "latest" } }, "token");
   assert.ok(calls.at(-1).script.includes("then redis.call('SET', KEYS[i], ARGV[i + 1])"));
   assert.ok(!Object.hasOwn(JSON.parse(calls.at(-1).args[1]), "snapshots"), "Finished bucket markers are compact, while latest snapshots stay complete.");
-  at = start + 30 * TRIAL_DURATION_MS; await store.readReport(trial);
-  assert.equal(calls.at(-1).keys.length, CONTINUOUS_HISTORY_SLOTS);
-  assert.ok(calls.at(-1).keys.every(key => key.includes(":report:")));
-  assert.equal(calls.at(-1).keys[0].split(":").at(-1), String(4320 - CONTINUOUS_HISTORY_SLOTS + 1));
+  at = start + 30 * TRIAL_DURATION_MS; const before = calls.length; await store.readReport(trial);
+  const pages = calls.slice(before).filter(({ type }) => type === "mget"), keys = pages.flatMap((page) => page.keys);
+  assert.equal(keys.length, CONTINUOUS_HISTORY_SLOTS); assert.ok(pages.every((page) => page.keys.length <= REPORT_PAGE_SIZE));
+  assert.ok(keys.every(key => key.includes(":report:")));
+  assert.equal(keys[0].split(":").at(-1), String(4320 - CONTINUOUS_HISTORY_SLOTS + 1));
+  assert.equal(keys.at(-1).split(":").at(-1), "4320");
   const legacy = { ...trial, mode: undefined, endsAt: start + TRIAL_DURATION_MS };
   redis.get = async () => legacy; await store.activateContinuous(trial, {}, "token");
   const migration = calls.at(-1), deadlines = JSON.parse(migration.args[4]); assert.equal(deadlines.length, 144);
   assert.ok(migration.script.includes("EXPIREAT")); assert.equal(deadlines[0], Math.ceil((start + TRIAL_INTERVAL_MS + 7 * TRIAL_DURATION_MS) / 1000));
+});
+
+await test("weekly reports are read in short ordered pages and ?hours narrows only the records", async () => {
+  const start = 1_800_000_000_000, trial = { id: "paged", mode: "continuous", startedAt: start, endsAt: null };
+  let active = 0, maximum = 0; const pages = [];
+  const redis = { async mget(...keys) {
+    active++; maximum = Math.max(maximum, active); pages.push(keys);
+    await new Promise((resolve) => setTimeout(resolve, 2)); active--;
+    return keys.map((key) => JSON.stringify({ slot: Number(key.split(":").at(-1)) }));
+  } };
+  const at = start + 6 * TRIAL_DURATION_MS + 5 * 60 * 1000;
+  const store = createTrendsTrialStore({ redis, now: () => at });
+  const all = await store.readReport(trial);
+  assert.equal(all.length, 6 * 144 + 1); assert.deepEqual(all.map(({ slot }) => slot), Array.from({ length: 865 }, (_, slot) => slot));
+  assert.ok(pages.every((keys) => keys.length <= REPORT_PAGE_SIZE)); assert.ok(maximum <= 3);
+  pages.length = 0;
+  const day = await store.readReport(trial, { hours: 24 });
+  assert.equal(day.length, 144); assert.equal(day[0].slot, 864 - 143); assert.equal(day.at(-1).slot, 864);
+  assert.equal(pages.flat().length, 144);
+  const summary = { collections: { attempted: 865, completed: 865, succeeded: 865, partial: 0, failed: 0 } };
+  const reportStore = { read: async () => ({ trial, summary, latest: {} }), readReport: (value, options) => store.readReport(value, options) };
+  const report = await getNewsTrialReport({ store: reportStore, now: () => at, hours: 2 });
+  assert.equal(report.windowHours, 2); assert.equal(report.recordedSlots, 12); assert.equal(report.collections.attempted, 865);
+  assert.equal((await getNewsTrialReport({ store: reportStore, now: () => at, hours: 999 })).windowHours, REPORT_MAX_HOURS);
+  assert.equal((await getNewsTrialReport({ store: reportStore, now: () => at })).windowHours, null);
 });
 
 for (const test of tests) console.log(`${test.ok ? "PASS" : "FAIL"} ${test.name}${test.error ? `\n${test.error}` : ""}`);

@@ -2,19 +2,27 @@ import { getNewsTrialStatus, getNewsTrialReport, startContinuousNews } from "../
 import { getTrialNewsFeeds } from "../../../lib/googleNewsFeeds.js";
 import { NEWS_TRIAL_CONFIG } from "../../../lib/newsTrialConfig.js";
 import { GOOGLE_TRENDS_AREAS } from "../../../lib/googleTrends.js";
+import { REPORT_MAX_HOURS } from "../../../lib/trendsTrialStore.js";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 30;
 const headers = { "Cache-Control": "no-store" };
 
 export async function GET(request) {
-  const area = new URL(request.url).searchParams.get("area") || "us";
+  const params = new URL(request.url).searchParams;
+  const area = params.get("area") || "us";
   if (!GOOGLE_TRENDS_AREAS.some(({ id }) => id === area)) {
     return Response.json({ error: "invalid area" }, { status: 400, headers });
   }
+  // Optional ?hours=1..168 limits the per-collection records of ?report=1.
+  const hoursParam = params.get("hours");
+  const hours = hoursParam === null ? undefined : Number(hoursParam);
+  if (hours !== undefined && (!Number.isInteger(hours) || hours < 1 || hours > REPORT_MAX_HOURS)) {
+    return Response.json({ error: `hours must be an integer from 1 to ${REPORT_MAX_HOURS}` }, { status: 400, headers });
+  }
   try {
-    if (new URL(request.url).searchParams.get("report") === "1") {
-      return Response.json(await getNewsTrialReport(), { headers });
+    if (params.get("report") === "1") {
+      return Response.json(await getNewsTrialReport({ hours }), { headers });
     }
     return Response.json(await getNewsTrialStatus({ area, getNewsFeeds: getTrialNewsFeeds }), { headers });
   } catch {
