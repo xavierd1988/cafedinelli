@@ -151,7 +151,7 @@ await test("overlapping calls never pay twice: a running call or a claimed slot 
   await store.set(SEARCH_DEMAND_KEYS.lock, "other", { nx: true, ex: 55 });
   assert.equal((await runSearchDemand({ redis: store, fetch: api.fetch, ...keys, mode: "scheduled", now: () => T0 })).action, "busy");
   await store.del(SEARCH_DEMAND_KEYS.lock);
-  await store.set(SEARCH_DEMAND_KEYS.claim(searchDemandSlot(T0)), "other", { nx: true, ex: 60 });
+  await store.set(SEARCH_DEMAND_KEYS.claim(`${searchDemandSlot(T0)}:local`), "other", { nx: true, ex: 60 });
   assert.equal((await runSearchDemand({ redis: store, fetch: api.fetch, ...keys, mode: "scheduled", now: () => T0 })).action, "done-for-slot");
   assert.equal(api.calls.post.length, 0);
   assert.equal(await store.get(SEARCH_DEMAND_KEYS.lock), null, "The lock is released");
@@ -174,7 +174,7 @@ await test("unfinished tasks are asked for directly after 50 minutes and failed 
   assert.equal(french.status, "partial"); assert.equal(french.groups.find(({ code }) => code === 13).status, "failed");
 });
 
-await test("a mostly failed collection keeps the previous snapshot, and a refused payment is reported", async () => {
+await test("a mostly failed collection keeps the previous snapshot; a refused attempt waits for a redeploy, then retries once", async () => {
   const store = fakeStore();
   await store.set(SEARCH_DEMAND_KEYS.latest, { previous: true });
   const api = fakeDataForSeo({ ready: (tag) => tag.startsWith("US") });
@@ -189,8 +189,29 @@ await test("a mostly failed collection keeps the previous snapshot, and a refuse
   assert.equal(result.action, "posted"); assert.equal(result.status, "failed"); assert.equal(result.posted, 0);
   assert.match(result.errors[0], /40210/);
   assert.equal((await getSearchDemandStatus({ redis: broke })).history[0].status, "failed");
-  assert.equal((await runSearchDemand({ redis: broke, fetch: refused.fetch, ...keys, mode: "test", now: () => T0 + minutes(10) })).action, "waiting-review",
-    "No automatic retry after a refused payment");
+  assert.equal((await runSearchDemand({ redis: broke, fetch: refused.fetch, ...keys, mode: "test", now: () => T0 + minutes(10) })).action, "waiting-fix",
+    "No retry every ten minutes after a refusal");
+  assert.equal(refused.calls.post.length, 4);
+
+  // Wrong keys (HTTP 401): reported plainly. After the keys are fixed and the
+  // site redeployed, exactly one new attempt is made, and it can be paid.
+  const wrong = fakeStore();
+  const unauthorized = async () => new Response("Unauthorized", { status: 401 });
+  const first = await runSearchDemand({ redis: wrong, fetch: unauthorized, ...keys, mode: "test", now: () => T0, deploymentId: "dpl_A" });
+  assert.equal(first.posted, 0); assert.match(first.errors[0], /HTTP 401 \(DataForSEO refused the API login or password\)/);
+  assert.equal((await runSearchDemand({ redis: wrong, fetch: unauthorized, ...keys, mode: "test", now: () => T0 + minutes(10), deploymentId: "dpl_A" })).action, "waiting-fix");
+  const fixed = fakeDataForSeo();
+  const retried = await runSearchDemand({ redis: wrong, fetch: fixed.fetch, ...keys, mode: "test", now: () => T0 + minutes(20), deploymentId: "dpl_B" });
+  assert.equal(retried.action, "posted"); assert.equal(retried.posted, 308);
+  assert.equal((await runSearchDemand({ redis: wrong, fetch: fixed.fetch, ...keys, mode: "test", now: () => T0 + minutes(30), deploymentId: "dpl_C", timeBudgetMs: 5000, concurrency: 8 })).action, "finished");
+  assert.equal((await runSearchDemand({ redis: wrong, fetch: fixed.fetch, ...keys, mode: "test", now: () => T0 + minutes(40), deploymentId: "dpl_D" })).action, "waiting-review",
+    "A paid test collection is never repeated, whatever the deployment");
+  assert.equal(fixed.calls.post.length, 4);
+  // Scheduled mode: a refused attempt does not count toward the daily cap.
+  const sched = fakeStore();
+  await runSearchDemand({ redis: sched, fetch: unauthorized, ...keys, mode: "scheduled", now: () => T0, deploymentId: "dpl_A" });
+  const ok = fakeDataForSeo();
+  assert.equal((await runSearchDemand({ redis: sched, fetch: ok.fetch, ...keys, mode: "scheduled", now: () => T0 + minutes(10), deploymentId: "dpl_B" })).action, "posted");
 });
 
 await test("the cron route needs the cron secret; the read route answers without collecting", async () => {

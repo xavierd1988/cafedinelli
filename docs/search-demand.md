@@ -42,9 +42,15 @@ collection starts:
 | `off` | none |
 
 Safeguards: a lock stops overlapping calls; a per-slot claim (`SET NX`)
-guarantees one paid batch per slot; the daily cap counts collections posted
-that UTC day; a refused payment (DataForSEO 40200/40210) is recorded and not
-retried; credentials are read from the environment only and never stored.
+guarantees one paid batch per slot; the daily cap counts only collections that
+created at least one task that UTC day; credentials are read from the
+environment only and never stored.
+
+An attempt that created no task at all (wrong keys → HTTP 401, refused
+payment → 40200/40210) costs nothing. It is recorded with its errors and the
+cron answers `waiting-fix` until the next deployment, which makes exactly one
+new attempt (in `test` mode too, since keys only change with a redeploy). A
+test collection that created tasks is never repeated (`waiting-review`).
 
 `/api/search-demand?status=1` shows the mode, the current collection
 (posted, succeeded, failed, pending, cost, errors) and the last 60
