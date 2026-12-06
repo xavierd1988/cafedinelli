@@ -12,6 +12,16 @@ Code canonique de Café Dinelli. Le dépôt est relié au projet Vercel `cafedin
 
 Le centre XS référence les autres applications : [Bank](https://github.com/xavierd1988/xs-bank), [Focus](https://github.com/xavierd1988/xs-focus), [Health](https://github.com/xavierd1988/xs-health) et [Ithac](https://github.com/xavierd1988/xs-ithac).
 
+## Documentation
+
+| Sujet | Document |
+| --- | --- |
+| Collecte Google Trends + Google News toutes les 10 min, rapport, scripts de stockage | `docs/continuous-keywords.md` |
+| « Search demand » : échantillon DataForSEO publié en fichier statique | `docs/search-demand.md` |
+| Newsletter, vitrine, popups et scrapers du matin | `SCRAPE_PIPELINE.md` |
+| Codes admin, endpoints, notifications | `REFERENCE.md` |
+| Stockage Supabase et outils de migration | `migration/README.md` |
+
 ## Développement
 
 ```sh
@@ -35,11 +45,14 @@ Configurer les valeurs privées dans Vercel et dans un fichier `.env.local` igno
 | `CRON_SECRET` | Authentification des tâches planifiées |
 | `NEWSLETTER_SECRET` | Opérations newsletter |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `NTFY_TOPIC` | Notifications lorsqu’elles sont configurées |
+| `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD` | Uniquement dans `.env.local`, pour lancer `scripts/collect-search-demand.mjs --run` ; inutiles sur Vercel |
 
 Upstash n’est plus utilisé par le fonctionnement en production. Les outils historiques de migration qui le mentionnent servent à la traçabilité et ne constituent pas un stockage de secours. Les anciennes voies d’administration de migration ont été retirées de l’API publique.
 
 Les exports, messages, bases et sauvegardes restent hors Git. L’exclusion Gitleaks vise uniquement une capacité fictive de test, avec son empreinte précise dans l’historique ; elle ne masque aucun dossier.
 
 ## Vérifications
+
+Tendances : `node scripts/test-news-trial.mjs`, `node scripts/test-news-feeds.mjs`, `node scripts/test-google-trends.mjs`, `node scripts/test-news-trial-ui.mjs`, `node scripts/test-search-demand.mjs` et `node scripts/test-storage-scripts.mjs` (bloque toute modification d’un script de stockage non reconnue par Supabase), puis `npm run build`.
 
 Les tests de stockage et de chat utilisent des données synthétiques. Les commandes de migration qui exigent des configurations privées ne doivent pas être exécutées comme un test ordinaire. Aucun nouveau message public n’est nécessaire pour vérifier une modification de documentation.
