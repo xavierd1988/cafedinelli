@@ -59,6 +59,10 @@ combining related native categories (see `lib/googleTrends.js`).
 The client applies this category order to older saved snapshots immediately,
 without changing their contents, timestamps or rank comparisons.
 
+Each trend also lists up to 12 searches Google grouped into it ("People search"
+under the title, the full list in the popup), taken from the same Trending Now
+page. See `docs/continuous-keywords.md`.
+
 This section refreshes independently from the daily edition, with its own visible
 collection time and a ten-minute cache. Desktop and mobile share one browser
 request and keep independent snapshots per area. The original US Google card is

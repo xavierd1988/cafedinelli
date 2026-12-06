@@ -28,7 +28,10 @@ function timeAgo(pubDate) {
   return `${months}mo ago`;
 }
 
-export default function GoogleTrendsPopup({ trend, area = "us", onClose }) {
+// `queries`: the searches Google grouped into this trend (Trending Now), when
+// the popup is opened from the live ranking. Each opens a Google search.
+export default function GoogleTrendsPopup({ trend, area = "us", queries = [], onClose }) {
+  const searches = Array.isArray(queries) ? queries.filter((query) => typeof query === "string" && query).slice(0, 12) : [];
   const [items, setItems] = useState(null);
   const [err, setErr] = useState(null);
   const [collectedAt, setCollectedAt] = useState(null);
@@ -101,6 +104,16 @@ export default function GoogleTrendsPopup({ trend, area = "us", onClose }) {
         </div>
 
         <div className="gtp-results">
+          {searches.length > 0 && <section className="gtp-queries" aria-label="What people search">
+            <p className="gtp-queries-title">What people search</p>
+            <ul className="gtp-query-list">
+              {searches.map((query) => <li key={query}>
+                <a className="gtp-query" href={`https://www.google.com/search?q=${encodeURIComponent(query)}`}
+                  target="_blank" rel="noopener noreferrer">{query}</a>
+              </li>)}
+            </ul>
+            <p className="gtp-queries-note">Searches Google groups into this trend, past 24 hours.</p>
+          </section>}
           <p className="gtp-freshness">Google News · US edition, English{area === "new-york" ? " · New York topics"
             : area === "california" ? " · California topics" : ""}
             {collectedAt && Number.isFinite(Date.parse(collectedAt)) && <> · Collected {new Intl.DateTimeFormat("en-US", {
@@ -137,6 +150,13 @@ export default function GoogleTrendsPopup({ trend, area = "us", onClose }) {
       </div>
 
       <style>{`
+        .gtp-queries { padding: 4px 0 14px; margin-bottom: 10px; border-bottom: 1px solid #e8eaed; }
+        .gtp-queries-title { margin: 0 0 8px; color: #202124; font-size: 14px; font-weight: 600; }
+        .gtp-query-list { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+        .gtp-query { display: inline-block; max-width: 100%; padding: 5px 10px; border: 1px solid #dadce0; border-radius: 16px;
+          color: #1a0dab; font-size: 13px; line-height: 1.35; text-decoration: none; overflow-wrap: anywhere; }
+        .gtp-query:hover, .gtp-query:focus-visible { background: #f1f3f4; border-color: #1a73e8; }
+        .gtp-queries-note { margin: 8px 0 0; color: #70757a; font-size: 12px; }
         .gtp-overlay {
           position: fixed;
           inset: 0;

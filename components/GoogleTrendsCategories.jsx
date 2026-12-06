@@ -322,6 +322,15 @@ function comparisonIssue(trial, categoryId) {
   return /coverage/i.test(reason) ? "coverage_changed" : "not_comparable";
 }
 
+// The searches of the opened trend, from the snapshot currently displayed.
+function popupQueries(data, title) {
+  for (const category of data?.categories || []) {
+    const trend = (category.trends || []).find((item) => item.title === title);
+    if (Array.isArray(trend?.queries)) return trend.queries.filter((query) => typeof query === "string" && query);
+  }
+  return [];
+}
+
 function rankMovement(trial, data, categoryId, trend, rank) {
   // A movement belongs to one saved list. Never attach an old comparison to
   // a newer live snapshot, another search area, or another category's rank.
@@ -581,10 +590,13 @@ export default function GoogleTrendsCategories({ onAvailabilityChange }) {
                     const movement = rankMovement(trial, data, category.id, trend, index + 1);
                     const countriesDescription = international
                       ? ` Appearing in ${countryCount} ${countryCount === 1 ? "country" : "countries"}: ${countryLabels.join(", ")}.` : "";
+                    // Searches Google grouped into this trend (absent in older snapshots).
+                    const queries = Array.isArray(trend.queries) ? trend.queries.filter((query) => typeof query === "string" && query) : [];
+                    const queriesDescription = queries.length ? ` People also search: ${queries.slice(0, 3).join(", ")}.` : "";
                     return (
                     <li key={`${trend.title}-${index}`}>
                       <button className={styles.trend} type="button" data-google-trend={trend.title}
-                        aria-label={`Rank ${index + 1}. ${trend.title}. ${movement ? `${movement.description} ` : ""}Categories: ${categoryLabels}.${countriesDescription} ${compactNumber.format(trend.volume || 0)} or more ${international ? "combined approximate " : ""}searches. Open related news.`}
+                        aria-label={`Rank ${index + 1}. ${trend.title}. ${movement ? `${movement.description} ` : ""}Categories: ${categoryLabels}.${countriesDescription} ${compactNumber.format(trend.volume || 0)} or more ${international ? "combined approximate " : ""}searches.${queriesDescription} Open related news.`}
                         onClick={(event) => { event.stopPropagation(); dismissUrlTrend(); setPopupTrend(trend.title); }}>
                         <span className={styles.rank} aria-hidden="true">{index + 1}</span>
                         <span className={styles.trendContent}>
@@ -603,6 +615,10 @@ export default function GoogleTrendsCategories({ onAvailabilityChange }) {
                           </span>
                           {international && <span className={styles.countryList} title={countryLabels.join(", ")}>
                             {countryLabels.slice(0, 3).join(", ")}{countryLabels.length > 3 ? ` +${countryLabels.length - 3} more` : ""}
+                          </span>}
+                          {queries.length > 0 && <span className={styles.queries} title={queries.join(" · ")} aria-hidden="true">
+                            <span className={styles.queriesLabel}>People search</span>
+                            {queries.slice(0, 3).join(" · ")}{queries.length > 3 ? ` +${queries.length - 3}` : ""}
                           </span>}
                         </span>
                         <span className={styles.metrics}>
@@ -646,7 +662,8 @@ export default function GoogleTrendsCategories({ onAvailabilityChange }) {
       <GoogleNewsLiveFeed categoryId={selected?.id || "all"} area={area} trial={trial} loading={loading} unavailable={trialUnavailable} />
       </div>
     </section>
-    {!preview && activePopupTrend && <GoogleTrendsPopup trend={activePopupTrend} area={linkedPopup && !popupTrend ? linkedPopup.area : area} onClose={closePopup} />}
+    {!preview && activePopupTrend && <GoogleTrendsPopup trend={activePopupTrend} area={linkedPopup && !popupTrend ? linkedPopup.area : area}
+      queries={popupQueries(data, activePopupTrend)} onClose={closePopup} />}
       </>
       )}
     </FullscreenPanel>
