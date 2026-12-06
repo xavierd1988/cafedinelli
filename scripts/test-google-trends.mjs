@@ -62,7 +62,7 @@ const combined = aggregateInternationalTrends([
 assert.deepEqual(combined[0].queries, ["a game", "b game", "c jeu"], "International merges each country's searches once");
 
 const grouped = groupGoogleTrends(trends, "2026-11-30T15:00:00.000Z");
-assert.deepEqual(grouped.categories.map((c) => c.id), ["all", "news", "finance", "tech", "entertainment", "lifestyle", "sports"]);
+assert.deepEqual(grouped.categories.map((c) => c.id), ["all", "news", "finance", "tech", "lifestyle", "entertainment", "sports"]);
 assert.equal(grouped.categories.find((c) => c.id === "finance").trends[0].title, "Central bank decision");
 assert.equal(grouped.categories.find((c) => c.id === "news").trends[0].title, "Central bank decision");
 assert.equal(grouped.categories.find((c) => c.id === "entertainment").total, 2);

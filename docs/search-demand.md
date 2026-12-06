@@ -1,19 +1,18 @@
 # Search demand (DataForSEO)
 
-The Google Trends panel has two views. **Trending now** is collected every ten
-minutes by the Vercel cron (see `continuous-keywords.md`). **Search demand
-preview** is this system: a dated sample of the phrases people searched for
-over the past seven days, collected on demand from Google Trends Explore
-"Related queries" through DataForSEO.
+The Trends desk shows two sources side by side. **Trending now** is collected
+every ten minutes by the Vercel cron (see `continuous-keywords.md`). **Demand**
+is this system: a dated sample of the phrases people searched for, collected
+on demand from Google Trends Explore "Related queries" through DataForSEO.
 
 ## What the website reads
 
 `public/data/search-demand-snapshot.json`, a static file served with the site.
-`components/SearchDemandPreview.jsx` loads it once per page and shows it for the
-selected area (New York State, California, United States, or one country of the
-International sample) and rubric (News, Finance, Tech, Lifestyle). Nothing is
-fetched from DataForSEO by the website, the API or the cron. A new file is
-published when it is committed and pushed to `main`.
+Since 2026-12-06 it is shown in the "Demand · DataForSEO" column beside each
+rubric of the Trends desk (`components/TrendsDemandPanel.jsx`,
+`docs/trends-desk.md`), loaded once per page. Nothing is fetched from
+DataForSEO by the website, the API or the cron. A new file is published when
+it is committed and pushed to `main`.
 
 The first collection is dated 2026-12-05 18:45 UTC. The script that produced it
 was not committed; `scripts/collect-search-demand.mjs` (added 2026-12-06)
@@ -126,5 +125,6 @@ The panel rejects any other `schemaVersion`. `validateSearchDemandSnapshot` in
 | `lib/searchDemandCollector.js` | DataForSEO requests, retries, snapshot assembly (Node only) |
 | `scripts/collect-search-demand.mjs` | Command: plan, check, run |
 | `scripts/test-search-demand.mjs` | Offline tests, including the published file |
-| `components/SearchDemandPreview.jsx` | Panel in the Google Trends section |
+| `components/TrendsDemandPanel.jsx` | "Demand · DataForSEO" column of each rubric |
+| `lib/trendSignals.js` | Rubric → topics mapping, matching with spikes, signals |
 | `public/data/search-demand-snapshot.json` | Published snapshot |
