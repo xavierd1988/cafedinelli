@@ -5,6 +5,7 @@ import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { compareTrendsSnapshots } from "../lib/trendsTrial.js";
 import * as googleTrends from "../lib/googleTrends.js";
+import * as searchDemand from "../lib/searchDemand.js";
 import { startVisibleRefresh } from "../lib/visibleRefresh.js";
 
 const require = createRequire(import.meta.url);
@@ -44,6 +45,7 @@ async function loadUi({ refreshFactory } = {}) {
       if (name === "react") return { ...React, useSyncExternalStore: (_, getSnapshot) => getSnapshot() };
       if (name.endsWith(".module.css")) return css;
       if (name === "../lib/googleTrends.js") return googleTrends;
+      if (name === "../lib/searchDemand.js") return searchDemand;
       if (name === "../lib/visibleRefresh.js") return {
         startVisibleRefresh(run, options) {
           refresh = run; interval = options.intervalMs; starts++;
