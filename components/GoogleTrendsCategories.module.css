@@ -144,7 +144,7 @@
 /* Trends desk: each rubric shows Trending now spikes beside DataForSEO demand. */
 .legendItem { display: inline-flex; align-items: center; gap: 6px; color: #40516a; font-size: .8125rem; }
 .legendNote { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0 0; color: #526174; font-size: .8125rem; }
-.deskSection { margin: 0 0 22px; padding-top: 12px; border-top: 3px solid var(--category-color); }
+.deskSection { margin: 0 0 22px; padding-top: 12px; border-top: 3px solid var(--category-color); container-type: inline-size; }
 .deskHeading { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; color: var(--category-color); font-size: 1.125rem; font-weight: 750; }
 .deskCount { color: #526174; font-size: .8125rem; font-weight: 600; }
 .deskColumns { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; }
@@ -183,3 +183,6 @@
 .score { color: #526174; font-size: .75rem; text-align: right; font-variant-numeric: tabular-nums; }
 .countryPicker { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; color: #40516a; font-size: .8125rem; font-weight: 600; }
 .countryPicker select { min-height: 40px; padding: 6px 8px; border: 1px solid #cbd7e6; border-radius: 6px; background: #fff; color: #263b59; font: inherit; }
+/* In a narrow column the two sources stack: DataForSEO comes first, so it is
+   never buried under 50 spikes. Side by side from 760 px (or full screen). */
+@container (max-width: 759px) { .demand { order: -1; } }
