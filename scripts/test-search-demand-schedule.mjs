@@ -87,7 +87,7 @@ await test("test mode posts 308 tasks once, collects them over several calls, pu
   assert.equal(posted.action, "posted"); assert.equal(posted.posted, 308); assert.equal(posted.requested, 308);
   assert.deepEqual(api.calls.post.map((body) => body.length), [100, 100, 100, 8], "100 tasks per call");
   const sent = api.calls.post.flat();
-  assert.ok(sent.every((task) => task.time_range === "past_day" && task.item_types[0] === "google_trends_queries_list" && Number.isInteger(task.location_code)));
+  assert.ok(sent.every((task) => task.time_range === "past_7_days" && task.item_types[0] === "google_trends_queries_list" && Number.isInteger(task.location_code)));
   assert.equal(new Set(sent.map(({ tag }) => tag)).size, 308);
   assert.equal(posted.costUsd, 0.8316);
   assert.deepEqual([...api.calls.auth], [`Basic ${Buffer.from("fixture-login:fixture-password").toString("base64")}`]);
@@ -113,7 +113,7 @@ await test("test mode posts 308 tasks once, collects them over several calls, pu
   assert.equal(api.calls.post.length, 4, "Collecting never posts again");
   const latest = await getLatestSearchDemand({ redis: store });
   assert.deepEqual(validateSearchDemandSnapshot(latest), []);
-  assert.equal(latest.datasets.length, 110); assert.equal(latest.period.label, "Past 24 hours");
+  assert.equal(latest.datasets.length, 110); assert.equal(latest.period.label, "Past 7 days");
   const ny = latest.datasets.find(({ area, category }) => area === "new-york" && category === "news").groups[0];
   assert.deepEqual(ny.top.map(({ query }) => query), ["US-NY news 16 top", "US-NY news 16 second"], "Function words are dropped");
   assert.deepEqual(ny.rising, [{ query: "US-NY news 16 rising", value: 450 }]);
@@ -198,6 +198,20 @@ await test("an empty collection is reread once for free to show what DataForSEO 
   assert.equal((await run(T0 + minutes(30))).action, "waiting-review", "Only once");
   assert.equal((await getSearchDemandStatus({ redis: store })).current.phrases, 0);
   assert.equal(api.calls.post.length, 4, "Nothing new is paid");
+});
+
+await test("a new test id allows exactly one more paid test", async () => {
+  const store = fakeStore(); const api = fakeDataForSeo();
+  // The empty 24-hour test of 2026-12-06 is in the history with its old slot.
+  await store.lpush(SEARCH_DEMAND_KEYS.history, { slot: "test-dpl_9CiWcfkETSgXkmdn6XkVq12EmtpK", posted: 308, status: "complete" });
+  await store.set(SEARCH_DEMAND_KEYS.batch, { slot: "test-dpl_9CiWcfkETSgXkmdn6XkVq12EmtpK", tasks: [{ id: "x", tag: "US|news|16" }], results: {}, status: "complete",
+    completedAt: "2026-12-06T21:35:39.531Z", postedAt: "2026-12-06T21:25:39.528Z", requested: 308, diagnostic: [] });
+  const run = (at, deploymentId) => runSearchDemand({ redis: store, fetch: api.fetch, ...keys, mode: "test", now: () => at, deploymentId, timeBudgetMs: 5000, concurrency: 8 });
+  const posted = await run(T0, "dpl_new");
+  assert.equal(posted.action, "posted"); assert.equal(posted.slot, "test:7d:dpl_new");
+  assert.equal((await run(T0 + minutes(10), "dpl_new")).action, "finished");
+  assert.equal((await run(T0 + minutes(20), "dpl_other")).action, "waiting-review", "Only one paid test per test id, whatever the deployment");
+  assert.equal(api.calls.post.length, 4);
 });
 
 await test("overlapping calls never pay twice: a running call or a claimed slot stops the other", async () => {

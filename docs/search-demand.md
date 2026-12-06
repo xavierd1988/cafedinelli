@@ -2,9 +2,15 @@
 
 The Trends desk shows two sources side by side. **Trending now** is collected
 every ten minutes by the Vercel cron (see `continuous-keywords.md`). **Demand**
-is this system: the phrases people searched for in each topic over the past 24
-hours, from Google Trends Explore "Related queries" through DataForSEO,
-collected automatically twice a day.
+is this system: the phrases people searched for in each topic over the past 7
+days, from Google Trends Explore "Related queries" through DataForSEO,
+collected automatically twice a day; phrases absent from the previous
+collection are marked "New".
+
+Why 7 days: for a topic without a search term, Google lists no related queries
+over 24 hours. The 2026-12-06 test collection (past 24 hours) came back with
+308 successful tasks and no phrase at all (`items_count: 0`, checked through
+the free task GET). The 2026-12-05 file (past 7 days) had 927 phrases.
 
 ## What the website reads
 
@@ -23,7 +29,7 @@ and calls `runSearchDemand` (`lib/searchDemandSchedule.js`). Most calls do
 nothing. A collection:
 
 1. **Posts** 308 tasks to the DataForSEO Standard queue in 4 calls of at most
-   100 (22 zones × 14 topics, past 24 hours). This is the only paid step.
+   100 (22 zones × 14 topics, past 7 days). This is the only paid step.
 2. **Collects** them on the next calls: the free "tasks ready" list, then one
    free Task GET per finished task, within a 40-second budget per call.
    After 50 minutes, unfinished tasks are also asked for directly.
@@ -37,7 +43,7 @@ collection starts:
 
 | Mode | Collections |
 | --- | --- |
-| `test` (deployed 2026-12-06) | exactly one, as soon as the DataForSEO keys exist, then none until the owner reviews it and the mode is changed |
+| `test` (deployed 2026-12-06) | exactly one per `SEARCH_DEMAND_TEST_ID`, as soon as the DataForSEO keys exist, then none until the owner reviews it and the mode is changed (a new test id allows one more) |
 | `scheduled` | 7 AM and 7 PM New York time all year (`SEARCH_DEMAND_SLOT_HOURS`): before the stock market opens and after the day's news and the close; posted by the first cron call after the hour (:05), ready about 45 minutes later; at most 2 per New York day |
 | `off` | none |
 
@@ -96,7 +102,9 @@ to the next deployment: redeploy after adding them.
 - Top values are Google's 0–100 interest index, relative to the leading phrase
   of the same topic, zone and period: not search counts, not comparable across
   topics or countries. Rising values are growth versus the previous period.
-- Over 24 hours some topics of small countries may return few or no phrases.
+- Some topics of small countries may return few or no phrases. A collection
+  with no phrase at all is reread once through the free task GET and the
+  result is shown under `diagnostic` in the status.
 
 ## Cost
 

@@ -44,7 +44,7 @@ await test("zones, topics and requests match the published coverage", async () =
   for (const { body } of tasks) {
     assert.equal(body.length, 1);
     assert.ok(Number.isInteger(body[0].location_code) && body[0].category_code > 0);
-    assert.equal(body[0].time_range, "past_day", "Twice a day needs a 24-hour window, not 7 days");
+    assert.equal(body[0].time_range, "past_7_days", "Google lists no related queries for a topic over 24 hours");
     assert.deepEqual(body[0].item_types, ["google_trends_queries_list"]);
     assert.equal(body[0].keywords, undefined, "Category-wide related queries need no keyword");
   }

@@ -37,7 +37,7 @@ reader: signals are badges on the rows, they never hide one.
 | Sports | Sports (20), from the Lifestyle collection |
 
 Defined in `DEMAND_RUBRIC_SOURCES` (`lib/trendSignals.js`). The data is the
-latest scheduled collection, twice a day, past 24 hours (`/api/search-demand`,
+latest scheduled collection, twice a day, past 7 days (`/api/search-demand`,
 `docs/search-demand.md`); before the first one, the 2026-12-05 test file. The
 column shows the collection date and period.
 
