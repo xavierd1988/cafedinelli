@@ -178,7 +178,7 @@ await test("a refusal keeps DataForSEO's own explanation", async () => {
 });
 
 await test("a phrase is New only against a topic collected both times", async () => {
-  const snap = (rows, status = "complete") => ({ collectedAt: "2026-12-07T12:50:00.000Z", datasets: [{ country: "US", area: "us", category: "news", groups: [
+  const snap = (rows, status = "complete", timeRange = "past_7_days") => ({ collectedAt: "2026-12-07T12:50:00.000Z", period: { timeRange }, datasets: [{ country: "US", area: "us", category: "news", groups: [
     { code: 16, status, top: rows.map((query) => ({ query, value: 50 })), rising: [] },
     { code: 7, status: "complete", top: [{ query: "same everyday", value: 10 }], rising: [] }] }] });
   const before = snap(["fed rate cut", "Same Everyday"]);
@@ -190,6 +190,10 @@ await test("a phrase is New only against a topic collected both times", async ()
   const failedBefore = snap([], "failed");
   const again = snap(["fed rate cut", "jobs report"]);
   assert.equal(markNewSearchDemandPhrases(again, failedBefore), 0, "A topic that failed last time is not compared");
+  assert.equal(markNewSearchDemandPhrases(snap(["fed rate cut", "jobs report"]), snap([])), 0, "A topic that was empty last time is not compared");
+  const other = snap(["fed rate cut", "jobs report"]);
+  assert.equal(markNewSearchDemandPhrases(other, snap(["fed rate cut"], "complete", "past_day")), 0, "Another period is not compared");
+  assert.equal(other.comparedWith, undefined);
 });
 
 await test("the command plans without spending, validates files and refuses to run without credentials", async () => {

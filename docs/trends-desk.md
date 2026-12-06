@@ -60,7 +60,7 @@ News can confirm a Finance spike.
 | Badge | Rule |
 | --- | --- |
 | Confirmed | the spike matches a DataForSEO Rising phrase of the area |
-| Ahead of everyone | (DataForSEO column) a Rising phrase that matches no spike of the area |
+| Ahead of everyone | (DataForSEO column) a Rising phrase new since the previous collection that matches no spike of the area (over 7 days "rising" alone includes stories from earlier in the week) |
 | New | (DataForSEO column) a phrase absent from the previous collection; the column header counts them ("3 new since this morning") |
 | Need | the title or one of its searches is a question (how, what, when, is…, … down, price, near me, cost) |
 | Early | still active, growth ≥ 500 %, at most 1,000 searches, started ≤ 6 hours before the collection |
