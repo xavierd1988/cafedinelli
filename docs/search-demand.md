@@ -52,7 +52,8 @@ collections, without their data.
 
 Keys on Vercel (Production): `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD` (API
 login and password from app.dataforseo.com → API Access). Without them the
-cron does nothing (`not-configured`).
+cron does nothing (`not-configured`). Vercel applies a new or changed key only
+to the next deployment: redeploy after adding them.
 
 ## Coverage and rules
 
