@@ -107,14 +107,18 @@ export default function TrendsDemandPanel({ rubricId, rubricLabel, demand, datas
             <ul className={styles.demandList}>
               {rising.map((row) => {
                 const spikes = spikingTrends(row.query, zoneTrends);
+                // Over 7 days "rising" includes stories from earlier in the
+                // week: "Ahead of everyone" is kept for phrases that are new
+                // since the previous collection and not spiking yet.
+                const ahead = !spikes.length && since && row.isNew;
                 return <li key={`${row.topic}-${row.query}`} className={styles.risingRow}>
                   <span className={styles.demandPhrase}>
                     <span>{row.query}</span>
-                    <span className={`${styles.signal} ${styles[spikes.length ? "signal_confirmed" : "signal_ahead"]}`}
-                      title={spikes.length ? `Also spiking in Trending now: ${spikes.join(", ")}` : "Rising here, no Trending now spike in this area yet"}>
-                      {spikes.length ? "Confirmed" : "Ahead of everyone"}
-                    </span>
-                    {newBadge(row)}
+                    {spikes.length > 0 && <span className={`${styles.signal} ${styles.signal_confirmed}`}
+                      title={`Also spiking in Trending now: ${spikes.join(", ")}`}>Confirmed</span>}
+                    {ahead && <span className={`${styles.signal} ${styles.signal_ahead}`}
+                      title={`New ${since}, no Trending now spike in this area yet`}>Ahead of everyone</span>}
+                    {!ahead && newBadge(row)}
                     {(groups || []).length > 1 && <span className={styles.demandTopic}>{row.topic}</span>}
                   </span>
                   <span className={styles.risingValue}>{risingValue(row)}</span>

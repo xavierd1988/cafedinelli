@@ -214,6 +214,17 @@ await test("a new test id allows exactly one more paid test", async () => {
   assert.equal(api.calls.post.length, 4);
 });
 
+await test("New marks compared with another period are not served", async () => {
+  const store = fakeStore(); const api = fakeDataForSeo();
+  const run = (at) => runSearchDemand({ redis: store, fetch: api.fetch, ...keys, mode: "scheduled", now: () => at, timeBudgetMs: 5000, concurrency: 8 });
+  await run(Date.parse("2026-12-07T12:05:00Z")); await run(Date.parse("2026-12-07T12:15:00Z"));
+  const snapshot = await getLatestSearchDemand({ redis: store });
+  await store.set(SEARCH_DEMAND_KEYS.latest, { ...snapshot, comparedWith: "2026-12-06T21:35:39.531Z" });
+  assert.equal((await getLatestSearchDemand({ redis: store })).comparedWith, undefined, "Compared with an unknown period: marks ignored");
+  await store.set(SEARCH_DEMAND_KEYS.latest, { ...snapshot, comparedWith: "2026-12-06T21:35:39.531Z", comparedWithPeriod: "past_7_days" });
+  assert.equal((await getLatestSearchDemand({ redis: store })).comparedWith, "2026-12-06T21:35:39.531Z");
+});
+
 await test("overlapping calls never pay twice: a running call or a claimed slot stops the other", async () => {
   const store = fakeStore(); const api = fakeDataForSeo();
   await store.set(SEARCH_DEMAND_KEYS.lock, "other", { nx: true, ex: 55 });
