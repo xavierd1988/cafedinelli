@@ -38,13 +38,21 @@ collection starts:
 | Mode | Collections |
 | --- | --- |
 | `test` (deployed 2026-12-06) | exactly one, as soon as the DataForSEO keys exist, then none until the owner reviews it and the mode is changed |
-| `scheduled` | one per 12-hour slot, 00:00 and 12:00 UTC (7 PM and 7 AM in New York in winter, 8 PM and 8 AM in summer), at most 2 per UTC day |
+| `scheduled` | 7 AM and 7 PM New York time all year (`SEARCH_DEMAND_SLOT_HOURS`): before the stock market opens and after the day's news and the close; posted by the first cron call after the hour (:05), ready about 45 minutes later; at most 2 per New York day |
 | `off` | none |
 
 Safeguards: a lock stops overlapping calls; a per-slot claim (`SET NX`)
-guarantees one paid batch per slot; the daily cap counts only collections that
-created at least one task that UTC day; credentials are read from the
-environment only and never stored.
+guarantees one paid batch per slot; a slot missed by more than 3 hours (site
+down, keys missing) is skipped (`missed-slot`) rather than collected late; the
+daily cap counts only collections that created at least one task that New York
+day; credentials are read from the environment only and never stored.
+
+"New since": when a collection is published, every Rising or Everyday phrase
+that the previous collection did not have for the same zone and rubric gets
+`isNew: true`, and the snapshot records `comparedWith` (the previous
+collection's date). A topic is compared only if it was collected both times.
+The desk shows a "New" badge and "N new since this morning / last night"
+(`markNewSearchDemandPhrases`, `lib/searchDemand.js`).
 
 An attempt that created no task at all (wrong keys → HTTP 401, refused
 payment → 40200/40210) costs nothing. It is recorded with its errors and the

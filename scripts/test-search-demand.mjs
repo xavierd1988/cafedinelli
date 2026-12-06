@@ -7,6 +7,7 @@ import path from "node:path";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import {
+  markNewSearchDemandPhrases,
   SEARCH_DEMAND_RUBRICS, SEARCH_DEMAND_COUNTRIES, searchDemandZones, isNoisePhrase, normalizeQueriesList,
   selectSearchDemandPhrases, searchDemandGroupRows, searchDemandDatasetStatus, validateSearchDemandSnapshot
 } from "../lib/searchDemand.js";
@@ -174,6 +175,21 @@ await test("a refusal keeps DataForSEO's own explanation", async () => {
   assert.equal(posted.length, 0);
   assert.match(errors[0], /HTTP 401 \[40104 Please visit https:\/\/app\.dataforseo\.com\/api-access to whitelist your IP\.\]/);
   assert.doesNotMatch(errors[0], /Basic/);
+});
+
+await test("a phrase is New only against a topic collected both times", async () => {
+  const snap = (rows, status = "complete") => ({ collectedAt: "2026-12-07T12:50:00.000Z", datasets: [{ country: "US", area: "us", category: "news", groups: [
+    { code: 16, status, top: rows.map((query) => ({ query, value: 50 })), rising: [] },
+    { code: 7, status: "complete", top: [{ query: "same everyday", value: 10 }], rising: [] }] }] });
+  const before = snap(["fed rate cut", "Same Everyday"]);
+  const now = snap(["fed rate cut", "jobs report", "same everyday"]);
+  assert.equal(markNewSearchDemandPhrases(now, before), 1);
+  assert.equal(now.comparedWith, before.collectedAt);
+  assert.deepEqual(now.datasets[0].groups[0].top.filter((row) => row.isNew).map(({ query }) => query), ["jobs report"]);
+  assert.ok(!now.datasets[0].groups[1].top[0].isNew, "Case and spacing do not make a phrase new");
+  const failedBefore = snap([], "failed");
+  const again = snap(["fed rate cut", "jobs report"]);
+  assert.equal(markNewSearchDemandPhrases(again, failedBefore), 0, "A topic that failed last time is not compared");
 });
 
 await test("the command plans without spending, validates files and refuses to run without credentials", async () => {

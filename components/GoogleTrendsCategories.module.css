@@ -160,6 +160,8 @@
 .signal_zones { background: #ede9fe; color: #5b21b6; }
 .signal_everyday { background: #d1fae5; color: #065f46; }
 .signal_flash { border: 1px dashed #6b7280; background: #f3f4f6; color: #4b5563; }
+.signal_new { background: #fef3c7; color: #92400e; }
+.newCount { color: #92400e; font-weight: 700; }
 .phrases { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 8px; }
 .phrase { display: inline-block; max-width: 100%; padding: 3px 9px; border: 1px solid #e2e8f0; border-radius: 999px; background: #f8fafc; color: #1f2a3a; font-size: .8125rem; line-height: 1.4; overflow-wrap: anywhere; }
 .phraseQuestion { border-color: #fdba74; background: #fff7ed; color: #9a3412; font-weight: 650; }

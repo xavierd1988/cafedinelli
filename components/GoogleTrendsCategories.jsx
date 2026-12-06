@@ -11,6 +11,10 @@ import { SIGNALS, demandDatasets, zoneDemand, trendSignals, trendBadges, isQuest
 import styles from "./GoogleTrendsCategories.module.css";
 
 const areas = GOOGLE_TRENDS_AREAS;
+// Buttons: the United States first (where the news and the markets are),
+// then its two big states, then the world as early signals.
+const areaButtonOrder = ["us", "new-york", "california", "international"];
+const areaButtons = [...areas].sort((a, b) => areaButtonOrder.indexOf(a.id) - areaButtonOrder.indexOf(b.id));
 const areaButtonLabels = { "new-york": "New York", california: "California", us: "United States", international: "International" };
 const preferenceKey = "cafe:google-trends:area";
 const retiredAreas = new Map([["los-angeles", "california"], ["new-york-city", "new-york"]]);
@@ -438,7 +442,7 @@ export default function GoogleTrendsCategories({ onAvailabilityChange }) {
       <div className={styles.areaPicker} role="group" aria-labelledby={`${instanceId}-area-label`}
         aria-describedby={`${instanceId}-area-description`}>
         <span id={`${instanceId}-area-label`} className={styles.areaLabel}>Search area</span>
-        {areas.map((option) => <button key={option.id} type="button" data-trends-area={option.id}
+        {areaButtons.map((option) => <button key={option.id} type="button" data-trends-area={option.id}
           className={`${styles.areaButton}${area === option.id ? ` ${styles.activeArea}` : ""}`}
           aria-label={option.label} aria-pressed={area === option.id}
           onPointerDown={(event) => event.stopPropagation()}

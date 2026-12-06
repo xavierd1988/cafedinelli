@@ -165,6 +165,36 @@ await test("the desk stacks every rubric, Sports last, and crosses each spike wi
   assert.match(render(ui, data, response(data)), /DataForSEO data is unavailable right now/, "Spikes still show without DataForSEO");
 });
 
+await test("phrases missing from the previous collection are marked New, with the count", async () => {
+  const ui = await loadUi();
+  const label = ui.demandPanel.newSinceLabel;
+  assert.equal(label("2026-12-06T12:05:00.000Z", "2026-12-07T00:50:00.000Z"), "since this morning");
+  assert.equal(label("2026-12-07T00:05:00.000Z", "2026-12-07T12:50:00.000Z"), "since last night");
+  assert.equal(label("2026-12-04T12:05:00.000Z", "2026-12-07T00:50:00.000Z"), "since Dec 4, 7:05 AM");
+  assert.equal(label(undefined, "2026-12-07T00:50:00.000Z"), null);
+  const file = JSON.parse(await readFile(new URL("../public/data/search-demand-snapshot.json", import.meta.url), "utf8"));
+  const snapshot = structuredClone(file);
+  snapshot.collectedAt = "2026-12-07T00:50:00.000Z";
+  snapshot.comparedWith = "2026-12-06T12:05:00.000Z";
+  const news = snapshot.datasets.find(({ area, category }) => area === "new-york" && category === "news");
+  const row = news.groups.flatMap(({ rising }) => rising).find(({ query }) => query === "warren buffett");
+  row.isNew = true;
+  ui.demand.value = { snapshot, loading: false };
+  const trend = { title: "warren buffett family holiday gifts", volume: 5000, growth: 1000, categoryIds: [3], startedAt: "2026-12-06T22:00:00.000Z" };
+  const byRubric = { news: [], finance: [trend], tech: [], lifestyle: [], entertainment: [], sports: [] };
+  const data = { area: "new-york", label: "New York State", collectedAt: "2026-12-07T00:40:00.000Z", hours: 24,
+    categories: ["all", ...Object.keys(byRubric)].map((id) => {
+      const trends = id === "all" ? Object.values(byRubric).flat() : byRubric[id];
+      return { id, label: googleTrends.GOOGLE_TRENDS_CATEGORIES.find((category) => category.id === id).label, total: trends.length, trends };
+    }) };
+  const html = render(ui, data, response(data));
+  const section = html.slice(html.indexOf('data-desk-rubric="news"'), html.indexOf("</section>", html.indexOf('data-desk-rubric="news"')));
+  assert.match(section, /warren buffett<\/span><span class="signal signal_confirmed"[^>]*>Confirmed<\/span><span class="signal signal_new"[^>]*>New<\/span>/);
+  assert.match(section, /class="newCount">1 new since this morning</);
+  assert.match(section, /New: not in the previous collection/);
+  assert.equal((section.match(/signal_new/g) || []).length, 1, "Only the new phrase is marked");
+});
+
 await test("the demand column reads the scheduled collection for its area, else the 2026-12-05 file", async () => {
   const ui = await loadUi();
   const file = JSON.parse(await readFile(new URL("../public/data/search-demand-snapshot.json", import.meta.url), "utf8"));
@@ -208,7 +238,7 @@ await test("all four areas are direct accessible buttons with one active choice 
   const ui = await loadUi(); const data = snapshot();
   const html = render(ui, data, response(data));
   const areaChoices = [...html.matchAll(/data-trends-area="([^"]+)"/g)].map((match) => match[1]);
-  assert.deepEqual(areaChoices, ["new-york", "california", "us", "international"]);
+  assert.deepEqual(areaChoices, ["us", "new-york", "california", "international"]);
   assert.equal([...html.matchAll(/aria-pressed="true"/g)].length, 1);
   assert.match(html, /role="group"[^>]*aria-labelledby="[^"]+-area-label"/);
   assert.doesNotMatch(html, /<select|<option/);
