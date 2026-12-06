@@ -33,19 +33,21 @@ await test("zones, topics and requests match the published coverage", async () =
   assert.deepEqual(zones.filter(({ country }) => country === "US").map(({ geo, locationCode }) => [geo, locationCode]),
     [["US", 2840], ["US-NY", 21167], ["US-CA", 21137]]);
   const groups = new Map(committed.datasets.flatMap((dataset) => dataset.groups.map((group) => [`${dataset.category}|${group.code}`, group.name])));
-  for (const rubric of SEARCH_DEMAND_RUBRICS) for (const topic of rubric.topics) {
+  for (const rubric of SEARCH_DEMAND_RUBRICS.filter(({ id }) => id !== "entertainment")) for (const topic of rubric.topics) {
     assert.equal(groups.get(`${rubric.id}|${topic.code}`), topic.name, `${rubric.id} uses Google topic ${topic.code}`);
   }
+  assert.deepEqual(SEARCH_DEMAND_RUBRICS.find(({ id }) => id === "entertainment").topics.map(({ code }) => code), [3, 8],
+    "Entertainment: Arts & Entertainment and Games, added after the 2026-12-05 test");
   const tasks = searchDemandTasks();
-  assert.equal(tasks.length, 264); assert.equal(new Set(tasks.map(({ tag }) => tag)).size, 264);
+  assert.equal(tasks.length, 308); assert.equal(new Set(tasks.map(({ tag }) => tag)).size, 308);
   for (const { body } of tasks) {
     assert.equal(body.length, 1);
     assert.ok(Number.isInteger(body[0].location_code) && body[0].category_code > 0);
-    assert.equal(body[0].time_range, "past_7_days");
+    assert.equal(body[0].time_range, "past_day", "Twice a day needs a 24-hour window, not 7 days");
     assert.deepEqual(body[0].item_types, ["google_trends_queries_list"]);
     assert.equal(body[0].keywords, undefined, "Category-wide related queries need no keyword");
   }
-  assert.deepEqual(searchDemandPlan(), { zones: 22, rubrics: 4, requests: 264, estimatedCostUsd: 2.9 });
+  assert.deepEqual(searchDemandPlan(), { zones: 22, topics: 14, rubrics: 5, requests: 308, estimatedCostUsd: 3.39, estimatedStandardCostUsd: 0.83 });
 });
 
 await test("function-word phrases are noise, real short words are not", async () => {
@@ -59,7 +61,7 @@ await test("DataForSEO values become numbers, labels stay readable and duplicate
   [{ query: "Weather", value: 100 }, { query: "stocks", value: 1250 }, { query: "new phone", label: "Breakout" }]);
 });
 
-await test("selection takes turns across topics, skips noise and keeps growth under its own topic", async () => {
+await test("selection takes turns across topics, skips noise and keeps every rising phrase of each topic", async () => {
   const groups = selectSearchDemandPhrases([
     { code: 44, name: "Beauty", status: "complete", top: rows([["perfume", 100], ["nails", 93], ["hair", 80]]), rising: [] },
     { code: 45, name: "Health", status: "complete", top: rows([["and", 100], ["doctor", 70], ["perfume", 60]]),
@@ -67,16 +69,18 @@ await test("selection takes turns across topics, skips noise and keeps growth un
     { code: 20, name: "Sports", status: "complete", top: rows([["nfl", 100], ["palmeiras", 90]]), rising: rows([["palmeiras", 500]]) }
   ], 5);
   assert.deepEqual(groups.map(({ top }) => top.map(({ query }) => query)), [["perfume", "nails"], ["doctor"], ["nfl", "palmeiras"]]);
-  assert.deepEqual(groups[1].rising, [{ query: "doctor", value: 300 }], "Growth of another topic's phrase is not shown under Health");
+  assert.deepEqual(groups[1].rising.map(({ query }) => query), ["doctor", "perfume", "palmeiras"], "Rising is shown as Google lists it for the topic");
   assert.deepEqual(groups[2].rising, [{ query: "palmeiras", value: 500 }]);
+  const all = selectSearchDemandPhrases([{ code: 1, name: "a", status: "complete", top: rows(Array.from({ length: 25 }, (_, index) => [`a ${index}`, 100 - index])), rising: [] }]);
+  assert.equal(all[0].top.length, 25, "With the default limit every phrase Google lists is kept");
   const lifestyle = selectSearchDemandPhrases(Array.from({ length: 8 }, (_, code) => ({ code, name: String(code), status: "complete",
-    top: rows([[`first ${code}`, 100], [`second ${code}`, 50], [`third ${code}`, 25]]), rising: [] })));
+    top: rows([[`first ${code}`, 100], [`second ${code}`, 50], [`third ${code}`, 25]]), rising: [] })), 10);
   assert.deepEqual(lifestyle.map(({ top }) => top.length), [2, 2, 1, 1, 1, 1, 1, 1], "Ten phrases, one per topic per round");
   assert.equal(searchDemandDatasetStatus([{ status: "complete" }, { status: "failed" }]), "partial");
   assert.equal(searchDemandDatasetStatus([{ status: "failed" }]), "failed");
 });
 
-await test("the published 2026-12-05 snapshot is valid and displays without noise or misplaced growth", async () => {
+await test("the published 2026-12-05 snapshot is valid and displays without function-word phrases", async () => {
   assert.deepEqual(validateSearchDemandSnapshot(committed), []);
   const dataset = (country, area, category) => committed.datasets.find((entry) => entry.country === country && entry.area === area && entry.category === category);
   const health = dataset("US", "us", "lifestyle").groups.find(({ name }) => name === "Health");
@@ -84,7 +88,7 @@ await test("the published 2026-12-05 snapshot is valid and displays without nois
   assert.deepEqual(searchDemandGroupRows(health, "top"), []);
   const brazilHealth = dataset("BR", "international", "lifestyle").groups.find(({ name }) => name === "Health");
   assert.equal(brazilHealth.rising[0].query, "palmeiras");
-  assert.deepEqual(searchDemandGroupRows(brazilHealth, "rising"), []);
+  assert.deepEqual(searchDemandGroupRows(brazilHealth, "rising").map(({ query }) => query), ["palmeiras"], "Rising is not filtered");
   const hidden = committed.datasets.flatMap(({ groups }) => groups.flatMap(({ top }) => top)).filter(({ query }) => isNoisePhrase(query));
   assert.equal(hidden.length, 17);
   const news = dataset("US", "us", "news").groups[0];
@@ -140,18 +144,18 @@ await test("the collector sends authenticated bounded requests, retries once and
   const { snapshot, stats } = await collectSearchDemand({ login: "fixture-login", password: "fixture-password", fetch, concurrency: 3,
     retryDelayMs: 1, now: () => new Date("2026-12-06T06:00:00.000Z") });
   assert.ok(maximum <= 3);
-  assert.equal(calls.size, 264); assert.equal(calls.get("US|news|16"), 2); assert.equal(calls.get("FR|tech|13"), 1, "Permanent errors are not retried");
-  assert.deepEqual({ ...stats, durationMs: 0 }, { requests: 264, succeeded: 263, failed: 1, retried: 1,
-    costUsd: 2.893, durationMs: 0, errors: ["FR|tech|13: DataForSEO task 40501: Fixture error."] });
+  assert.equal(calls.size, 308); assert.equal(calls.get("US|news|16"), 2); assert.equal(calls.get("FR|tech|13"), 1, "Permanent errors are not retried");
+  assert.deepEqual({ ...stats, durationMs: 0 }, { requests: 308, succeeded: 307, failed: 1, retried: 1,
+    costUsd: 3.377, durationMs: 0, errors: ["FR|tech|13: DataForSEO task 40501: Fixture error."] });
   assert.deepEqual(validateSearchDemandSnapshot(snapshot), []);
-  assert.equal(snapshot.datasets.length, 88); assert.equal(snapshot.collectedAt, "2026-12-06T06:00:00.000Z");
+  assert.equal(snapshot.datasets.length, 110); assert.equal(snapshot.collectedAt, "2026-12-06T06:00:00.000Z");
   const french = snapshot.datasets.find(({ country, category }) => country === "FR" && category === "tech");
   assert.equal(french.status, "partial"); assert.equal(french.groups[1].status, "failed");
   const ny = snapshot.datasets.find(({ area, category }) => area === "new-york" && category === "news");
   assert.equal(ny.groups[0].googleTrendsUrl, "https://trends.google.com/trends/explore?hl=en&cat=16&geo=US-NY&date=now%207-d&q=");
   assert.deepEqual(ny.groups[0].top.map(({ query }) => query), ["US-NY news 16 a", "US-NY news 16 b", "shared phrase"]);
   const lifestyle = snapshot.datasets.find(({ area, category }) => area === "us" && category === "lifestyle");
-  assert.equal(new Set(lifestyle.groups.flatMap(({ top }) => top.map(({ query }) => query))).size, 10);
+  assert.equal(new Set(lifestyle.groups.flatMap(({ top }) => top.map(({ query }) => query))).size, 17, "Every phrase, shared ones once");
   assert.ok(!JSON.stringify(snapshot).includes("fixture-password") && !JSON.stringify(stats).includes("fixture-password"));
   await assert.rejects(collectSearchDemand({ fetch }), /credentials are required/);
 });
@@ -160,7 +164,7 @@ await test("the command plans without spending, validates files and refuses to r
   const script = new URL("scripts/collect-search-demand.mjs", root).pathname;
   const env = { ...process.env, DATAFORSEO_LOGIN: "", DATAFORSEO_PASSWORD: "" };
   const plan = await run(process.execPath, [script], { env });
-  assert.match(plan.stdout, /264 DataForSEO Live requests, about \$2\.90/); assert.match(plan.stdout, /Nothing was sent/);
+  assert.match(plan.stdout, /308 DataForSEO Live requests, about \$3\.39/); assert.match(plan.stdout, /Nothing was sent/);
   const check = await run(process.execPath, [script, "--check"], { env });
   assert.match(check.stdout, /is valid: 88 datasets \(88 complete, 0 partial, 0 failed\), \d+ phrases shown, 17 function-word phrases hidden/);
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), "search-demand-"));

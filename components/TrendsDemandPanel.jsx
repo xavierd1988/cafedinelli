@@ -9,28 +9,40 @@ import { validateSearchDemandSnapshot } from "../lib/searchDemand.js";
 import { demandForRubric, spikingTrends } from "../lib/trendSignals.js";
 import styles from "./GoogleTrendsCategories.module.css";
 
-export const SEARCH_DEMAND_URL = "/data/search-demand-snapshot.json";
+// The scheduled collection (twice a day); before the first one, the static
+// 2026-12-05 test file.
+export const SEARCH_DEMAND_URL = "/api/search-demand";
+export const SEARCH_DEMAND_FALLBACK_URL = "/data/search-demand-snapshot.json";
 const numberFormat = new Intl.NumberFormat("en-US");
 const dateFormat = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-let request = null;
+const requests = new Map();
 
-export function loadSearchDemand(fetchImpl = globalThis.fetch) {
-  request ||= Promise.resolve().then(() => fetchImpl(SEARCH_DEMAND_URL))
-    .then((response) => response?.ok ? response.json() : null)
-    .then((snapshot) => snapshot && validateSearchDemandSnapshot(snapshot).length === 0 ? snapshot : null)
-    .catch(() => null)
-    .then((snapshot) => { if (!snapshot) request = null; return snapshot; });
-  return request;
+const valid = (snapshot) => snapshot && validateSearchDemandSnapshot(snapshot).length === 0 ? snapshot : null;
+async function readJson(fetchImpl, url) {
+  try {
+    const response = await fetchImpl(url);
+    return response?.ok ? await response.json() : null;
+  } catch { return null; }
 }
 
-export function useSearchDemand() {
-  const [state, setState] = useState({ snapshot: null, loading: true });
+// One request per area and page: only that area's datasets are downloaded.
+export function loadSearchDemand(area, fetchImpl = globalThis.fetch) {
+  if (!requests.has(area)) {
+    requests.set(area, (async () => valid((await readJson(fetchImpl, `${SEARCH_DEMAND_URL}?area=${encodeURIComponent(area)}`))?.snapshot)
+      || valid(await readJson(fetchImpl, SEARCH_DEMAND_FALLBACK_URL)))()
+      .then((snapshot) => { if (!snapshot) requests.delete(area); return snapshot; }));
+  }
+  return requests.get(area);
+}
+
+export function useSearchDemand(area) {
+  const [state, setState] = useState({ area: null, snapshot: null, loading: true });
   useEffect(() => {
     let live = true;
-    loadSearchDemand().then((snapshot) => { if (live) setState({ snapshot, loading: false }); });
+    loadSearchDemand(area).then((snapshot) => { if (live) setState({ area, snapshot, loading: false }); });
     return () => { live = false; };
-  }, []);
-  return state;
+  }, [area]);
+  return state.area === area ? state : { area, snapshot: null, loading: true };
 }
 
 function risingValue(row) {
@@ -55,7 +67,7 @@ export default function TrendsDemandPanel({ rubricId, rubricLabel, demand, datas
       <p className={styles.columnLabel}>Demand · DataForSEO</p>
       {demand.loading ? <p className={styles.demandNote}>Loading DataForSEO…</p>
         : !demand.snapshot ? <p className={styles.demandNote}>DataForSEO data is unavailable right now.</p>
-        : groups === null ? <p className={styles.demandNote}>Not collected by DataForSEO yet. This rubric gets its own demand column once its topic is added to the collection.</p>
+        : groups === null ? <p className={styles.demandNote}>Not collected by DataForSEO yet for this rubric. It appears with the next scheduled collection.</p>
         : <>
           <p className={styles.demandMeta}>
             {Number.isFinite(collectedAt) ? `Collected ${dateFormat.format(new Date(collectedAt))}` : "Collection date unknown"}

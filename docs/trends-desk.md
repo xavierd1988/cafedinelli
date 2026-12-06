@@ -33,12 +33,13 @@ reader: signals are badges on the rows, they never hide one.
 | Finance | Finance (7) |
 | Tech | Computers & Electronics (5), Internet & Telecom (13) |
 | Lifestyle | the Lifestyle topics except Sports |
-| Entertainment | not collected yet (column says so) |
+| Entertainment | Arts & Entertainment (3), Games (8), from the scheduled collection (the 2026-12-05 file has none) |
 | Sports | Sports (20), from the Lifestyle collection |
 
 Defined in `DEMAND_RUBRIC_SOURCES` (`lib/trendSignals.js`). The data is the
-static `public/data/search-demand-snapshot.json` (`docs/search-demand.md`);
-the column shows its collection date and period.
+latest scheduled collection, twice a day, past 24 hours (`/api/search-demand`,
+`docs/search-demand.md`); before the first one, the 2026-12-05 test file. The
+column shows the collection date and period.
 
 ## Matching the two sources
 
@@ -66,9 +67,9 @@ Thresholds are constants at the top of `lib/trendSignals.js`. `zones` is added
 to each trend at collection time (`annotateTrendZones`, called by
 `collectGoogleTrendsSnapshots`); snapshots saved before 2026-12-06 have none.
 
-Until DataForSEO is collected at the same times as Trending now, "Confirmed",
-"Ahead of everyone" and "Everyday demand" compare today's spikes with the
-latest DataForSEO file, whose date is shown in the column.
+"Confirmed", "Ahead of everyone" and "Everyday demand" compare the current
+spikes with the latest DataForSEO collection (at most about 12 hours old once
+the schedule runs), whose date is shown in the column.
 
 ## Tests
 

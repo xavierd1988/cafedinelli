@@ -46,7 +46,7 @@ Configurer les valeurs privées dans Vercel et dans un fichier `.env.local` igno
 | `CRON_SECRET` | Authentification des tâches planifiées |
 | `NEWSLETTER_SECRET` | Opérations newsletter |
 | `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID`, `NTFY_TOPIC` | Notifications lorsqu’elles sont configurées |
-| `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD` | Uniquement dans `.env.local`, pour lancer `scripts/collect-search-demand.mjs --run` ; inutiles sur Vercel |
+| `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD` | Sur Vercel (Production) : collecte DataForSEO automatique (`docs/search-demand.md`). Aussi dans `.env.local` pour `scripts/collect-search-demand.mjs --run` |
 
 Upstash n’est plus utilisé par le fonctionnement en production. Les outils historiques de migration qui le mentionnent servent à la traçabilité et ne constituent pas un stockage de secours. Les anciennes voies d’administration de migration ont été retirées de l’API publique.
 
@@ -54,6 +54,6 @@ Les exports, messages, bases et sauvegardes restent hors Git. L’exclusion Gitl
 
 ## Vérifications
 
-Tendances : `node scripts/test-news-trial.mjs`, `node scripts/test-news-feeds.mjs`, `node scripts/test-google-trends.mjs`, `node scripts/test-news-trial-ui.mjs`, `node scripts/test-search-demand.mjs`, `node scripts/test-trend-signals.mjs` et `node scripts/test-storage-scripts.mjs` (bloque toute modification d’un script de stockage non reconnue par Supabase), puis `npm run build`.
+Tendances : `node scripts/test-news-trial.mjs`, `node scripts/test-news-feeds.mjs`, `node scripts/test-google-trends.mjs`, `node scripts/test-news-trial-ui.mjs`, `node scripts/test-search-demand.mjs`, `node scripts/test-search-demand-schedule.mjs`, `node scripts/test-trend-signals.mjs` et `node scripts/test-storage-scripts.mjs` (bloque toute modification d’un script de stockage non reconnue par Supabase), puis `npm run build`.
 
 Les tests de stockage et de chat utilisent des données synthétiques. Les commandes de migration qui exigent des configurations privées ne doivent pas être exécutées comme un test ordinaire. Aucun nouveau message public n’est nécessaire pour vérifier une modification de documentation.

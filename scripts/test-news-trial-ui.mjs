@@ -72,7 +72,7 @@ async function loadUi({ refreshFactory } = {}) {
     new Function("require", "module", "exports", compiled.outputText)(moduleRequire, module, module.exports);
     return module.exports;
   }
-  return { categories, feed, popup, popups, demand, run: (signal) => refresh(signal),
+  return { categories, feed, popup, popups, demand, demandPanel, run: (signal) => refresh(signal),
     schedule: () => ({ interval, starts, stops }) };
 }
 
@@ -163,6 +163,25 @@ await test("the desk stacks every rubric, Sports last, and crosses each spike wi
   assert.doesNotMatch(section("lifestyle"), /Everyday · Sports/, "Sports demand is shown under Sports only");
   ui.demand.value = { snapshot: null, loading: false };
   assert.match(render(ui, data, response(data)), /DataForSEO data is unavailable right now/, "Spikes still show without DataForSEO");
+});
+
+await test("the demand column reads the scheduled collection for its area, else the 2026-12-05 file", async () => {
+  const ui = await loadUi();
+  const file = JSON.parse(await readFile(new URL("../public/data/search-demand-snapshot.json", import.meta.url), "utf8"));
+  const scheduled = { ...file, id: "scheduled", datasets: file.datasets.filter(({ area }) => area === "new-york") };
+  const urls = [];
+  const fetchFrom = (answers) => async (url) => { urls.push(url); const answer = answers[url.split("?")[0]];
+    return answer === undefined ? new Response("missing", { status: 404 }) : Response.json(answer); };
+  assert.equal((await ui.demandPanel.loadSearchDemand("new-york", fetchFrom({ "/api/search-demand": { snapshot: scheduled } }))).id, "scheduled");
+  assert.deepEqual(urls, ["/api/search-demand?area=new-york"]);
+  urls.length = 0;
+  assert.equal((await ui.demandPanel.loadSearchDemand("california", fetchFrom({ "/api/search-demand": { snapshot: null },
+    "/data/search-demand-snapshot.json": file }))).id, file.id, "Before the first collection: the static file");
+  assert.deepEqual(urls, ["/api/search-demand?area=california", "/data/search-demand-snapshot.json"]);
+  assert.equal(await ui.demandPanel.loadSearchDemand("us", fetchFrom({})), null);
+  urls.length = 0;
+  assert.equal((await ui.demandPanel.loadSearchDemand("us", fetchFrom({ "/api/search-demand": { snapshot: scheduled } }))).id, "scheduled",
+    "A failed load is retried later");
 });
 
 await test("International shows DataForSEO one country at a time with a country picker", async () => {
