@@ -2,39 +2,33 @@
 
 This doc describes how the storefront, Google trends popup, YouTube popup, and X tweets popup get their content every morning. Read this whenever something looks stale on the site, or before changing anything in `/api/cron/*` or in `~/pixoo-dashboard/scrape_*.py` on **eye**.
 
-## One-day news and trends experiment
+## Continuous news and trends collection
 
-`/api/cron/news-trial` is scheduled every ten minutes on the existing Vercel Pro
-project. It requires the existing `CRON_SECRET` bearer header and starts one
-24-hour trial only inside the explicit arming window in `lib/newsTrialConfig.js`.
-Public reads never start the trial. Redis preserves the start/end deadline across
-deployments; every run checks the deadline before starting source requests.
-There are at most 144 UTC ten-minute buckets, no catch-up burst, a 50-second
-collection budget, and atomic locks/slot claims. Incomplete runs are reported.
+`/api/cron/news-trial` runs every ten minutes on Vercel with the `CRON_SECRET`
+bearer header. It started as a one-day trial on 2026-11-30 and has run in
+continuous mode since 2026-12-02: no end date, no 144-collection limit, seven
+days of per-collection records, durable latest rankings. Public reads never
+start a collection. Details, checks and tests: `docs/continuous-keywords.md`.
 
-Each run now collects 22 distinct Google Trends regions (US-NY, US-CA and the
-existing 20-country international sample, sharing the national US source) and
-24 Google News category feeds (six categories for each supported area). California
-was added after the original trial began; its first saved collection is a new
-baseline and does not reset the trial's deadline or earlier counters. Both
-collectors limit upstream concurrency to four. Category news shows at most 50
-real items; an All view deduplicates and combines them. English-language Google
-News uses the US edition; New York, California and international news are explicit topic
+Each run collects 22 Google Trends regions (US-NY, US-CA and the 20-country
+international sample, sharing the national US source) and 24 Google News
+category feeds (six categories for each area), at most four requests at a time
+per source within a 50-second budget. A Google News feed that hits a transient
+error is retried once when time allows. English-language Google News uses the
+US edition; New York, California and international news are explicit topic
 queries, not a claim to Google search geography or a 20-country news census.
 
-`GET /api/news-trial?area=us|new-york|international` exposes the trial status,
-actual collection timestamps, saved Trends result, same-area/category rank
-changes and the selected area's news feeds. `?report=1` exposes compact run
-records and resource counters, without reading every full historical snapshot.
-Records expire three days after the trial ends. Category news is shared per
-area; visitors do not trigger a new scheduled collection. The completed trial's
-final Trends snapshot remains dated and visible while its records are retained.
+`GET /api/news-trial?area=us|new-york|california|international` exposes the
+collection status, actual collection timestamps, saved Trends result,
+same-area/category rank changes and the selected area's news feeds.
+`?report=1` exposes the counters and compact per-collection records for the
+last seven days; `&hours=1..168` narrows the records. Visitors never trigger a
+collection.
 
 The selector contains only New York State, California, United States and
 International. The previous metro views were removed at the owner's request.
 Saved city preferences migrate to their corresponding state; removed area IDs
-are rejected by the APIs and do not trigger source collection. The existing
-trial's four collected areas, original deadline and counters remain unchanged.
+are rejected by the APIs and do not trigger source collection.
 
 Rank badges compare the previous successful top 50 in the same area/category.
 They distinguish baseline, new, stable, up, down and departures. Changing the
@@ -46,18 +40,10 @@ popularity. Failed fetches retain the original date and are visibly marked.
 The related-news popup also uses a ten-minute shared per-keyword/area cache and
 refreshes only while visible. The old daily article cache is accepted only when
 less than ten minutes old. The daily editorial newsletter is not regenerated.
+No paid data vendor is called by the cron.
 
-For the final cost report, combine recorded source requests/bytes/durations with
-Vercel's measured invocations, CPU and provisioned-memory duration filtered to
-`/api/cron/news-trial`. Keep the calculated marginal cost distinct from the
-project's billed amount after credits. No paid data vendor is called. After the
-one-day report, remove only the `news-trial` entry from `vercel.json` and deploy;
-keep the product cron and the independent expiration safeguards intact.
-
-Validation: `node scripts/test-news-trial.mjs`, `node scripts/test-news-feeds.mjs`,
-`node scripts/test-news-trial-ui.mjs`, existing API/Trends/refresh tests, and
-`npm run build`. Local live RSS validation collected all eighteen original feeds;
-native California Trending Now data was checked before extending the trial.
+The panel's second view, **Search demand preview**, is a separate, dated
+DataForSEO sample published as a static file: `docs/search-demand.md`.
 
 ## Google Trends category tabs
 
@@ -113,6 +99,11 @@ and visible-refresh tests, and `npm run build`.
 ---
 
 ## Big picture
+
+Storage note: the "Redis" key names below (`newsletter:latest`, `cafe:*`) are
+unchanged, but since 2026-12-03 they live in the private `cafe` schema of the
+Supabase project `xs-cockpit` through a Redis-compatible adapter
+(`lib/redis.js`). Upstash is no longer used.
 
 The site has **three independent data sources** that all need to be aligned each morning:
 

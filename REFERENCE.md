@@ -12,7 +12,7 @@ Toutes les actions admin passent par deux canaux interchangeables :
 1. **Keypad de la caisse** au bar (clic sur la caisse → tape le code → Enter)
 2. **Mike** au bar (clic sur Mike → tape le mot/code dans le chat)
 
-Le **même flag Redis** est partagé, donc tous les appareils sont à jour
+Le **même flag stocké** (Supabase, schéma `cafe`) est partagé, donc tous les appareils sont à jour
 en moins d'1 seconde quel que soit le canal utilisé.
 
 | Code | Action | Caisse | Mike | Effet |
@@ -101,6 +101,9 @@ Liste des modules indexés :
 | `/api/newsletter` | GET | Newsletter du jour (HTML). |
 | `/api/cron/generate-products` | GET | Cron quotidien — Groq + scrape Amazon (auth `Bearer CRON_SECRET`). |
 | `/api/cron/rescrape-only` | GET | Re-scrape Amazon sans Groq (par défaut misses-only, `?all=1` pour forcer). |
+| `/api/cron/news-trial` | GET | Cron toutes les 10 min — Google Trends + Google News (auth `Bearer CRON_SECRET`). Voir `docs/continuous-keywords.md`. |
+| `/api/news-trial` | GET | État de la collecte et dernier classement : `?area=us\|new-york\|california\|international`. `?report=1` (+ `&hours=1..168`) : compteurs et historique des collectes. |
+| `/api/google-trends` | GET | Classement « Trending now » de la zone (`?area=…`), lu depuis la dernière collecte. |
 
 ---
 
@@ -110,9 +113,9 @@ Liste des modules indexés :
 
 | Canal | Latence iPhone | Setup | Mute par |
 |---|---|---|---|
-| **Telegram** (bot `@Dinellis_cafe_bot`) | 300–500ms | env Vercel `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` | flag Redis `cafe:ntfy:muted` (codes `00`/`000`) |
+| **Telegram** (bot `@Dinellis_cafe_bot`) | 300–500ms | env Vercel `TELEGRAM_BOT_TOKEN` + `TELEGRAM_CHAT_ID` | flag `cafe:ntfy:muted` (codes `00`/`000`) |
 | **ntfy.sh** (topic `dinellis-xavier-9k2pq`) | 1–3s | env Vercel `NTFY_TOPIC` | même flag |
-| **Pixoo buzzer** (physique au bar) | <100ms | rien | flag Redis `cafe:pixoo:muted` (clic chat 🐱 dans la fenêtre du café) |
+| **Pixoo buzzer** (physique au bar) | <100ms | rien | flag `cafe:pixoo:muted` (clic chat 🐱 dans la fenêtre du café) |
 
 Les deux premiers (Telegram + ntfy) partent **en parallèle** depuis
 Vercel via `Promise.all`. Mute via `00` les coupe tous les deux.
@@ -174,7 +177,7 @@ continuent.
 
 | Var | Usage | Critique ? |
 |---|---|---|
-| `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN` | Base Redis | ✅ tout dépend de ça |
+| `CAFE_STORAGE_BACKEND=supabase` + `CAFE_DATABASE_URL` (+ `CAFE_DATABASE_CA`) | Stockage Supabase (schéma privé `cafe`, rôle `cafe_runtime`). Upstash n'est plus utilisé. | ✅ tout dépend de ça |
 | `GROQ_API_KEY` | Mike, Eye, génération produits, newsletter enrichment | ✅ |
 | `NEWSLETTER_SECRET` | Auth webhook newsletter | ✅ |
 | `CRON_SECRET` | Auth `/api/cron/*` | ✅ |
@@ -226,3 +229,5 @@ curl -X POST 'https://cafedinelli.vercel.app/api/seats' \
 | Le helper "nouveau visiteur" | `lib/onlineNotifier.js` |
 | Le state store unifié | `lib/stateStore.js` (cafe:state + snapshotSignature) |
 | Le dashboard Pixoo Python | `~/projets/pixoo-dashboard/dashboard.py` (hors-repo) |
+| La collecte des tendances (10 min) | `docs/continuous-keywords.md`, `lib/trendsTrial.js` |
+| « Search demand » (DataForSEO) | `docs/search-demand.md`, `scripts/collect-search-demand.mjs` |
