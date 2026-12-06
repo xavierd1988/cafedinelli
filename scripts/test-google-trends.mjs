@@ -4,7 +4,7 @@ import { basename } from "node:path";
 import {
   parseGoogleTrendsHtml, normalizeTrendTitle, aggregateInternationalTrends,
   internationalCoverage, sufficientInternationalCoverage, groupGoogleTrends,
-  INTERNATIONAL_COUNTRIES, GOOGLE_TRENDS_AREAS
+  INTERNATIONAL_COUNTRIES, GOOGLE_TRENDS_AREAS, GOOGLE_TRENDS_QUERY_LIMIT
 } from "../lib/googleTrends.js";
 
 const row = (title, volume, categories, region = "US") =>
@@ -44,6 +44,22 @@ for (const [geo, title] of [["JP", "高橋洋子"], ["EG", "الطقس غدًا"
   assert.equal(parseGoogleTrendsHtml(html([row(title, 1000, [4], geo)]), geo)[0].title, title, "Preserve original scripts");
 }
 assert.equal(normalizeTrendTitle("  ＣＡＦＥ́　 Launch \n"), normalizeTrendTitle("café launch"));
+
+// Each trend keeps the searches Google grouped into it, in Google's order:
+// trimmed, deduplicated, without the title, invalid values or control characters.
+const searches = parseGoogleTrendsHtml(html([["Epic Games", null, "US", [1796001600], null, null, 500000, null, 200,
+  ["epic games", " Fortnite ", "is  fortnite down", "FORTNITE", 42, null, "bad\u0007value", "",
+    ...Array.from({ length: 20 }, (_, index) => `fortnite ${index}`)], [6]]]))[0];
+assert.deepEqual(searches.queries.slice(0, 3), ["Fortnite", "is fortnite down", "fortnite 0"]);
+assert.equal(searches.queries.length, GOOGLE_TRENDS_QUERY_LIMIT);
+assert.deepEqual(parsed("Only its title", 100, [17]).queries, [], "A trend made of its own title adds no searches");
+assert.deepEqual(parseGoogleTrendsHtml(html([["No list", null, "US", [1796001600], null, null, 100, null, 200, null, [17]]]))[0].queries, []);
+const combined = aggregateInternationalTrends([
+  { country: INTERNATIONAL_COUNTRIES[0], trends: [{ title: "Shared", volume: 10, categoryIds: [17], queries: ["a game", "b game"] }] },
+  { country: INTERNATIONAL_COUNTRIES[5], trends: [{ title: "shared", volume: 5, categoryIds: [17], queries: ["B game", "c jeu", "SHARED"] }] },
+  { country: INTERNATIONAL_COUNTRIES[6], trends: [{ title: "Shared", volume: 5, categoryIds: [17] }] }
+]);
+assert.deepEqual(combined[0].queries, ["a game", "b game", "c jeu"], "International merges each country's searches once");
 
 const grouped = groupGoogleTrends(trends, "2026-11-30T15:00:00.000Z");
 assert.deepEqual(grouped.categories.map((c) => c.id), ["all", "news", "finance", "tech", "entertainment", "lifestyle", "sports"]);

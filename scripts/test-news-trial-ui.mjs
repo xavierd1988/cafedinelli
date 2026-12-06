@@ -27,9 +27,10 @@ async function loadUi({ refreshFactory } = {}) {
   const popups = [];
   const feed = await compile("GoogleNewsLiveFeed.jsx");
   const demandPreview = await compile("SearchDemandPreview.jsx");
+  const popup = await compile("GoogleTrendsPopup.jsx");
   const categories = await compile("GoogleTrendsCategories.jsx", `
     export const __test = { subscribe, selectArea, selectCategory, getSnapshot, rankMovement, TrackingStatus,
-      claimUrlTrend, dismissUrlTrend,
+      claimUrlTrend, dismissUrlTrend, popupQueries,
       setSnapshot(value) { snapshot = value; } };
   `);
   async function compile(file, extra = "") {
@@ -67,7 +68,7 @@ async function loadUi({ refreshFactory } = {}) {
     new Function("require", "module", "exports", compiled.outputText)(moduleRequire, module, module.exports);
     return module.exports;
   }
-  return { categories, feed, popups, run: (signal) => refresh(signal),
+  return { categories, feed, popup, popups, run: (signal) => refresh(signal),
     schedule: () => ({ interval, starts, stops }) };
 }
 
@@ -93,6 +94,24 @@ function render(ui, data, trial) {
     entries: { [data.area]: { data, trial, loading: false, unavailable: false, trialUnavailable: false } } });
   return renderToStaticMarkup(React.createElement(ui.categories.default));
 }
+
+await test("each trend shows the searches people type, and the popup lists them as Google searches", async () => {
+  const ui = await loadUi(); const data = snapshot("us", ["Epic Games", "Quiet trend"]);
+  const queries = ["fortnite", "is fortnite down", "fortnite server status", "when will fortnite be back up", "fortnite status"];
+  for (const category of data.categories) category.trends[0].queries = queries;
+  const html = render(ui, data, response(data));
+  assert.match(html, /People search<\/span>fortnite · is fortnite down · fortnite server status \+2/);
+  assert.match(html, /aria-label="Rank 1\. Epic Games\.[^"]*People also search: fortnite, is fortnite down, fortnite server status\. Open related news\."/);
+  assert.doesNotMatch(html, /Rank 2\. Quiet trend\.[^"]*People also search/, "Older snapshots without searches render as before");
+  assert.deepEqual(ui.categories.__test.popupQueries(data, "Epic Games"), queries);
+  assert.deepEqual(ui.categories.__test.popupQueries(data, "Quiet trend"), []);
+  assert.deepEqual(ui.categories.__test.popupQueries(null, "Epic Games"), []);
+  const popup = renderToStaticMarkup(React.createElement(ui.popup.default, { trend: "Epic Games", queries, onClose() {} }));
+  assert.match(popup, /What people search/);
+  assert.match(popup, /href="https:\/\/www\.google\.com\/search\?q=is%20fortnite%20down" target="_blank" rel="noopener noreferrer">is fortnite down</);
+  assert.equal((popup.match(/class="gtp-query"/g) || []).length, 5);
+  assert.doesNotMatch(renderToStaticMarkup(React.createElement(ui.popup.default, { trend: "Epic Games", onClose() {} })), /What people search/);
+});
 
 await test("California uses its own state source, hint and saved ranking", async () => {
   const ui = await loadUi(); const data = snapshot("california", ["California trend"]);
