@@ -47,13 +47,43 @@ try {
     assert.deepEqual(first.feeds[area].categories.map(({ id }) => id), ["all", "news", "finance", "tech", "entertainment", "lifestyle", "sports"]);
   }
   const previous = first.feeds.us.categories.find(({ id }) => id === "tech");
-  globalThis.fetch = async () => new Response("Rate limited", { status: 429 });
-  const failed = await collectGoogleNewsFeeds({ redis });
+  count = 0;
+  globalThis.fetch = async () => { count++; return new Response("Rate limited", { status: 429 }); };
+  const failed = await collectGoogleNewsFeeds({ redis, retryDelayMs: 1 });
+  assert.equal(count, 48, "A persistent rate limit gets exactly one retry per feed");
   const kept = failed.feeds.us.categories.find(({ id }) => id === "tech");
   assert.deepEqual(kept.items, previous.items);
   assert.equal(kept.collectedAt, previous.collectedAt, "Failed refresh does not relabel old stories as fresh");
   assert.equal(kept.unavailable, true);
   assert.equal(failed.summary.feeds, 0);
+  // A brief rate limit or dropped connection is retried once and recovers;
+  // every attempt stays visible in the recorded source metrics.
+  count = 0; events.length = 0;
+  const flaky = new Set();
+  globalThis.fetch = async (url) => {
+    count++;
+    const key = String(url);
+    if (/TECHNOLOGY|technology/.test(key) && !flaky.has(key)) {
+      flaky.add(key);
+      if (flaky.size % 2) return new Response("Slow down", { status: 429, headers: { "retry-after": "0" } });
+      throw new TypeError("fetch failed");
+    }
+    return new Response(rss(encodeURIComponent(new URL(url).pathname + new URL(url).search)));
+  };
+  const recovered = await collectGoogleNewsFeeds({ redis, retryDelayMs: 1, onFetch: (event) => events.push(event) });
+  assert.equal(recovered.summary.feeds, 24, "Transient failures recover on retry");
+  assert.equal(count, 28); assert.equal(events.length, 28);
+  assert.equal(events.filter(({ ok }) => !ok).length, 4);
+  assert.deepEqual(events.filter(({ ok }) => !ok).map(({ status }) => status).sort(), [0, 0, 429, 429]);
+  assert.equal(recovered.feeds.us.categories.find(({ id }) => id === "tech").unavailable, false);
+  count = 0;
+  globalThis.fetch = async () => { count++; return new Response("Not found", { status: 404 }); };
+  await collectGoogleNewsFeeds({ redis, retryDelayMs: 1 });
+  assert.equal(count, 24, "Permanent errors are not retried");
+  count = 0;
+  globalThis.fetch = async () => { count++; return new Response("Rate limited", { status: 429 }); };
+  await collectGoogleNewsFeeds({ redis, retryDelayMs: 1, deadlineAt: Date.now() + 3000 });
+  assert.equal(count, 24, "No retry that could overrun the collection deadline");
   count = 0;
   globalThis.fetch = async () => { count++; throw new Error("Expired trial must not fetch"); };
   await collectGoogleNewsFeeds({ redis, deadlineAt: Date.now() - 1 });
