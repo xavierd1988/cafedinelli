@@ -11,7 +11,7 @@ import {
   selectSearchDemandPhrases, searchDemandGroupRows, searchDemandDatasetStatus, validateSearchDemandSnapshot
 } from "../lib/searchDemand.js";
 import { INTERNATIONAL_COUNTRIES } from "../lib/googleTrends.js";
-import { searchDemandTasks, searchDemandPlan, parseExploreResponse, collectSearchDemand, dataForSeoAuthorization, DATAFORSEO_EXPLORE_LIVE_URL } from "../lib/searchDemandCollector.js";
+import { searchDemandTasks, searchDemandPlan, parseExploreResponse, collectSearchDemand, dataForSeoAuthorization, postSearchDemandTasks, DATAFORSEO_EXPLORE_LIVE_URL } from "../lib/searchDemandCollector.js";
 
 const run = promisify(execFile);
 const root = new URL("../", import.meta.url);
@@ -166,6 +166,14 @@ await test("pasted keys with spaces, line breaks or quotes still authenticate", 
   assert.equal(dataForSeoAuthorization(" me@example.com\n", " \"abc123\" "), expected);
   assert.equal(dataForSeoAuthorization("'me@example.com'", "abc123\r\n"), expected);
   assert.throws(() => dataForSeoAuthorization("me@example.com", "  "), /credentials are required/);
+});
+
+await test("a refusal keeps DataForSEO's own explanation", async () => {
+  const refuse = async () => new Response(JSON.stringify({ status_code: 40104, status_message: "Please visit https://app.dataforseo.com/api-access to whitelist your IP.", tasks: null }), { status: 401 });
+  const { posted, errors } = await postSearchDemandTasks({ authorization: "Basic x", fetch: refuse, tasks: searchDemandTasks().slice(0, 3) });
+  assert.equal(posted.length, 0);
+  assert.match(errors[0], /HTTP 401 \[40104 Please visit https:\/\/app\.dataforseo\.com\/api-access to whitelist your IP\.\]/);
+  assert.doesNotMatch(errors[0], /Basic/);
 });
 
 await test("the command plans without spending, validates files and refuses to run without credentials", async () => {
