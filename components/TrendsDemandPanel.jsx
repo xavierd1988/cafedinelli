@@ -45,6 +45,22 @@ export function useSearchDemand(area) {
   return state.area === area ? state : { area, snapshot: null, loading: true };
 }
 
+const dayFormat = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" });
+const hourFormat = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" });
+
+// "since this morning" / "since last night" / "since Dec 6, 7:05 PM": the
+// collection the "New" phrases are compared with (New York time).
+export function newSinceLabel(comparedWith, collectedAt) {
+  const before = Date.parse(comparedWith);
+  const now = Date.parse(collectedAt);
+  if (!Number.isFinite(before) || !Number.isFinite(now)) return null;
+  const hour = Number(hourFormat.format(new Date(before))) % 24;
+  const day = (time) => dayFormat.format(new Date(time));
+  if (day(before) === day(now) && hour < 12) return "since this morning";
+  if (day(before) === day(now - 24 * 60 * 60 * 1000) && hour >= 17) return "since last night";
+  return `since ${dateFormat.format(new Date(before))}`;
+}
+
 function risingValue(row) {
   return row.label || `+${numberFormat.format(row.value)}%`;
 }
@@ -61,6 +77,11 @@ export default function TrendsDemandPanel({ rubricId, rubricLabel, demand, datas
   const failed = (groups || []).filter((group) => group.status === "failed").map(({ name }) => name);
   const countries = demand.snapshot?.coverage?.countries || [];
   const collectedAt = Date.parse(demand.snapshot?.collectedAt);
+  const since = newSinceLabel(demand.snapshot?.comparedWith, demand.snapshot?.collectedAt);
+  const newCount = since ? new Set([...rising, ...everydayGroups.flatMap((group) => group.everyday)]
+    .filter((row) => row.isNew).map((row) => row.query.toLocaleLowerCase("en-US"))).size : 0;
+  const newBadge = (row) => since && row.isNew
+    ? <span className={`${styles.signal} ${styles.signal_new}`} title={`Not in the previous collection: new ${since}`}>New</span> : null;
 
   return (
     <aside className={styles.demand} aria-label={`${rubricLabel}: what people search, from DataForSEO`}>
@@ -72,6 +93,7 @@ export default function TrendsDemandPanel({ rubricId, rubricLabel, demand, datas
           <p className={styles.demandMeta}>
             {Number.isFinite(collectedAt) ? `Collected ${dateFormat.format(new Date(collectedAt))}` : "Collection date unknown"}
             {" · "}{demand.snapshot.period?.label || "Past 7 days"}
+            {since && <> · <strong className={styles.newCount}>{newCount} new {since}</strong></>}
           </p>
           {international && countries.length > 0 && <label className={styles.countryPicker}>
             <span>Country</span>
@@ -92,6 +114,7 @@ export default function TrendsDemandPanel({ rubricId, rubricLabel, demand, datas
                       title={spikes.length ? `Also spiking in Trending now: ${spikes.join(", ")}` : "Rising here, no Trending now spike in this area yet"}>
                       {spikes.length ? "Confirmed" : "Ahead of everyone"}
                     </span>
+                    {newBadge(row)}
                     {(groups || []).length > 1 && <span className={styles.demandTopic}>{row.topic}</span>}
                   </span>
                   <span className={styles.risingValue}>{risingValue(row)}</span>
@@ -109,6 +132,7 @@ export default function TrendsDemandPanel({ rubricId, rubricLabel, demand, datas
                   <span className={spikes.length ? styles.everydayMatched : styles.demandPhrase}
                     title={spikes.length ? `Spiking in Trending now: ${spikes.join(", ")}` : undefined}>
                     {row.query}{spikes.length > 0 && <span className={styles.spikingMark}> ↔ spiking</span>}
+                    {newBadge(row) && <> {newBadge(row)}</>}
                   </span>
                   <span className={styles.scoreBar} aria-hidden="true"><span style={{ width: `${score}%` }} /></span>
                   <span className={styles.score}>{row.label || numberFormat.format(row.value)}</span>
@@ -118,7 +142,7 @@ export default function TrendsDemandPanel({ rubricId, rubricLabel, demand, datas
           </div>)}
           {!rising.length && !everydayGroups.length && <p className={styles.demandNote}>No DataForSEO phrases for this rubric in this area.</p>}
           {failed.length > 0 && <p className={styles.demandNote}>Not collected this time: {failed.join(", ")}.</p>}
-          <p className={styles.demandNote}>Everyday score 0–100: interest relative to the top phrase of the same topic, area and period. Rising: growth versus the previous period.</p>
+          <p className={styles.demandNote}>Everyday score 0–100: interest relative to the top phrase of the same topic, area and period. Rising: growth versus the previous period.{since && " New: not in the previous collection."}</p>
         </>}
     </aside>
   );

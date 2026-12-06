@@ -41,6 +41,10 @@ latest scheduled collection, twice a day, past 24 hours (`/api/search-demand`,
 `docs/search-demand.md`); before the first one, the 2026-12-05 test file. The
 column shows the collection date and period.
 
+Area buttons: United States first (the default), then New York State,
+California, International (`areaButtonOrder` in
+`components/GoogleTrendsCategories.jsx`). Collections keep their own order.
+
 ## Matching the two sources
 
 A DataForSEO phrase matches a spike when it equals the spike's title or one of
@@ -57,6 +61,7 @@ News can confirm a Finance spike.
 | --- | --- |
 | Confirmed | the spike matches a DataForSEO Rising phrase of the area |
 | Ahead of everyone | (DataForSEO column) a Rising phrase that matches no spike of the area |
+| New | (DataForSEO column) a phrase absent from the previous collection; the column header counts them ("3 new since this morning") |
 | Need | the title or one of its searches is a question (how, what, when, is…, … down, price, near me, cost) |
 | Early | still active, growth ≥ 500 %, at most 1,000 searches, started ≤ 6 hours before the collection |
 | In 3 / 4 zones | the same search is trending in that many of the four areas in the same collection |

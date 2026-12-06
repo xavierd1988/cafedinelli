@@ -27,7 +27,7 @@ function fakeStore() {
 
 // A fake DataForSEO Standard queue. `ready` decides which created tasks are
 // finished; `fail` makes chosen tags fail.
-function fakeDataForSeo({ ready = () => true, fail = new Set(), postStatus = 20000 } = {}) {
+function fakeDataForSeo({ ready = () => true, fail = new Set(), postStatus = 20000, extraRising = null } = {}) {
   const tasks = new Map();
   const calls = { post: [], ready: 0, get: 0, auth: new Set() };
   let serial = 0;
@@ -59,7 +59,7 @@ function fakeDataForSeo({ ready = () => true, fail = new Set(), postStatus = 200
       return Response.json({ status_code: 20000, tasks: [{ id, status_code: 20000, cost: 0, data: { tag }, result: [{ datetime: "2026-12-07 00:20:00 +00:00",
         items: [{ type: "google_trends_queries_list", data: {
           top: [{ query: `${geo} ${rubric} ${code} top`, value: 100 }, { query: "and", value: 90 }, { query: `${geo} ${rubric} ${code} second`, value: 40 }],
-          rising: [{ query: `${geo} ${rubric} ${code} rising`, value: 450 }] } }] }] }] });
+          rising: [{ query: `${geo} ${rubric} ${code} rising`, value: 450 }, ...(extraRising ? [{ query: extraRising, value: 300 }] : [])] } }] }] }] });
     }
     throw new Error(`Unexpected URL ${url}`);
   };
@@ -127,9 +127,19 @@ await test("test mode posts 308 tasks once, collects them over several calls, pu
   assert.ok(!JSON.stringify(status).includes("US-NY news 16 top"), "Status never carries the collected data");
 });
 
-await test("scheduled mode: one paid collection per 12-hour slot, at most two a day", async () => {
-  assert.equal(searchDemandSlot(Date.parse("2026-12-07T11:59:00Z")), "2026-12-07T00");
-  assert.equal(searchDemandSlot(Date.parse("2026-12-07T12:00:00Z")), "2026-12-07T12");
+await test("scheduled mode: 7 AM and 7 PM New York time, one paid collection per slot, at most two a day", async () => {
+  // Winter (UTC-5): 7 AM is 12:00 UTC, 7 PM is 00:00 UTC.
+  assert.equal(searchDemandSlot(Date.parse("2026-12-07T11:59:00Z")), "2026-12-06T19", "6:59 AM belongs to the previous evening");
+  assert.equal(searchDemandSlot(Date.parse("2026-12-07T12:00:00Z")), "2026-12-07T07");
+  assert.equal(searchDemandSlot(Date.parse("2026-12-07T23:59:00Z")), "2026-12-07T07");
+  assert.equal(searchDemandSlot(Date.parse("2026-12-08T00:00:00Z")), "2026-12-07T19");
+  // Summer (UTC-4): still 7 AM and 7 PM in New York.
+  assert.equal(searchDemandSlot(Date.parse("2026-07-01T11:00:00Z")), "2026-07-01T07");
+  assert.equal(searchDemandSlot(Date.parse("2026-07-01T10:59:00Z")), "2026-06-30T19");
+  assert.equal(searchDemandSlot(Date.parse("2026-07-01T23:00:00Z")), "2026-07-01T19");
+  // The night summer time ends (1:30 AM happens twice) and starts (2 AM is skipped).
+  assert.equal(searchDemandSlot(Date.parse("2026-11-01T06:30:00Z")), "2026-10-31T19");
+  assert.equal(searchDemandSlot(Date.parse("2026-03-08T07:30:00Z")), "2026-03-07T19");
   const store = fakeStore(); const api = fakeDataForSeo();
   const run = (at) => runSearchDemand({ redis: store, fetch: api.fetch, ...keys, mode: "scheduled", now: () => at, timeBudgetMs: 5000, concurrency: 8 });
   assert.equal((await run(T0)).action, "posted");
@@ -140,10 +150,39 @@ await test("scheduled mode: one paid collection per 12-hour slot, at most two a 
   assert.equal((await run(noon)).action, "posted", "Next slot: second collection of the day");
   assert.equal((await run(noon + minutes(10))).action, "finished");
   assert.equal(api.calls.post.length, 8);
-  // A third collection on the same UTC day is refused even if a slot is missed.
-  await store.set(SEARCH_DEMAND_KEYS.batch, { slot: "2026-12-07T06", status: "complete" });
-  assert.equal((await run(noon + minutes(30))).action, "daily-limit");
+  // The cap counts New York days: two paid collections already dated
+  // 2026-12-07 (here by other deployments) stop a third one.
+  const capped = fakeStore();
+  for (const slot of ["2026-12-07T07", "2026-12-07T07"]) await capped.lpush(SEARCH_DEMAND_KEYS.history, { slot, posted: 308, status: "complete" });
+  const evening = Date.parse("2026-12-08T00:05:00Z");
+  assert.equal((await runSearchDemand({ redis: capped, fetch: api.fetch, ...keys, mode: "scheduled", now: () => evening })).action, "daily-limit");
   assert.equal(api.calls.post.length, 8);
+});
+
+await test("a slot missed by more than 3 hours is skipped, not collected late", async () => {
+  const store = fakeStore(); const api = fakeDataForSeo();
+  const run = (at) => runSearchDemand({ redis: store, fetch: api.fetch, ...keys, mode: "scheduled", now: () => at });
+  assert.deepEqual(await run(Date.parse("2026-12-07T15:05:00Z")), { action: "missed-slot", slot: "2026-12-07T07" }, "10:05 AM: too late for the 7 AM briefing");
+  assert.equal((await run(Date.parse("2026-12-07T14:55:00Z"))).action, "posted", "9:55 AM: still within 3 hours");
+  assert.equal(api.calls.post.length, 4);
+});
+
+await test("the next collection marks phrases that were not in the previous one", async () => {
+  const store = fakeStore();
+  const first = fakeDataForSeo();
+  const run = (api, at) => runSearchDemand({ redis: store, fetch: api.fetch, ...keys, mode: "scheduled", now: () => at, timeBudgetMs: 5000, concurrency: 8 });
+  const morning = Date.parse("2026-12-07T12:05:00Z");
+  await run(first, morning); await run(first, morning + minutes(10));
+  const before = await getLatestSearchDemand({ redis: store });
+  assert.equal(before.comparedWith, undefined, "The first collection has nothing to compare with");
+  const second = fakeDataForSeo({ extraRising: "brand new phrase" });
+  const evening = Date.parse("2026-12-08T00:05:00Z");
+  await run(second, evening); await run(second, evening + minutes(10));
+  const after = await getLatestSearchDemand({ redis: store });
+  assert.equal(after.comparedWith, before.collectedAt);
+  const rows = after.datasets.flatMap(({ groups }) => groups.flatMap((group) => [...group.top, ...group.rising]));
+  assert.ok(rows.some((row) => row.query === "brand new phrase" && row.isNew));
+  assert.ok(rows.filter((row) => row.query !== "brand new phrase").every((row) => !row.isNew), "Phrases seen this morning are not new");
 });
 
 await test("overlapping calls never pay twice: a running call or a claimed slot stops the other", async () => {
