@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState } from "react";
 import styles from "./SearchDemandPreview.module.css";
+import { searchDemandGroupRows } from "../lib/searchDemand.js";
 
 const categories = [
   { id: "news", label: "News" },
@@ -57,8 +58,10 @@ function getGroups(dataset, categoryLabel) {
     top: dataset.top || [], rising: dataset.rising || [] }];
 }
 
+// Shared display rules (lib/searchDemand.js): function-word phrases such as
+// "and" are hidden, and growth appears only under the topic it belongs to.
 function getPhrases(groups, mode) {
-  return new Set(groups.flatMap((group) => (group[mode] || []).map((item) => item.query)).filter(Boolean)).size;
+  return new Set(groups.flatMap((group) => searchDemandGroupRows(group, mode).map((item) => item.query))).size;
 }
 
 function formatMetric(item, mode) {
@@ -118,8 +121,8 @@ export default function SearchDemandPreview({ area = "us", categoryId = "news", 
   const group = groups.find((item) => String(item.code) === groupCode)
     || (groups.length === 1 ? groups[0] : null);
   const visibleGroups = group ? [group] : groups;
-  const rows = visibleGroups.flatMap((topic) => (topic[mode] || [])
-    .filter((item) => item.query).map((item) => ({ ...item, topicName: topic.name, topicCode: topic.code })));
+  const rows = visibleGroups.flatMap((topic) => searchDemandGroupRows(topic, mode)
+    .map((item) => ({ ...item, topicName: topic.name, topicCode: topic.code })));
   const googleTrendsUrl = getGoogleTrendsUrl(group?.googleTrendsUrl);
   const datasetFailed = dataset?.status === "failed";
   const partial = dataset?.status === "partial";
@@ -259,7 +262,7 @@ export default function SearchDemandPreview({ area = "us", categoryId = "news", 
       <p className={styles.coverageNote}>
         Interest is relative to the leading phrase in each Google Trends topic (100). Scores are comparable only within the same topic, not across topics or countries. Growth compares the preceding period.
         {" "}These figures are not monthly search counts.
-        {mode === "rising" && " Rising shows matches among the saved phrases; Breakout means growth of at least 5,000%."}
+        {mode === "rising" && " Rising shows growth for the saved phrases of each topic; Breakout means growth of at least 5,000%."}
       </p>
 
       <dl className={styles.metadata}>
