@@ -6,21 +6,21 @@ import { GOOGLE_TRENDS_AREAS, GOOGLE_TRENDS_CATEGORIES, googleTrendsSource } fro
 import FullscreenPanel, { FullscreenButton } from "./FullscreenPanel.jsx";
 import GoogleTrendsPopup from "./GoogleTrendsPopup.jsx";
 import GoogleNewsLiveFeed from "./GoogleNewsLiveFeed.jsx";
-import SearchDemandPreview from "./SearchDemandPreview.jsx";
+import TrendsDemandPanel, { useSearchDemand } from "./TrendsDemandPanel.jsx";
+import { SIGNALS, demandDatasets, zoneDemand, trendSignals, trendBadges, isQuestion, phraseMatchesTrend } from "../lib/trendSignals.js";
 import styles from "./GoogleTrendsCategories.module.css";
 
 const areas = GOOGLE_TRENDS_AREAS;
 const areaButtonLabels = { "new-york": "New York", california: "California", us: "United States", international: "International" };
 const preferenceKey = "cafe:google-trends:area";
 const retiredAreas = new Map([["los-angeles", "california"], ["new-york-city", "new-york"]]);
-const previewCategoryIds = new Set(["news", "finance", "tech", "lifestyle"]);
 const emptyEntry = {
   data: null, unavailable: false, loading: false, failedCoverage: null,
   trial: null, trialUnavailable: false
 };
 // One shared selection and refresh for desktop/mobile, with independent caches
 // for each area. A failed regional request must never display another area.
-const initialSnapshot = { area: "us", category: "all", view: "live", entries: {}, urlTrend: null };
+const initialSnapshot = { area: "us", category: "all", entries: {}, urlTrend: null };
 let snapshot = initialSnapshot;
 const subscribers = new Set();
 let stopRefresh = null;
@@ -53,13 +53,12 @@ function urlSelection() {
     const requestedCategory = params.get("cafeCategory") ?? params.get("category");
     const area = areas.some(({ id }) => id === migratedArea) ? migratedArea : null;
     const category = GOOGLE_TRENDS_CATEGORIES.some(({ id }) => id === requestedCategory) ? requestedCategory : null;
-    const view = params.get("cafeView") === "preview" ? "preview" : "live";
     const value = params.get("cafeTrend");
     const trend = url.hash === "#google-trends" && area && requestedArea === area && (!requestedCategory || category)
       && params.getAll("cafeTrend").length === 1 && value?.trim() && value.length <= 200
       && !/[\u0000-\u001f\u007f-\u009f\ud800-\udfff]/u.test(value) ? value : null;
-    return { area, category, trend, view };
-  } catch { return { area: null, category: null, trend: null, view: "live" }; }
+    return { area, category, trend };
+  } catch { return { area: null, category: null, trend: null }; }
 }
 
 function applyUrlTrend(selection) {
@@ -72,7 +71,7 @@ function applyUrlTrend(selection) {
   const signature = JSON.stringify([selection.area, category, selection.trend]);
   if (signature === lastTrendSignature) return;
   lastTrendSignature = signature;
-  snapshot = { ...snapshot, view: "live", urlTrend: { id: ++trendIntentSequence, area: selection.area,
+  snapshot = { ...snapshot, urlTrend: { id: ++trendIntentSequence, area: selection.area,
     category, trend: selection.trend, owner: null } };
   notifySubscribers();
 }
@@ -101,29 +100,18 @@ function syncUrlSelection() {
     url.searchParams.set("cafeArea", snapshot.area);
     if (snapshot.category && snapshot.category !== "all") url.searchParams.set("cafeCategory", snapshot.category);
     else url.searchParams.delete("cafeCategory");
-    if (snapshot.view === "preview") url.searchParams.set("cafeView", "preview");
-    else url.searchParams.delete("cafeView");
+    // The separate "Search demand preview" view was merged into the desk.
+    url.searchParams.delete("cafeView");
     window.history.replaceState(window.history.state, "", url);
   } catch { /* The controls also work when history is unavailable. */ }
 }
 
 function selectCategory(value, syncUrl = true) {
   if (!GOOGLE_TRENDS_CATEGORIES.some(({ id }) => id === value)) return;
-  const category = snapshot.view === "preview" && !previewCategoryIds.has(value) ? "news" : value;
+  const category = value;
   if (syncUrl) dismissUrlTrend();
   if (snapshot.category !== category) {
     snapshot = { ...snapshot, category };
-    notifySubscribers();
-  }
-  if (syncUrl) syncUrlSelection();
-}
-
-function selectView(view, syncUrl = true) {
-  if (!["live", "preview"].includes(view)) return;
-  if (syncUrl) dismissUrlTrend();
-  const category = view === "preview" && !previewCategoryIds.has(snapshot.category) ? "news" : snapshot.category;
-  if (snapshot.view !== view || snapshot.category !== category) {
-    snapshot = { ...snapshot, view, category };
     notifySubscribers();
   }
   if (syncUrl) syncUrlSelection();
@@ -212,7 +200,6 @@ function storageChanged(event) {
 
 function urlChanged() {
   const selection = urlSelection();
-  selectView(selection.trend ? "live" : selection.view, false);
   if (selection.category || selection.trend) selectCategory(selection.category || "all", false);
   if (selection.area) {
     saveAreaPreference(selection.area);
@@ -231,10 +218,8 @@ function subscribe(listener) {
       saved = localStorage.getItem(preferenceKey);
     } catch { /* Keep the US default when storage is unavailable. */ }
     const area = selection.area || resolveAreaPreference(saved);
-    const view = selection.trend ? "live" : selection.view;
-    const category = view === "preview" && !previewCategoryIds.has(selection.category)
-      ? "news" : selection.category || "all";
-    snapshot = { ...snapshot, area, category, view };
+    const category = selection.category || "all";
+    snapshot = { ...snapshot, area, category };
     if (selection.area || saved && saved !== area) saveAreaPreference(area);
     applyUrlTrend(selection);
   }
@@ -322,6 +307,14 @@ function comparisonIssue(trial, categoryId) {
   return /coverage/i.test(reason) ? "coverage_changed" : "not_comparable";
 }
 
+const trendTime = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" });
+// "since Sun 5:40 AM" while the spike lasts, "ended Sun 9:10 AM" after.
+function trendTiming(trend) {
+  if (validDate(trend.endedAt)) return `ended ${trendTime.format(new Date(trend.endedAt))}`;
+  if (validDate(trend.startedAt)) return `since ${trendTime.format(new Date(trend.startedAt))}`;
+  return null;
+}
+
 // The searches of the opened trend, from the snapshot currently displayed.
 function popupQueries(data, title) {
   for (const category of data?.categories || []) {
@@ -367,8 +360,9 @@ function categoriesForTrend(trend) {
 }
 
 export default function GoogleTrendsCategories({ onAvailabilityChange }) {
-  const { area, category: selectedId, view = "live", entries, urlTrend } = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
-  const preview = view === "preview";
+  const { area, category: selectedId, entries, urlTrend } = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
+  const demand = useSearchDemand();
+  const [demandCountry, setDemandCountry] = useState("US");
   const { data, unavailable, loading, failedCoverage, trial, trialUnavailable } = entries[area] || emptyEntry;
   const location = areas.find(({ id }) => id === area);
   const [popupTrend, setPopupTrend] = useState(null);
@@ -387,9 +381,9 @@ export default function GoogleTrendsCategories({ onAvailabilityChange }) {
   useEffect(() => {
     // The original edition contains US data, so it is only a valid fallback
     // for the US selection. Regional failures never reveal it under NY/World.
-    onAvailabilityChange?.(preview || area !== "us" || Boolean(data));
-  }, [area, data, preview, onAvailabilityChange]);
-  useEffect(() => { setPopupTrend(null); }, [area, selectedId, view]);
+    onAvailabilityChange?.(area !== "us" || Boolean(data));
+  }, [area, data, onAvailabilityChange]);
+  useEffect(() => { setPopupTrend(null); }, [area, selectedId]);
   useEffect(() => {
     setPopupTrend(null);
     if (urlTrend?.area === area && urlTrend.category === (selectedId || "all")) {
@@ -411,7 +405,6 @@ export default function GoogleTrendsCategories({ onAvailabilityChange }) {
   }
 
   const collectedAt = data ? collectionDate.format(new Date(data.collectedAt)) : null;
-  const trends = (selected?.trends || []).slice(0, 50);
   const configuredSource = location?.sourceUrl || (location?.geo ? googleTrendsSource(location.geo) : null);
   const sourceUrl = /^https:\/\/trends\.google\.com\//.test(data?.sourceUrl || "")
     ? data.sourceUrl : configuredSource;
@@ -419,38 +412,29 @@ export default function GoogleTrendsCategories({ onAvailabilityChange }) {
   const requestedCountries = coverage?.requested || [];
   const includedCountries = coverage?.included || [];
   const unavailableCountries = coverage?.unavailable || [];
+  // The desk: every rubric (Sports last), Trending now spikes beside the
+  // DataForSEO demand of the same area. "All" stacks every rubric; nothing is
+  // filtered out, the signals only inform.
+  const rubrics = categories.filter(({ id }) => id !== "all");
+  const datasets = demand.snapshot ? demandDatasets(demand.snapshot, area, demandCountry) : [];
+  const demandPhrases = zoneDemand(datasets);
+  const zoneTrends = rubrics.flatMap((category) => category.trends || []);
+  const demandQueries = [...demandPhrases.rising, ...demandPhrases.everyday].map(({ query }) => query);
 
   return (
-    <FullscreenPanel title={preview ? "Search demand" : "Google Trends"}>
+    <FullscreenPanel title="Google Trends">
       {({ isFullscreen, toggleFullscreen }) => (
       <>
-    <section ref={sectionRef} className={`${styles.section}${isFullscreen ? ` ${styles.fullscreen}` : ""}`} data-cafe-google-trends="" data-search-view={view} aria-labelledby={`${instanceId}-heading`} aria-busy={!preview && loading}>
+    <section ref={sectionRef} className={`${styles.section}${isFullscreen ? ` ${styles.fullscreen}` : ""}`} data-cafe-google-trends="" aria-labelledby={`${instanceId}-heading`} aria-busy={loading}>
       <header className={styles.header}>
-        <h2 id={`${instanceId}-heading`} className={styles.title}>{preview ? "Search demand" : "Google Trends"}</h2>
+        <h2 id={`${instanceId}-heading`} className={styles.title}>Google Trends</h2>
         <div className={styles.actions}>
-        {!preview && !international && sourceUrl && <a className={styles.source} href={sourceUrl} target="_blank" rel="noopener noreferrer"
+        {!international && sourceUrl && <a className={styles.source} href={sourceUrl} target="_blank" rel="noopener noreferrer"
           onClick={(event) => event.stopPropagation()}>View source</a>}
-        <FullscreenButton isFullscreen={isFullscreen} onClick={toggleFullscreen} label={preview ? "Search demand" : "Google Trends"} />
+        <FullscreenButton isFullscreen={isFullscreen} onClick={toggleFullscreen} label="Google Trends" />
         </div>
       </header>
       <div className={styles.controls} data-trends-controls="">
-      <div className={styles.viewTabs} role="tablist" aria-label="Search data presentation">
-        {[{ id: "live", label: "Trending now" }, { id: "preview", label: "Search demand preview" }].map((option) => (
-          <button key={option.id} type="button" role="tab" id={`${instanceId}-view-${option.id}`}
-            className={`${styles.viewTab}${view === option.id ? ` ${styles.activeView}` : ""}`}
-            aria-selected={view === option.id} aria-controls={`${instanceId}-view-panel-${option.id}`}
-            tabIndex={view === option.id ? 0 : -1}
-            onPointerDown={(event) => event.stopPropagation()}
-            onClick={(event) => { event.stopPropagation(); selectView(option.id); }}
-            onKeyDown={(event) => {
-              if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
-              event.preventDefault(); event.stopPropagation();
-              const nextView = event.key === "Home" ? "live" : event.key === "End" ? "preview" : view === "live" ? "preview" : "live";
-              selectView(nextView);
-              sectionRef.current?.querySelector(`[id="${instanceId}-view-${nextView}"]`)?.focus({ preventScroll: true });
-            }}>{option.label}</button>
-        ))}
-      </div>
       <div className={styles.areaPicker} role="group" aria-labelledby={`${instanceId}-area-label`}
         aria-describedby={`${instanceId}-area-description`}>
         <span id={`${instanceId}-area-label`} className={styles.areaLabel}>Search area</span>
@@ -463,7 +447,7 @@ export default function GoogleTrendsCategories({ onAvailabilityChange }) {
           <span>{areaButtonLabels[option.id] || option.label}</span>
         </button>)}
       </div>
-      {!preview && data && <div className={styles.tabs} role="tablist" aria-label="Google Trends categories">
+      {data && <div className={styles.tabs} role="tablist" aria-label="Google Trends categories">
         {categories.map((category, index) => {
           const active = category.id === selected?.id;
           return (
@@ -493,16 +477,10 @@ export default function GoogleTrendsCategories({ onAvailabilityChange }) {
       </div>}
       </div>
       <p id={`${instanceId}-area-description`} className={styles.subtitle}>
-        {preview ? <>{areaLabel} · Past 7 days · Up to 10 phrases per category</>
-          : <>{data?.label || areaLabel} · Past {data?.hours || 24} hours · Up to 50 per category</>}
+        {data?.label || areaLabel} · Trending now: past {data?.hours || 24} hours, up to 50 per rubric · DataForSEO: demand of the same area
         {areaHint && <span className={styles.areaHint}>{areaHint}</span>}
       </p>
-      <div role="tabpanel" id={`${instanceId}-view-panel-preview`} aria-labelledby={`${instanceId}-view-preview`}
-        hidden={!preview} className={styles.viewPanel}>
-        {preview && <SearchDemandPreview area={area} categoryId={selectedId} onSelectCategory={selectCategory} />}
-      </div>
-      <div role="tabpanel" id={`${instanceId}-view-panel-live`} aria-labelledby={`${instanceId}-view-live`}
-        hidden={preview} className={styles.viewPanel}>
+      <div className={styles.viewPanel}>
       <TrackingStatus data={trial} unavailable={trialUnavailable} loading={loading} />
       {!data && (
         <div className={styles.fallback} role="status">
@@ -548,16 +526,18 @@ export default function GoogleTrendsCategories({ onAvailabilityChange }) {
           </details>
         </div>
       )}
-      {selected?.id === "all" && (
+      {data && (
         <div className={styles.legend}>
-          <p className={styles.legendTitle}>Category colors</p>
-          <ul className={styles.legendItems} aria-label="Category color legend">
-            {colorCategories.map((category) => (
-              <li key={category.id} className={`${styles.badge} ${styles[`category_${category.id}`]}`}>
-                <span className={styles.colorDot} aria-hidden="true" />{category.label}
+          <p className={styles.legendTitle}>Signals · they inform, nothing is hidden</p>
+          <ul className={styles.legendItems} aria-label="Signal legend">
+            {SIGNALS.map((signal) => (
+              <li key={signal.id} className={styles.legendItem}>
+                <span className={`${styles.signal} ${styles[`signal_${signal.id}`]}`}>{signal.label}</span>{signal.description}
               </li>
             ))}
           </ul>
+          <p className={styles.legendNote}>Phrases: <span className={`${styles.phrase} ${styles.phraseQuestion}`}>question</span>{" "}
+            <span className={`${styles.phrase} ${styles.phraseMatched}`}>also in DataForSEO</span></p>
         </div>
       )}
       {categories.map((category) => (
@@ -566,88 +546,114 @@ export default function GoogleTrendsCategories({ onAvailabilityChange }) {
           hidden={category.id !== selected?.id} className={styles.panel}>
           {category.id === selected?.id && (
             <>
-              <p className={styles.resultCount} role="status">
-                {trends.length} of {category.total ?? category.trends.length} trends · {international
-                  ? "Ranked by country count, then combined approximate volume"
-                  : "Ranked by approximate search volume"}
-              </p>
               {trialMatchesSnapshot(trial, data) && <p className={styles.rankExplanation}>
                 {comparisonIssue(trial, category.id) === "coverage_changed"
                   ? "Country coverage changed. Rank comparison resumes after two collections with the same country coverage."
                   : comparisonIssue(trial, category.id)
                   ? "Rank comparison is unavailable for this collection."
                   : validDate(trial.comparedCollectedAt)
-                  ? <>Rank changes compare this area and category with the collection from <CollectionTime value={trial.comparedCollectedAt} />.</>
+                  ? <>Rank changes compare this area and rubric with the collection from <CollectionTime value={trial.comparedCollectedAt} />.</>
                   : "The first saved collection establishes a baseline. Rank changes appear after the next collection."}
               </p>}
-              {trends.length ? (
-                <ol className={styles.list}>
-                  {trends.map((trend, index) => {
-                    const memberships = categoriesForTrend(trend);
-                    const categoryLabels = memberships.map(({ label }) => label).join(", ") || "Uncategorized";
-                    const countryLabels = (trend.countries || []).map(({ label, geo }) => label || geo);
-                    const countryCount = trend.countryCount ?? countryLabels.length;
-                    const movement = rankMovement(trial, data, category.id, trend, index + 1);
-                    const countriesDescription = international
-                      ? ` Appearing in ${countryCount} ${countryCount === 1 ? "country" : "countries"}: ${countryLabels.join(", ")}.` : "";
-                    // Searches Google grouped into this trend (absent in older snapshots).
-                    const queries = Array.isArray(trend.queries) ? trend.queries.filter((query) => typeof query === "string" && query) : [];
-                    const queriesDescription = queries.length ? ` People also search: ${queries.slice(0, 3).join(", ")}.` : "";
-                    return (
-                    <li key={`${trend.title}-${index}`}>
-                      <button className={styles.trend} type="button" data-google-trend={trend.title}
-                        aria-label={`Rank ${index + 1}. ${trend.title}. ${movement ? `${movement.description} ` : ""}Categories: ${categoryLabels}.${countriesDescription} ${compactNumber.format(trend.volume || 0)} or more ${international ? "combined approximate " : ""}searches.${queriesDescription} Open related news.`}
-                        onClick={(event) => { event.stopPropagation(); dismissUrlTrend(); setPopupTrend(trend.title); }}>
-                        <span className={styles.rank} aria-hidden="true">{index + 1}</span>
-                        <span className={styles.trendContent}>
-                          <span className={styles.titleLine}>
-                            <span className={styles.trendTitle}>{trend.title}</span>
-                            {movement && <span className={`${styles.rankChange} ${styles[`rank_${movement.kind}`]}`} title={movement.description}>
-                              {movement.label}
-                            </span>}
-                          </span>
-                          <span className={styles.badges}>
-                            {memberships.length ? memberships.map((membership) => (
-                              <span key={membership.id} className={`${styles.badge} ${styles[`category_${membership.id}`]}`}>
-                                <span className={styles.colorDot} aria-hidden="true" />{membership.label}
+              {(category.id === "all" ? rubrics : [category]).map((rubric) => {
+                const rubricTrends = (rubric.trends || []).slice(0, 50);
+                const departures = trialMatchesSnapshot(trial, data) && trial.comparisonComparable
+                  ? trial.categories?.find(({ id }) => id === rubric.id)?.out || [] : [];
+                return (
+                <section key={rubric.id} className={`${styles.deskSection} ${styles[`category_${rubric.id}`] || ""}`}
+                  aria-labelledby={`${instanceId}-desk-${rubric.id}`} data-desk-rubric={rubric.id}>
+                  <h3 id={`${instanceId}-desk-${rubric.id}`} className={styles.deskHeading}>
+                    <span className={styles.colorDot} aria-hidden="true" />{rubric.label}
+                    <span className={styles.deskCount}>{rubricTrends.length} {rubricTrends.length === 1 ? "spike" : "spikes"}</span>
+                  </h3>
+                  <div className={styles.deskColumns}>
+                  <div className={styles.spikes}>
+                  <p className={styles.columnLabel}>Spikes · Google Trending now</p>
+                  <p className={styles.resultCount} role="status">
+                    {rubricTrends.length} of {rubric.total ?? rubric.trends.length} trends · {international
+                      ? "Ranked by country count, then combined approximate volume"
+                      : "Ranked by approximate search volume"}
+                  </p>
+                  {rubricTrends.length ? (
+                    <ol className={styles.list}>
+                      {rubricTrends.map((trend, index) => {
+                        const memberships = categoriesForTrend(trend);
+                        const categoryLabels = memberships.map(({ label }) => label).join(", ") || "Uncategorized";
+                        const countryLabels = (trend.countries || []).map(({ label, geo }) => label || geo);
+                        const countryCount = trend.countryCount ?? countryLabels.length;
+                        const movement = rankMovement(trial, data, rubric.id, trend, index + 1);
+                        const countriesDescription = international
+                          ? ` Appearing in ${countryCount} ${countryCount === 1 ? "country" : "countries"}: ${countryLabels.join(", ")}.` : "";
+                        const signals = trendSignals(trend, { demand: demandPhrases, collectedAt: data?.collectedAt });
+                        const badges = trendBadges(signals);
+                        // Searches Google grouped into this trend (absent in older snapshots).
+                        const queries = signals.phrases;
+                        const queriesDescription = queries.length ? ` People also search: ${queries.slice(0, 3).join(", ")}.` : "";
+                        const signalsDescription = badges.length ? ` Signals: ${badges.map(({ label }) => label).join(", ")}.` : "";
+                        const timing = trendTiming(trend);
+                        return (
+                        <li key={`${trend.title}-${index}`}>
+                          <button className={styles.trend} type="button" data-google-trend={trend.title}
+                            aria-label={`Rank ${index + 1}. ${trend.title}. ${movement ? `${movement.description} ` : ""}Categories: ${categoryLabels}.${countriesDescription} ${compactNumber.format(trend.volume || 0)} or more ${international ? "combined approximate " : ""}searches.${signalsDescription}${queriesDescription} Open related news.`}
+                            onClick={(event) => { event.stopPropagation(); dismissUrlTrend(); setPopupTrend(trend.title); }}>
+                            <span className={styles.rank} aria-hidden="true">{index + 1}</span>
+                            <span className={styles.trendContent}>
+                              <span className={styles.titleLine}>
+                                <span className={styles.trendTitle}>{trend.title}</span>
+                                {movement && <span className={`${styles.rankChange} ${styles[`rank_${movement.kind}`]}`} title={movement.description}>
+                                  {movement.label}
+                                </span>}
                               </span>
-                            )) : <span className={styles.badge}>Uncategorized</span>}
-                          </span>
-                          {international && <span className={styles.countryList} title={countryLabels.join(", ")}>
-                            {countryLabels.slice(0, 3).join(", ")}{countryLabels.length > 3 ? ` +${countryLabels.length - 3} more` : ""}
-                          </span>}
-                          {queries.length > 0 && <span className={styles.queries} title={queries.join(" · ")} aria-hidden="true">
-                            <span className={styles.queriesLabel}>People search</span>
-                            {queries.slice(0, 3).join(" · ")}{queries.length > 3 ? ` +${queries.length - 3}` : ""}
-                          </span>}
-                        </span>
-                        <span className={styles.metrics}>
-                          {international && <>
-                            <span className={styles.countryCount}>{countryCount}</span>
-                            <span className={styles.searches}>{countryCount === 1 ? "country" : "countries"}</span>
-                          </>}
-                          <span className={styles.volume}>{compactNumber.format(trend.volume || 0)}+</span>
-                          <span className={styles.searches}>{international ? "combined searches" : "searches"}</span>
-                          {Number.isFinite(trend.growth) && trend.growth > 0 && (
-                            <span className={styles.growth}>+{compactNumber.format(trend.growth)}%</span>
-                          )}
-                        </span>
-                      </button>
-                    </li>
-                    );
-                  })}
-                </ol>
-              ) : <p className={styles.empty}>No trends available in this category for the past {data?.hours || 24} hours.</p>}
-              {trialMatchesSnapshot(trial, data) && trial.comparisonComparable &&
-                trial.categories?.find(({ id }) => id === category.id)?.out?.length > 0 && (
-                <details className={styles.departures}>
-                  <summary>Left this top 50 ({trial.categories.find(({ id }) => id === category.id).out.length})</summary>
-                  <p>These searches were in the previous collection’s top 50. Their current position is unknown.</p>
-                  <ul>{trial.categories.find(({ id }) => id === category.id).out.map((trend) => <li key={trend.title}>
-                    {trend.title} <span>· previously #{trend.previousRank}</span>
-                  </li>)}</ul>
-                </details>
-              )}
+                              {badges.length > 0 && <span className={styles.signals} aria-hidden="true">
+                                {badges.map((badge) => <span key={badge.id} title={badge.title}
+                                  className={`${styles.signal} ${styles[`signal_${badge.id}`]}`}>{badge.label}</span>)}
+                              </span>}
+                              {international && <span className={styles.countryList} title={countryLabels.join(", ")}>
+                                {countryLabels.slice(0, 3).join(", ")}{countryLabels.length > 3 ? ` +${countryLabels.length - 3} more` : ""}
+                              </span>}
+                              {queries.length > 0 && <span className={styles.phrases} aria-hidden="true">
+                                <span className={styles.queriesLabel}>People type</span>
+                                {queries.map((query) => {
+                                  const matched = demandQueries.some((phrase) => phraseMatchesTrend(phrase, { title: query }));
+                                  return <span key={query} className={`${styles.phrase}${matched ? ` ${styles.phraseMatched}`
+                                    : isQuestion(query) ? ` ${styles.phraseQuestion}` : ""}`}>{query}</span>;
+                                })}
+                              </span>}
+                            </span>
+                            <span className={styles.metrics}>
+                              {international && <>
+                                <span className={styles.countryCount}>{countryCount}</span>
+                                <span className={styles.searches}>{countryCount === 1 ? "country" : "countries"}</span>
+                              </>}
+                              <span className={styles.volume}>{compactNumber.format(trend.volume || 0)}+</span>
+                              <span className={styles.searches}>{international ? "combined searches" : "searches"}</span>
+                              {Number.isFinite(trend.growth) && trend.growth > 0 && (
+                                <span className={styles.growth}>+{compactNumber.format(trend.growth)}%</span>
+                              )}
+                              {timing && <span className={styles.timing}>{timing}</span>}
+                            </span>
+                          </button>
+                        </li>
+                        );
+                      })}
+                    </ol>
+                  ) : <p className={styles.empty}>No spike in this rubric for the past {data?.hours || 24} hours. The demand column still shows what people search.</p>}
+                  {departures.length > 0 && (
+                    <details className={styles.departures}>
+                      <summary>Left this top 50 ({departures.length})</summary>
+                      <p>These searches were in the previous collection’s top 50. Their current position is unknown.</p>
+                      <ul>{departures.map((trend) => <li key={trend.title}>
+                        {trend.title} <span>· previously #{trend.previousRank}</span>
+                      </li>)}</ul>
+                    </details>
+                  )}
+                  </div>
+                  <TrendsDemandPanel rubricId={rubric.id} rubricLabel={rubric.label} demand={demand} datasets={datasets}
+                    zoneTrends={zoneTrends} international={international} country={demandCountry} onCountryChange={setDemandCountry} />
+                  </div>
+                </section>
+                );
+              })}
             </>
           )}
         </div>
@@ -662,7 +668,7 @@ export default function GoogleTrendsCategories({ onAvailabilityChange }) {
       <GoogleNewsLiveFeed categoryId={selected?.id || "all"} area={area} trial={trial} loading={loading} unavailable={trialUnavailable} />
       </div>
     </section>
-    {!preview && activePopupTrend && <GoogleTrendsPopup trend={activePopupTrend} area={linkedPopup && !popupTrend ? linkedPopup.area : area}
+    {activePopupTrend && <GoogleTrendsPopup trend={activePopupTrend} area={linkedPopup && !popupTrend ? linkedPopup.area : area}
       queries={popupQueries(data, activePopupTrend)} onClose={closePopup} />}
       </>
       )}

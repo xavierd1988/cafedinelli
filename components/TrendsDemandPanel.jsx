@@ -1,0 +1,113 @@
+"use client";
+
+// DataForSEO column of the Trends desk: what people search in this rubric and
+// zone (Rising and Everyday), with each phrase linked to the Trending now
+// spikes it matches. Reads the static snapshot once per page; see
+// docs/search-demand.md and docs/trends-desk.md.
+import { useEffect, useState } from "react";
+import { validateSearchDemandSnapshot } from "../lib/searchDemand.js";
+import { demandForRubric, spikingTrends } from "../lib/trendSignals.js";
+import styles from "./GoogleTrendsCategories.module.css";
+
+export const SEARCH_DEMAND_URL = "/data/search-demand-snapshot.json";
+const numberFormat = new Intl.NumberFormat("en-US");
+const dateFormat = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+let request = null;
+
+export function loadSearchDemand(fetchImpl = globalThis.fetch) {
+  request ||= Promise.resolve().then(() => fetchImpl(SEARCH_DEMAND_URL))
+    .then((response) => response?.ok ? response.json() : null)
+    .then((snapshot) => snapshot && validateSearchDemandSnapshot(snapshot).length === 0 ? snapshot : null)
+    .catch(() => null)
+    .then((snapshot) => { if (!snapshot) request = null; return snapshot; });
+  return request;
+}
+
+export function useSearchDemand() {
+  const [state, setState] = useState({ snapshot: null, loading: true });
+  useEffect(() => {
+    let live = true;
+    loadSearchDemand().then((snapshot) => { if (live) setState({ snapshot, loading: false }); });
+    return () => { live = false; };
+  }, []);
+  return state;
+}
+
+function risingValue(row) {
+  return row.label || `+${numberFormat.format(row.value)}%`;
+}
+
+export default function TrendsDemandPanel({ rubricId, rubricLabel, demand, datasets, zoneTrends, international, country, onCountryChange }) {
+  const groups = demand.snapshot ? demandForRubric(datasets, rubricId) : [];
+  const rising = [];
+  const seen = new Set();
+  for (const group of groups || []) for (const row of group.rising) {
+    const key = row.query.toLocaleLowerCase("en-US");
+    if (!seen.has(key)) { seen.add(key); rising.push({ ...row, topic: group.name }); }
+  }
+  const everydayGroups = (groups || []).filter((group) => group.everyday.length);
+  const failed = (groups || []).filter((group) => group.status === "failed").map(({ name }) => name);
+  const countries = demand.snapshot?.coverage?.countries || [];
+  const collectedAt = Date.parse(demand.snapshot?.collectedAt);
+
+  return (
+    <aside className={styles.demand} aria-label={`${rubricLabel}: what people search, from DataForSEO`}>
+      <p className={styles.columnLabel}>Demand · DataForSEO</p>
+      {demand.loading ? <p className={styles.demandNote}>Loading DataForSEO…</p>
+        : !demand.snapshot ? <p className={styles.demandNote}>DataForSEO data is unavailable right now.</p>
+        : groups === null ? <p className={styles.demandNote}>Not collected by DataForSEO yet. This rubric gets its own demand column once its topic is added to the collection.</p>
+        : <>
+          <p className={styles.demandMeta}>
+            {Number.isFinite(collectedAt) ? `Collected ${dateFormat.format(new Date(collectedAt))}` : "Collection date unknown"}
+            {" · "}{demand.snapshot.period?.label || "Past 7 days"}
+          </p>
+          {international && countries.length > 0 && <label className={styles.countryPicker}>
+            <span>Country</span>
+            <select value={country} onChange={(event) => { event.stopPropagation(); onCountryChange(event.target.value); }}
+              onClick={(event) => event.stopPropagation()}>
+              {countries.map((item) => <option key={item.code} value={item.code}>{item.name}</option>)}
+            </select>
+          </label>}
+          {rising.length > 0 && <div className={styles.demandGroup}>
+            <p className={styles.demandTitle}>Rising · growing in this rubric</p>
+            <ul className={styles.demandList}>
+              {rising.map((row) => {
+                const spikes = spikingTrends(row.query, zoneTrends);
+                return <li key={`${row.topic}-${row.query}`} className={styles.risingRow}>
+                  <span className={styles.demandPhrase}>
+                    <span>{row.query}</span>
+                    <span className={`${styles.signal} ${styles[spikes.length ? "signal_confirmed" : "signal_ahead"]}`}
+                      title={spikes.length ? `Also spiking in Trending now: ${spikes.join(", ")}` : "Rising here, no Trending now spike in this area yet"}>
+                      {spikes.length ? "Confirmed" : "Ahead of everyone"}
+                    </span>
+                    {(groups || []).length > 1 && <span className={styles.demandTopic}>{row.topic}</span>}
+                  </span>
+                  <span className={styles.risingValue}>{risingValue(row)}</span>
+                </li>;
+              })}
+            </ul>
+          </div>}
+          {everydayGroups.map((group) => <div key={group.code} className={styles.demandGroup}>
+            <p className={styles.demandTitle}>Everyday · {group.name}</p>
+            <ul className={styles.demandList}>
+              {group.everyday.map((row) => {
+                const spikes = spikingTrends(row.query, zoneTrends);
+                const score = Math.max(0, Math.min(100, Number(row.value) || 0));
+                return <li key={row.query} className={styles.everydayRow}>
+                  <span className={spikes.length ? styles.everydayMatched : styles.demandPhrase}
+                    title={spikes.length ? `Spiking in Trending now: ${spikes.join(", ")}` : undefined}>
+                    {row.query}{spikes.length > 0 && <span className={styles.spikingMark}> ↔ spiking</span>}
+                  </span>
+                  <span className={styles.scoreBar} aria-hidden="true"><span style={{ width: `${score}%` }} /></span>
+                  <span className={styles.score}>{row.label || numberFormat.format(row.value)}</span>
+                </li>;
+              })}
+            </ul>
+          </div>)}
+          {!rising.length && !everydayGroups.length && <p className={styles.demandNote}>No DataForSEO phrases for this rubric in this area.</p>}
+          {failed.length > 0 && <p className={styles.demandNote}>Not collected this time: {failed.join(", ")}.</p>}
+          <p className={styles.demandNote}>Everyday score 0–100: interest relative to the top phrase of the same topic, area and period. Rising: growth versus the previous period.</p>
+        </>}
+    </aside>
+  );
+}

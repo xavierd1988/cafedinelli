@@ -15,7 +15,7 @@
 }
 .header { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 16px; }
 .actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px 12px; max-width: 100%; margin-left: auto; }
-.fullscreen { width: 100%; max-width: 1120px; box-sizing: border-box; margin: 0 auto; min-height: 100%; border-radius: 0; }
+.fullscreen { width: 100%; max-width: 1360px; box-sizing: border-box; margin: 0 auto; min-height: 100%; border-radius: 0; }
 .fullscreen .actions > button { display: none; }
 .controls { min-width: 0; }
 .viewTabs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; padding: 5px; border: 1px solid #dbe3ee; border-radius: 10px; background: #f1f5f9; }
@@ -140,3 +140,46 @@
 .departures ul { padding-left: 1.25rem; margin: .4rem 0 0; }
 .departures li { padding: .2rem 0; overflow-wrap: anywhere; }
 .departures li span { color: #64748b; }
+
+/* Trends desk: each rubric shows Trending now spikes beside DataForSEO demand. */
+.legendItem { display: inline-flex; align-items: center; gap: 6px; color: #40516a; font-size: .8125rem; }
+.legendNote { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 10px 0 0; color: #526174; font-size: .8125rem; }
+.deskSection { margin: 0 0 22px; padding-top: 12px; border-top: 3px solid var(--category-color); }
+.deskHeading { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; color: var(--category-color); font-size: 1.125rem; font-weight: 750; }
+.deskCount { color: #526174; font-size: .8125rem; font-weight: 600; }
+.deskColumns { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; }
+.spikes { flex: 999 1 460px; min-width: 0; }
+.demand { flex: 1 1 280px; min-width: 0; padding: 12px 14px; border: 1px solid #dbe3ee; border-radius: 10px; background: #f8faff; }
+.columnLabel { margin: 0 0 6px; color: #40516a; font-size: .6875rem; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; }
+.signals { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.signal { display: inline-flex; align-items: center; padding: 2px 7px; border: 1px solid transparent; border-radius: 999px; font-size: .6875rem; font-weight: 750; letter-spacing: .03em; line-height: 1.5; text-transform: uppercase; white-space: nowrap; }
+.signal_confirmed { background: #1d4ed8; color: #fff; }
+.signal_ahead { background: #111827; color: #fff; }
+.signal_need { background: #ffedd5; color: #9a3412; }
+.signal_early { background: #dbeafe; color: #1e40af; }
+.signal_zones { background: #ede9fe; color: #5b21b6; }
+.signal_everyday { background: #d1fae5; color: #065f46; }
+.signal_flash { border: 1px dashed #6b7280; background: #f3f4f6; color: #4b5563; }
+.phrases { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 8px; }
+.phrase { display: inline-block; max-width: 100%; padding: 3px 9px; border: 1px solid #e2e8f0; border-radius: 999px; background: #f8fafc; color: #1f2a3a; font-size: .8125rem; line-height: 1.4; overflow-wrap: anywhere; }
+.phraseQuestion { border-color: #fdba74; background: #fff7ed; color: #9a3412; font-weight: 650; }
+.phraseMatched { border-color: #93c5fd; background: #eff6ff; color: #1e3a8a; font-weight: 650; }
+.timing { margin-top: 3px; color: #64748b; font-size: .6875rem; white-space: nowrap; }
+.demandMeta { margin: 0 0 10px; color: #526174; font-size: .75rem; }
+.demandNote { margin: 10px 0 0; color: #526174; font-size: .75rem; line-height: 1.5; }
+.demandGroup { margin-top: 12px; }
+.demandTitle { margin: 0 0 6px; color: #263b59; font-size: .75rem; font-weight: 750; letter-spacing: .04em; text-transform: uppercase; }
+.demandList { margin: 0; padding: 0; list-style: none; }
+.risingRow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; border-top: 1px solid #e3e9f2; font-size: .875rem; }
+.demandPhrase { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.demandTopic { color: #64748b; font-size: .6875rem; }
+.risingValue { color: #1e40af; font-weight: 750; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.everydayRow { display: grid; grid-template-columns: minmax(0, 1fr) 72px 28px; align-items: center; gap: 8px; padding: 4px 0; font-size: .875rem; }
+.everydayMatched { min-width: 0; color: #065f46; font-weight: 700; overflow-wrap: anywhere; }
+.spikingMark { font-size: .75rem; font-weight: 650; }
+.scoreBar { display: block; height: 7px; border-radius: 4px; background: #e2e8f0; overflow: hidden; }
+.scoreBar span { display: block; height: 7px; border-radius: 4px; background: #94a3b8; }
+.everydayMatched + .scoreBar span { background: #059669; }
+.score { color: #526174; font-size: .75rem; text-align: right; font-variant-numeric: tabular-nums; }
+.countryPicker { display: flex; align-items: center; gap: 8px; margin: 0 0 6px; color: #40516a; font-size: .8125rem; font-weight: 600; }
+.countryPicker select { min-height: 40px; padding: 6px 8px; border: 1px solid #cbd7e6; border-radius: 6px; background: #fff; color: #263b59; font: inherit; }

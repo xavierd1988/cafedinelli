@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { compareTrendsSnapshots } from "../lib/trendsTrial.js";
 import * as googleTrends from "../lib/googleTrends.js";
 import * as searchDemand from "../lib/searchDemand.js";
+import * as trendSignals from "../lib/trendSignals.js";
 import { startVisibleRefresh } from "../lib/visibleRefresh.js";
 
 const require = createRequire(import.meta.url);
@@ -26,7 +27,9 @@ async function loadUi({ refreshFactory } = {}) {
   let stops = 0;
   const popups = [];
   const feed = await compile("GoogleNewsLiveFeed.jsx");
-  const demandPreview = await compile("SearchDemandPreview.jsx");
+  const demandPanel = await compile("TrendsDemandPanel.jsx");
+  // The desk reads DataForSEO through useSearchDemand; tests set its state.
+  const demand = { value: { snapshot: null, loading: false } };
   const popup = await compile("GoogleTrendsPopup.jsx");
   const categories = await compile("GoogleTrendsCategories.jsx", `
     export const __test = { subscribe, selectArea, selectCategory, getSnapshot, rankMovement, TrackingStatus,
@@ -47,6 +50,7 @@ async function loadUi({ refreshFactory } = {}) {
       if (name.endsWith(".module.css")) return css;
       if (name === "../lib/googleTrends.js") return googleTrends;
       if (name === "../lib/searchDemand.js") return searchDemand;
+      if (name === "../lib/trendSignals.js") return trendSignals;
       if (name === "../lib/visibleRefresh.js") return {
         startVisibleRefresh(run, options) {
           refresh = run; interval = options.intervalMs; starts++;
@@ -58,7 +62,7 @@ async function loadUi({ refreshFactory } = {}) {
         default: ({ children }) => children({ isFullscreen: false, toggleFullscreen() {} }),
         FullscreenButton: () => null };
       if (name === "./GoogleNewsLiveFeed.jsx") return feed;
-      if (name === "./SearchDemandPreview.jsx") return demandPreview;
+      if (name === "./TrendsDemandPanel.jsx") return { __esModule: true, ...demandPanel, useSearchDemand: () => demand.value };
       if (name === "./GoogleTrendsPopup.jsx") return { __esModule: true, default: (props) => {
         popups.push(props);
         return React.createElement("div", { "data-popup-trend": props.trend, "data-popup-area": props.area });
@@ -68,7 +72,7 @@ async function loadUi({ refreshFactory } = {}) {
     new Function("require", "module", "exports", compiled.outputText)(moduleRequire, module, module.exports);
     return module.exports;
   }
-  return { categories, feed, popup, popups, run: (signal) => refresh(signal),
+  return { categories, feed, popup, popups, demand, run: (signal) => refresh(signal),
     schedule: () => ({ interval, starts, stops }) };
 }
 
@@ -100,7 +104,10 @@ await test("each trend shows the searches people type, and the popup lists them 
   const queries = ["fortnite", "is fortnite down", "fortnite server status", "when will fortnite be back up", "fortnite status"];
   for (const category of data.categories) category.trends[0].queries = queries;
   const html = render(ui, data, response(data));
-  assert.match(html, /People search<\/span>fortnite · is fortnite down · fortnite server status \+2/);
+  assert.match(html, /People type<\/span><span class="phrase">fortnite<\/span><span class="phrase phraseQuestion">is fortnite down<\/span>/);
+  const row = html.slice(html.indexOf("People type"), html.indexOf('<span class="metrics">', html.indexOf("People type")));
+  assert.equal((row.match(/<span class="phrase[^"]*">/g) || []).length, 5, "Every search is shown, none cut");
+  assert.match(html, /Signals: Need\. People also search/);
   assert.match(html, /aria-label="Rank 1\. Epic Games\.[^"]*People also search: fortnite, is fortnite down, fortnite server status\. Open related news\."/);
   assert.doesNotMatch(html, /Rank 2\. Quiet trend\.[^"]*People also search/, "Older snapshots without searches render as before");
   assert.deepEqual(ui.categories.__test.popupQueries(data, "Epic Games"), queries);
@@ -111,6 +118,60 @@ await test("each trend shows the searches people type, and the popup lists them 
   assert.match(popup, /href="https:\/\/www\.google\.com\/search\?q=is%20fortnite%20down" target="_blank" rel="noopener noreferrer">is fortnite down</);
   assert.equal((popup.match(/class="gtp-query"/g) || []).length, 5);
   assert.doesNotMatch(renderToStaticMarkup(React.createElement(ui.popup.default, { trend: "Epic Games", onClose() {} })), /What people search/);
+});
+
+await test("the desk stacks every rubric, Sports last, and crosses each spike with DataForSEO demand", async () => {
+  const ui = await loadUi();
+  const demandSnapshot = JSON.parse(await readFile(new URL("../public/data/search-demand-snapshot.json", import.meta.url), "utf8"));
+  ui.demand.value = { snapshot: demandSnapshot, loading: false };
+  const collectedAt = "2026-12-06T17:40:00.000Z";
+  const trend = (title, categoryIds, extra = {}) => ({ title, volume: 1000, categoryIds, startedAt: "2026-12-06T12:00:00.000Z", ...extra });
+  const groups = {
+    news: [trend("chuck schumer", [14], { queries: ["chuck schumer retirement", "how old is chuck schumer", "t"], zones: ["new-york", "california", "us", "international"] }),
+      trend("wind advisory", [20], { volume: 10000, endedAt: "2026-12-06T14:10:00.000Z", queries: [] })],
+    finance: [trend("warren buffett family holiday gifts", [3], { volume: 5000, growth: 1000 }),
+      trend("goldman sachs nvidia stock rating", [3], { volume: 100, growth: 800, startedAt: "2026-12-06T17:10:00.000Z", zones: ["new-york", "california", "us"] })],
+    tech: [], lifestyle: [trend("alpha-gal syndrome", [7])],
+    entertainment: [trend("fortnite infinite", [6], { queries: ["is fortnite down", "fortnite server status"] })],
+    sports: [trend("athletic vs real madrid", [17], { volume: 20000 })]
+  };
+  const data = { area: "new-york", label: "New York State", collectedAt, hours: 24,
+    categories: ["all", ...Object.keys(groups)].map((id) => {
+      const trends = id === "all" ? Object.values(groups).flat() : groups[id];
+      return { id, label: googleTrends.GOOGLE_TRENDS_CATEGORIES.find((category) => category.id === id).label, total: trends.length, trends };
+    }) };
+  const html = render(ui, data, response(data));
+  assert.deepEqual([...html.matchAll(/data-desk-rubric="([a-z]+)"/g)].map((match) => match[1]),
+    ["news", "finance", "tech", "lifestyle", "entertainment", "sports"]);
+  assert.equal((html.match(/data-google-trend="/g) || []).length, 7, "Nothing is filtered out");
+  const row = (title) => html.slice(html.indexOf(`data-google-trend="${title}"`), html.indexOf("</button>", html.indexOf(`data-google-trend="${title}"`)));
+  const signals = (title) => [...row(title).matchAll(/class="signal signal_[a-z]+">([^<]+)</g)].map((match) => match[1]);
+  assert.deepEqual(signals("warren buffett family holiday gifts"), ["Confirmed", "Everyday demand"]);
+  assert.deepEqual(signals("goldman sachs nvidia stock rating"), ["Early", "In 3 zones", "Everyday demand"]);
+  assert.deepEqual(signals("chuck schumer"), ["Need", "In 4 zones"]);
+  assert.deepEqual(signals("wind advisory"), ["Flash in the pan"]);
+  assert.doesNotMatch(row("chuck schumer"), /class="phrase">t</, "Function words are not shown");
+  assert.match(row("chuck schumer"), /phraseQuestion">how old is chuck schumer/);
+  assert.match(row("fortnite infinite"), /phraseQuestion">is fortnite down/);
+  const section = (id) => html.slice(html.indexOf(`data-desk-rubric="${id}"`), html.indexOf("</section>", html.indexOf(`data-desk-rubric="${id}"`)));
+  assert.match(section("news"), /warren buffett<\/span><span class="signal signal_confirmed"[^>]*>Confirmed<\/span><\/span><span class="risingValue">\+13,600%/);
+  assert.match(section("news"), /everydayMatched"[^>]*>warren buffett<span class="spikingMark"> ↔ spiking/);
+  assert.match(section("tech"), /No spike in this rubric/);
+  assert.match(section("tech"), /everydayMatched"[^>]*>nvidia<span class="spikingMark"> ↔ spiking/);
+  assert.match(section("entertainment"), /Not collected by DataForSEO yet/);
+  assert.match(section("sports"), /Everyday · Sports/);
+  assert.doesNotMatch(section("lifestyle"), /Everyday · Sports/, "Sports demand is shown under Sports only");
+  ui.demand.value = { snapshot: null, loading: false };
+  assert.match(render(ui, data, response(data)), /DataForSEO data is unavailable right now/, "Spikes still show without DataForSEO");
+});
+
+await test("International shows DataForSEO one country at a time with a country picker", async () => {
+  const ui = await loadUi();
+  ui.demand.value = { snapshot: JSON.parse(await readFile(new URL("../public/data/search-demand-snapshot.json", import.meta.url), "utf8")), loading: false };
+  const data = snapshot("international", ["Shared"]);
+  const html = render(ui, data, response(data));
+  assert.match(html, /<label class="countryPicker"><span>Country<\/span><select><option value="US" selected="">United States<\/option>/);
+  assert.equal((html.match(/<option value="/g) || []).length / (html.match(/<label class="countryPicker">/g) || []).length, 20);
 });
 
 await test("California uses its own state source, hint and saved ranking", async () => {
@@ -145,17 +206,17 @@ await test("New York State retains its native statewide ranking", async () => {
   assert.doesNotMatch(html, /Los Angeles|New York City|trends\/explore/);
 });
 
-await test("tabs and category legend use current order even when the saved snapshot uses the old order", async () => {
+await test("tabs and desk rubrics use current order (Sports last) even when the saved snapshot uses the old order", async () => {
   const ui = await loadUi(); const data = snapshot();
   const oldOrder = ["all", "news", "sports", "tech", "finance", "entertainment", "lifestyle"];
-  const expected = ["all", "news", "finance", "tech", "entertainment", "lifestyle", "sports"];
+  const expected = ["all", "news", "finance", "tech", "lifestyle", "entertainment", "sports"];
   data.categories = oldOrder.map((id) => ({ ...data.categories[0], id,
     label: googleTrends.GOOGLE_TRENDS_CATEGORIES.find((category) => category.id === id).label }));
   const trial = response(data); const html = render(ui, data, trial);
   const tabOrder = [...html.matchAll(/role="tab"[^>]*id="[^"]+-tab-([a-z]+)"/g)].map((match) => match[1]);
   assert.deepEqual(tabOrder, expected);
-  const legend = html.match(/<ul class="legendItems"[\s\S]*?<\/ul>/)?.[0] || "";
-  assert.deepEqual([...legend.matchAll(/category_([a-z]+)/g)].map((match) => match[1]), expected.slice(1));
+  assert.deepEqual([...html.matchAll(/data-desk-rubric="([a-z]+)"/g)].map((match) => match[1]), expected.slice(1),
+    "All stacks every rubric in the current order");
   assert.deepEqual(data.categories.map(({ id }) => id), oldOrder, "leave source snapshots unchanged");
   assert.deepEqual(trial.categories.map(({ id }) => id), oldOrder, "leave trial comparisons unchanged");
 });

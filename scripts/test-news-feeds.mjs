@@ -44,7 +44,7 @@ try {
     assert.equal(first.feeds[area].categories.length, 7);
     assert.match(first.feeds[area].label, /US edition|US edition, English/);
     assert.equal(first.feeds[area].categories[0].id, "all");
-    assert.deepEqual(first.feeds[area].categories.map(({ id }) => id), ["all", "news", "finance", "tech", "entertainment", "lifestyle", "sports"]);
+    assert.deepEqual(first.feeds[area].categories.map(({ id }) => id), ["all", "news", "finance", "tech", "lifestyle", "entertainment", "sports"]);
   }
   const previous = first.feeds.us.categories.find(({ id }) => id === "tech");
   count = 0;
@@ -107,6 +107,10 @@ try {
   assert.equal(snapshots.california.result.geo, "US-CA");
   assert.ok(maximum <= 4);
   assert.equal(snapshots.international.result.coverage.included.length, 20);
+  // Every area is collected together, so each trend lists the areas where the
+  // same search is trending ("In 4 zones" on the site).
+  assert.deepEqual(snapshots["new-york"].result.categories[0].trends[0].zones, ["new-york", "california", "us", "international"]);
+  assert.deepEqual(snapshots.international.result.categories[0].trends[0].zones, ["new-york", "california", "us", "international"]);
   count = 0;
   await collectGoogleTrendsSnapshots({ deadlineAt: Date.now() - 1 });
   assert.equal(count, 0);

@@ -42,8 +42,9 @@ refreshes only while visible. The old daily article cache is accepted only when
 less than ten minutes old. The daily editorial newsletter is not regenerated.
 No paid data vendor is called by the cron.
 
-The panel's second view, **Search demand preview**, is a separate, dated
-DataForSEO sample published as a static file: `docs/search-demand.md`.
+The section is laid out as a desk: every rubric (Sports last) shows these
+spikes beside the DataForSEO demand of the same area, with signal badges
+(`docs/trends-desk.md`, `docs/search-demand.md`).
 
 ## Google Trends category tabs
 
