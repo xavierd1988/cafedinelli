@@ -57,7 +57,10 @@ test collection that created tasks is never repeated (`waiting-review`).
 collections, without their data.
 
 Keys on Vercel (Production): `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD` (API
-login and password from app.dataforseo.com → API Access). Without them the
+login and password from app.dataforseo.com → API Access). The API login is a
+generated code, not the sign-up email, and the API password is not the account
+password: it is hidden after 24 hours and resent by the "Send by e-mail"
+button. Wrong keys show as `HTTP 401 [40100 …]` in the status. Without them the
 cron does nothing (`not-configured`). Vercel applies a new or changed key only
 to the next deployment: redeploy after adding them.
 
