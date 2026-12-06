@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Collects the "Search demand" snapshot shown in the Google Trends panel.
+// Collects the "Search demand" snapshot by hand, in Live mode. The website
+// collects it itself twice a day (lib/searchDemandSchedule.js).
 // See docs/search-demand.md. Spending is explicit: without --run nothing is
 // sent to DataForSEO.
 //
@@ -99,9 +100,10 @@ async function run() {
 
 function showPlan() {
   const plan = searchDemandPlan();
-  console.log(`Search demand collection plan: ${plan.zones} zones x ${plan.rubrics} rubrics = ${plan.requests} DataForSEO Live requests,`
+  console.log(`Search demand collection plan: ${plan.zones} zones x ${plan.topics} topics = ${plan.requests} DataForSEO Live requests,`
     + ` about $${plan.estimatedCostUsd.toFixed(2)} at $${DATAFORSEO_EXPLORE_LIVE_PRICE_USD} each. Nothing was sent.`);
-  console.log("To collect: node --env-file=.env.local scripts/collect-search-demand.mjs --run");
+  console.log(`The website collects the same requests itself twice a day through the cheaper Standard queue (about $${plan.estimatedStandardCostUsd.toFixed(2)} each): docs/search-demand.md.`);
+  console.log("To collect once by hand: node --env-file=.env.local scripts/collect-search-demand.mjs --run");
   return 0;
 }
 

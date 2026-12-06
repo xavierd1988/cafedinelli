@@ -48,11 +48,14 @@ await test("each zone reads its own DataForSEO datasets, International one count
   const ny = demandDatasets(snapshot, "new-york");
   assert.deepEqual(demandForRubric(ny, "sports").map(({ code }) => code), [20], "Sports uses the Sports topic");
   assert.ok(!demandForRubric(ny, "lifestyle").some(({ code }) => code === 20), "Lifestyle leaves Sports to its own rubric");
-  assert.equal(demandForRubric(ny, "entertainment"), null, "Entertainment is not collected yet");
+  assert.equal(demandForRubric(ny, "entertainment"), null, "The 2026-12-05 file has no Entertainment data");
   assert.deepEqual(demandForRubric(ny, "news")[0].rising.map(({ query }) => query), ["warren buffett", "buffett"]);
   const travel = demandForRubric(ny, "lifestyle").find(({ name }) => name === "Travel");
   assert.deepEqual(travel.everyday, [], "The function word to is not shown as a Travel search");
-  assert.equal(demandForRubric([], "news").length, 0);
+  assert.equal(demandForRubric([], "news"), null, "No dataset: not collected");
+  assert.deepEqual(demandForRubric([{ category: "entertainment", groups: [{ code: 3, name: "Arts & Entertainment", status: "complete",
+    top: [{ query: "golden globes", value: 100 }], rising: [{ query: "wicked", value: 400 }] }] }], "entertainment")
+    .map(({ name, everyday, rising }) => [name, everyday.length, rising.length]), [["Arts & Entertainment", 1, 1]]);
 });
 
 await test("signals: confirmed, everyday demand, need, early, zones and flash in the pan", async () => {

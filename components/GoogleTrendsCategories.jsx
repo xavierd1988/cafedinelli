@@ -361,7 +361,7 @@ function categoriesForTrend(trend) {
 
 export default function GoogleTrendsCategories({ onAvailabilityChange }) {
   const { area, category: selectedId, entries, urlTrend } = useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
-  const demand = useSearchDemand();
+  const demand = useSearchDemand(area);
   const [demandCountry, setDemandCountry] = useState("US");
   const { data, unavailable, loading, failedCoverage, trial, trialUnavailable } = entries[area] || emptyEntry;
   const location = areas.find(({ id }) => id === area);

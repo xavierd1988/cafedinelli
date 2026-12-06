@@ -2,32 +2,65 @@
 
 The Trends desk shows two sources side by side. **Trending now** is collected
 every ten minutes by the Vercel cron (see `continuous-keywords.md`). **Demand**
-is this system: a dated sample of the phrases people searched for, collected
-on demand from Google Trends Explore "Related queries" through DataForSEO.
+is this system: the phrases people searched for in each topic over the past 24
+hours, from Google Trends Explore "Related queries" through DataForSEO,
+collected automatically twice a day.
 
 ## What the website reads
 
-`public/data/search-demand-snapshot.json`, a static file served with the site.
-Since 2026-12-06 it is shown in the "Demand · DataForSEO" column beside each
-rubric of the Trends desk (`components/TrendsDemandPanel.jsx`,
-`docs/trends-desk.md`), loaded once per page. Nothing is fetched from
-DataForSEO by the website, the API or the cron. A new file is published when
-it is committed and pushed to `main`.
+`/api/search-demand?area=<area>`: the latest scheduled collection
+(`cafe:search-demand:v1:latest` in Supabase), keeping only that area's datasets.
+Before the first scheduled collection it returns `{ snapshot: null }` and the
+page shows the static `public/data/search-demand-snapshot.json` (the
+2026-12-05 test, past 7 days, 10 phrases per rubric). The column
+(`components/TrendsDemandPanel.jsx`, `docs/trends-desk.md`) shows the date and
+period of what it displays.
 
-The first collection is dated 2026-12-05 18:45 UTC. The script that produced it
-was not committed; `scripts/collect-search-demand.mjs` (added 2026-12-06)
-rebuilds the same collection from the repository and is the one to use. It is
-tested offline against fixtures shaped like DataForSEO's documented responses;
-check its first live run before publishing (see Collecting).
+## Scheduled collection (since 2026-12-06)
 
-## Coverage
+`/api/cron/search-demand` runs every ten minutes (Vercel Cron, `CRON_SECRET`)
+and calls `runSearchDemand` (`lib/searchDemandSchedule.js`). Most calls do
+nothing. A collection:
+
+1. **Posts** 308 tasks to the DataForSEO Standard queue in 4 calls of at most
+   100 (22 zones × 14 topics, past 24 hours). This is the only paid step.
+2. **Collects** them on the next calls: the free "tasks ready" list, then one
+   free Task GET per finished task, within a 40-second budget per call.
+   After 50 minutes, unfinished tasks are also asked for directly.
+3. **Publishes** when every task is in, or after 3 hours (unfinished tasks
+   count as failed topics). The snapshot replaces the published one only if
+   it is valid and at least half of the tasks succeeded; otherwise the
+   previous one stays.
+
+`SEARCH_DEMAND_MODE` (top of `lib/searchDemandSchedule.js`) decides when a
+collection starts:
+
+| Mode | Collections |
+| --- | --- |
+| `test` (deployed 2026-12-06) | exactly one, as soon as the DataForSEO keys exist, then none until the owner reviews it and the mode is changed |
+| `scheduled` | one per 12-hour slot, 00:00 and 12:00 UTC (7 PM and 7 AM in New York in winter, 8 PM and 8 AM in summer), at most 2 per UTC day |
+| `off` | none |
+
+Safeguards: a lock stops overlapping calls; a per-slot claim (`SET NX`)
+guarantees one paid batch per slot; the daily cap counts collections posted
+that UTC day; a refused payment (DataForSEO 40200/40210) is recorded and not
+retried; credentials are read from the environment only and never stored.
+
+`/api/search-demand?status=1` shows the mode, the current collection
+(posted, succeeded, failed, pending, cost, errors) and the last 60
+collections, without their data.
+
+Keys on Vercel (Production): `DATAFORSEO_LOGIN`, `DATAFORSEO_PASSWORD` (API
+login and password from app.dataforseo.com → API Access). Without them the
+cron does nothing (`not-configured`).
+
+## Coverage and rules
 
 - 22 zones: the 20 countries of the International sample (same list as
   `INTERNATIONAL_COUNTRIES` in `lib/googleTrends.js`), plus New York State and
-  California. The United States dataset is shown both for "United States" and as
-  the US entry of International.
-- 4 rubrics, each made of Google Trends Explore categories (topics). These are
-  Explore category codes, not the Trending Now IDs used by the live view:
+  California.
+- 5 rubrics, 14 Google Trends Explore topics (Explore category codes, not the
+  Trending Now IDs of the live view):
 
   | Rubric | Google topics (code) |
   | --- | --- |
@@ -35,78 +68,41 @@ check its first live run before publishing (see Collecting).
   | Finance | Finance (7) |
   | Tech | Computers & Electronics (5), Internet & Telecom (13) |
   | Lifestyle | Beauty & Fitness (44), Food & Drink (71), Health (45), Hobbies & Leisure (65), Home & Garden (11), Shopping (18), Sports (20), Travel (67) |
+  | Entertainment | Arts & Entertainment (3), Games (8) — added 2026-12-06 |
 
-- One DataForSEO request per zone and topic: 22 × 12 = **264 requests** per
-  collection, past 7 days, web search.
-
-All of this is defined once in `lib/searchDemand.js`.
-
-## Selection and display rules
-
-- Up to **10 distinct phrases per rubric and zone**, taking turns across the
-  rubric's topics in the order above (one new phrase per topic per round). In
-  Lifestyle that gives one or two phrases per topic; in News and Finance, ten
-  from the single topic. A phrase already taken from an earlier topic is skipped.
-- Phrases made only of common function words ("and", "to", "com", "di", "na",
-  "de la"…) are skipped. Google sometimes returns them as a category's top
-  query. The full list is `FUNCTION_WORDS` in `lib/searchDemand.js`.
+- Every Top and Rising phrase Google lists for each topic is kept (no limit of
+  10 any more). A phrase already listed under an earlier topic of the same
+  rubric is not repeated. Phrases made only of function words ("and", "to",
+  "com", "di", "na"…, `FUNCTION_WORDS` in `lib/searchDemand.js`) are skipped,
+  also when displaying older files.
 - Top values are Google's 0–100 interest index, relative to the leading phrase
-  of the same topic, zone and period. They are not search counts and are not
-  comparable across topics or countries.
-- Rising values are percentage growth versus the preceding period. A rising
-  entry is shown only under the topic its phrase was selected from.
-- Function-word filtering and rising attribution are applied again when the
-  panel displays a file, so the 2026-12-05 file shows 863 phrases (17 hidden)
-  without being rewritten.
-
-## Collecting
-
-Spending is explicit. Without `--run` nothing is sent to DataForSEO.
-
-```sh
-node scripts/collect-search-demand.mjs           # plan: 264 requests, about $2.90; sends nothing
-node scripts/collect-search-demand.mjs --check   # validates the published file
-node --env-file=.env.local scripts/collect-search-demand.mjs --run
-```
-
-`--run` needs `DATAFORSEO_LOGIN` and `DATAFORSEO_PASSWORD` (the API login and
-password from app.dataforseo.com → API Access) in the git-ignored
-`.env.local`. They are only needed on the machine that runs the script, not on
-Vercel. Options: `--out <file>`, `--concurrency 1..8` (default 4),
-`--allow-partial`.
-
-The script sends at most 4 requests at a time (DataForSEO warns above 250 Live
-Google Trends tasks per minute), retries a failed request once when a retry can
-help (timeouts, HTTP 429/5xx, DataForSEO 5xxxx and rate-limit errors), and then:
-
-- refuses to write if the snapshot fails validation;
-- leaves the published file unchanged if more than 10% of requests failed,
-  unless `--allow-partial` is given;
-- otherwise replaces `public/data/search-demand-snapshot.json` atomically and
-  prints the actual cost returned by DataForSEO.
-
-Topics that failed are saved with `status: "failed"` and their dataset as
-`partial`; the panel shows "Partial collection" or "Collection unavailable"
-instead of inventing data.
-
-After a first live run, compare a few rows with the matching "View on Google
-Trends" links before committing.
+  of the same topic, zone and period: not search counts, not comparable across
+  topics or countries. Rising values are growth versus the previous period.
+- Over 24 hours some topics of small countries may return few or no phrases.
 
 ## Cost
 
-DataForSEO Google Trends Explore, Live mode: $0.011 per request (published
-price, December 2026), so about **$2.90 per collection**. The Standard queue
-mode is cheaper ($0.0027 per request, results within 45 minutes) but is not
-implemented. There is no schedule: each collection is a deliberate run.
+DataForSEO Google Trends Explore (published prices, December 2026): Standard
+queue $0.0027 per task, Live $0.011. One scheduled collection = 308 tasks ≈
+**$0.83**; twice a day ≈ $1.66 a day, about **$50 a month**. The status page
+records the cost DataForSEO reports for each collection.
+
+## Collecting by hand
+
+`scripts/collect-search-demand.mjs` runs the same 308 requests in Live mode
+(about $3.39) and writes a file. Without `--run` it only prints the plan;
+`--check [file]` validates a file. `--run` needs the two keys in the
+git-ignored `.env.local`:
+`node --env-file=.env.local scripts/collect-search-demand.mjs --run`.
 
 ## File format (`schemaVersion: 1`)
 
 ```text
 { schemaVersion: 1, id, collectedAt (ISO), source, period: { timeRange, label },
   coverage: { countries: [{ code, name, locationCode }], categories: [{ id, name }],
-              states: ["new-york", "california"], maxExpressionsPerRubricZone: 10, selection },
+              states: ["new-york", "california"], maxExpressionsPerRubricZone: 500 (10 in the 2026-12-05 file), selection },
   datasets: [{ country, area: "us" | "international" | "new-york" | "california",
-               category: "news" | "finance" | "tech" | "lifestyle",
+               category: "news" | "finance" | "tech" | "lifestyle" | "entertainment",
                status: "complete" | "partial" | "failed" | "pending",
                groups: [{ code, name, status: "complete" | "failed",
                           top: [{ query, value }], rising: [{ query, value } | { query, label }],
@@ -122,9 +118,12 @@ The panel rejects any other `schemaVersion`. `validateSearchDemandSnapshot` in
 | File | Role |
 | --- | --- |
 | `lib/searchDemand.js` | Zones, rubrics, selection and display rules, validation (browser-safe) |
-| `lib/searchDemandCollector.js` | DataForSEO requests, retries, snapshot assembly (Node only) |
-| `scripts/collect-search-demand.mjs` | Command: plan, check, run |
-| `scripts/test-search-demand.mjs` | Offline tests, including the published file |
+| `lib/searchDemandCollector.js` | DataForSEO requests (Standard queue and Live), snapshot assembly (server only) |
+| `lib/searchDemandSchedule.js` | Scheduled collection: mode, slots, cap, collect, publish, status |
+| `app/api/cron/search-demand/route.js` | Cron entry, every ten minutes |
+| `app/api/search-demand/route.js` | Latest collection for the website (`?area=`), status (`?status=1`) |
+| `scripts/collect-search-demand.mjs` | Command: plan, check, run by hand |
+| `scripts/test-search-demand.mjs`, `scripts/test-search-demand-schedule.mjs` | Offline tests (fake DataForSEO), including the published file |
 | `components/TrendsDemandPanel.jsx` | "Demand · DataForSEO" column of each rubric |
 | `lib/trendSignals.js` | Rubric → topics mapping, matching with spikes, signals |
-| `public/data/search-demand-snapshot.json` | Published snapshot |
+| `public/data/search-demand-snapshot.json` | 2026-12-05 test file, shown until the first scheduled collection |
