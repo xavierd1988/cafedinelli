@@ -27,7 +27,7 @@ function fakeStore() {
 
 // A fake DataForSEO Standard queue. `ready` decides which created tasks are
 // finished; `fail` makes chosen tags fail.
-function fakeDataForSeo({ ready = () => true, fail = new Set(), postStatus = 20000, extraRising = null } = {}) {
+function fakeDataForSeo({ ready = () => true, fail = new Set(), postStatus = 20000, extraRising = null, empty = false } = {}) {
   const tasks = new Map();
   const calls = { post: [], ready: 0, get: 0, auth: new Set() };
   let serial = 0;
@@ -57,7 +57,7 @@ function fakeDataForSeo({ ready = () => true, fail = new Set(), postStatus = 200
       if (!ready(tag, id)) return Response.json({ status_code: 20000, tasks: [{ id, status_code: 40602, status_message: "Task In Queue." }] });
       const [geo, rubric, code] = tag.split("|");
       return Response.json({ status_code: 20000, tasks: [{ id, status_code: 20000, cost: 0, data: { tag }, result: [{ datetime: "2026-12-07 00:20:00 +00:00",
-        items: [{ type: "google_trends_queries_list", data: {
+        items_count: empty ? 0 : 1, items: empty ? [] : [{ type: "google_trends_queries_list", data: {
           top: [{ query: `${geo} ${rubric} ${code} top`, value: 100 }, { query: "and", value: 90 }, { query: `${geo} ${rubric} ${code} second`, value: 40 }],
           rising: [{ query: `${geo} ${rubric} ${code} rising`, value: 450 }, ...(extraRising ? [{ query: extraRising, value: 300 }] : [])] } }] }] }] });
     }
@@ -183,6 +183,21 @@ await test("the next collection marks phrases that were not in the previous one"
   const rows = after.datasets.flatMap(({ groups }) => groups.flatMap((group) => [...group.top, ...group.rising]));
   assert.ok(rows.some((row) => row.query === "brand new phrase" && row.isNew));
   assert.ok(rows.filter((row) => row.query !== "brand new phrase").every((row) => !row.isNew), "Phrases seen this morning are not new");
+});
+
+await test("an empty collection is reread once for free to show what DataForSEO returned", async () => {
+  const store = fakeStore(); const api = fakeDataForSeo({ empty: true });
+  const run = (at) => runSearchDemand({ redis: store, fetch: api.fetch, ...keys, mode: "test", now: () => at, timeBudgetMs: 5000, concurrency: 8 });
+  await run(T0); assert.equal((await run(T0 + minutes(10))).action, "finished");
+  const gets = api.calls.get;
+  const diagnosed = await run(T0 + minutes(20));
+  assert.equal(diagnosed.action, "diagnosed");
+  assert.deepEqual(diagnosed.diagnostic.map(({ tag }) => tag), ["US|news|16", "US|finance|7", "GB|news|16"]);
+  assert.equal(diagnosed.diagnostic[0].itemsCount, 0);
+  assert.equal(api.calls.get, gets + 3);
+  assert.equal((await run(T0 + minutes(30))).action, "waiting-review", "Only once");
+  assert.equal((await getSearchDemandStatus({ redis: store })).current.phrases, 0);
+  assert.equal(api.calls.post.length, 4, "Nothing new is paid");
 });
 
 await test("overlapping calls never pay twice: a running call or a claimed slot stops the other", async () => {
