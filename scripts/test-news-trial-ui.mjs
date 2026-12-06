@@ -179,6 +179,8 @@ await test("phrases missing from the previous collection are marked New, with th
   const news = snapshot.datasets.find(({ area, category }) => area === "new-york" && category === "news");
   const row = news.groups.flatMap(({ rising }) => rising).find(({ query }) => query === "warren buffett");
   row.isNew = true;
+  const fresh = { query: "jobs report", value: 300, isNew: true };
+  news.groups[0].rising.push(fresh);
   ui.demand.value = { snapshot, loading: false };
   const trend = { title: "warren buffett family holiday gifts", volume: 5000, growth: 1000, categoryIds: [3], startedAt: "2026-12-06T22:00:00.000Z" };
   const byRubric = { news: [], finance: [trend], tech: [], lifestyle: [], entertainment: [], sports: [] };
@@ -190,9 +192,11 @@ await test("phrases missing from the previous collection are marked New, with th
   const html = render(ui, data, response(data));
   const section = html.slice(html.indexOf('data-desk-rubric="news"'), html.indexOf("</section>", html.indexOf('data-desk-rubric="news"')));
   assert.match(section, /warren buffett<\/span><span class="signal signal_confirmed"[^>]*>Confirmed<\/span><span class="signal signal_new"[^>]*>New<\/span>/);
-  assert.match(section, /class="newCount">1 new since this morning</);
+  assert.match(section, /class="newCount">2 new since this morning</);
   assert.match(section, /New: not in the previous collection/);
-  assert.equal((section.match(/signal_new/g) || []).length, 1, "Only the new phrase is marked");
+  assert.equal((section.match(/signal_new/g) || []).length, 1, "New beside Confirmed");
+  assert.match(section, new RegExp(`${fresh.query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}</span><span class="signal signal_ahead"[^>]*>Ahead of everyone<`), "New and not spiking: ahead");
+  assert.equal((section.match(/signal_ahead/g) || []).length, 1, "A rising phrase that is not new is not ahead of anyone");
 });
 
 await test("the demand column reads the scheduled collection for its area, else the 2026-12-05 file", async () => {

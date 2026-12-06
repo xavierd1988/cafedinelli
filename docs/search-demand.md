@@ -56,7 +56,10 @@ day; credentials are read from the environment only and never stored.
 "New since": when a collection is published, every Rising or Everyday phrase
 that the previous collection did not have for the same zone and rubric gets
 `isNew: true`, and the snapshot records `comparedWith` (the previous
-collection's date). A topic is compared only if it was collected both times.
+collection's date) and `comparedWithPeriod`. Only like is compared with like:
+the same period, and a topic that had phrases both times. A snapshot whose
+marks were not compared that way is served without them (the 2026-12-06 7-day
+test had been compared with the empty 24-hour one).
 The desk shows a "New" badge and "N new since this morning / last night"
 (`markNewSearchDemandPhrases`, `lib/searchDemand.js`).
 
