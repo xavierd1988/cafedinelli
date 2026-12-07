@@ -43,8 +43,8 @@ collection starts:
 
 | Mode | Collections |
 | --- | --- |
-| `test` (deployed 2026-12-06) | exactly one per `SEARCH_DEMAND_TEST_ID`, as soon as the DataForSEO keys exist, then none until the owner reviews it and the mode is changed (a new test id allows one more) |
-| `scheduled` | 7 AM and 7 PM New York time all year (`SEARCH_DEMAND_SLOT_HOURS`): before the stock market opens and after the day's news and the close; posted by the first cron call after the hour (:05), ready about 45 minutes later; at most 2 per New York day |
+| `test` (2026-12-06) | exactly one per `SEARCH_DEMAND_TEST_ID`, as soon as the DataForSEO keys exist, then none until the owner reviews it and the mode is changed (a new test id allows one more) |
+| `scheduled` (active since 2026-12-07, about $50 a month) | 7 AM and 7 PM New York time all year (`SEARCH_DEMAND_SLOT_HOURS`): before the stock market opens and after the day's news and the close; posted by the first cron call after the hour (:05), ready about 45 minutes later; at most 2 per New York day |
 | `off` | none |
 
 Safeguards: a lock stops overlapping calls; a per-slot claim (`SET NX`)
