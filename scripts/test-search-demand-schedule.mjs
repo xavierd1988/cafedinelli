@@ -70,8 +70,8 @@ const keys = { login: "fixture-login", password: "fixture-password" };
 const T0 = Date.parse("2026-12-07T00:05:00.000Z");
 const minutes = (count) => count * 60 * 1000;
 
-await test("the site starts in test mode: one collection, then nothing until the owner's review", async () => {
-  assert.equal(SEARCH_DEMAND_MODE, "test");
+await test("after the owner's review (2026-12-07) the site collects on schedule", async () => {
+  assert.equal(SEARCH_DEMAND_MODE, "scheduled");
 });
 
 await test("without DataForSEO keys nothing is read, written or sent", async () => {
@@ -122,7 +122,7 @@ await test("test mode posts 308 tasks once, collects them over several calls, pu
   const waiting = await runSearchDemand({ redis: store, fetch: api.fetch, ...keys, mode: "test", now: () => T0 + minutes(24 * 60) });
   assert.equal(waiting.action, "waiting-review"); assert.equal(api.calls.post.length, 4, "No second paid collection in test mode");
   const status = await getSearchDemandStatus({ redis: store });
-  assert.equal(status.mode, "test"); assert.equal(status.estimatedCostPerCollectionUsd, 0.83);
+  assert.equal(status.mode, SEARCH_DEMAND_MODE); assert.equal(status.estimatedCostPerCollectionUsd, 0.83);
   assert.equal(status.history.length, 1); assert.equal(status.current.succeeded, 308);
   assert.ok(!JSON.stringify(status).includes("US-NY news 16 top"), "Status never carries the collected data");
 });
