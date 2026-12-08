@@ -24,9 +24,12 @@ date, period and metrics.
 - **Top keywords** gives the top related queries their own third tab, with
   topic-relative interest indices. It reuses the same collected data, area
   and category controls.
-- Both keyword tabs include text, new-phrase and question filters, topic
-  context, Explore links and CSV export. Collection dates and unavailable or
-  incomplete topics remain visible. There is no nested ranking switch.
+- Both keyword tabs show two columns: the keyword and its Growth or Interest
+  metric. Topic context appears below the keyword when needed. The first 20
+  rows are visible; Show more reveals another 20. A change of area, category,
+  source, country or collection resets the list. Keywords retain Explore links.
+  Collection dates and unavailable or incomplete topics remain visible.
+  Search, CSV export, secondary filters and signal badges are removed.
 - The Google Trends list has no signal legend, signal badges or comparison
   labels from DataForSEO. Search phrases and related news remain available in
   the popup, keeping the ranking compact.
@@ -49,15 +52,10 @@ monthly keyword-volume or SEO-difficulty dataset:
   of the same topic, area and period. Scores from different topics or
   countries must not be combined into a global volume or priority score.
   Being a top phrase over seven days does not establish evergreen demand.
-- **New** means absent from the preceding comparable collection. It does not
-  mean the phrase has just been invented, has no competition or is about to
-  trend. The snapshot's comparison date supplies its time context.
-- The question filter is a text heuristic (`isQuestion` in
-  `lib/trendSignals.js`), rather than a measured search-intent classification.
-  Its current English patterns also include terms such as price, cost,
-  near me and down.
-- Filtering, sorting, Explore links and CSV export use the saved collection;
-  they do not start a paid collection or change the collection schedule.
+- Source-side New marks and question/matching helpers remain in the data
+  model, but are not displayed as filters or badges in the simplified list.
+- Category selection, sorting, Explore links and Show more use the saved
+  collection; they do not start a paid collection or change its schedule.
 
 ## Where DataForSEO comes from for each rubric
 
@@ -78,7 +76,7 @@ the latest scheduled collection, twice a day, past seven days
 The source collection rules remain unchanged: every Top and Rising phrase
 returned by Google is retained, subject to the existing size guard, topic
 deduplication and function-word rules described in `docs/search-demand.md`.
-Display filters affect only what is shown or exported.
+Display controls affect only what is shown.
 
 ## Retained signal helpers
 

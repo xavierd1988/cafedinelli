@@ -17,12 +17,12 @@ const helperSource = componentSource.slice(0, componentStart)
   .replace('"use client";', "");
 const helpers = await import(`data:text/javascript;base64,${Buffer.from(
   `import { demandForRubric, spikingTrends } from ${JSON.stringify(new URL("../lib/trendSignals.js", import.meta.url).href)};\n`
-  + helperSource + "\nexport { collectGroups, rowsForMode, metricValue, csvCell, exploreUrl, exportRows };"
+  + helperSource + "\nexport { collectGroups, rowsForMode, metricValue, exploreUrl };"
 ).toString("base64")}`);
 
 // Render the actual controlled workspace with a saved-data hook. Mode changes
 // come from the parent's source tabs and never trigger a collector request.
-function renderWorkspace(snapshot, props = {}) {
+function createWorkspace(snapshot, props = {}) {
   const require = createRequire(import.meta.url);
   const ts = require("typescript");
   const compiled = ts.transpileModule(componentSource, { fileName: "SearchDemandWorkspace.jsx", reportDiagnostics: true,
@@ -30,25 +30,74 @@ function renderWorkspace(snapshot, props = {}) {
   assert.equal(compiled.diagnostics.length, 0, "workspace compiles");
   const requestedAreas = [];
   const nodes = [];
+  const states = [];
+  let activeStates = states;
+  let childStates = [];
+  let childKey;
+  let stateIndex = 0;
+  let currentSnapshot = snapshot;
+  let currentProps = { area: "us", categoryId: "news", categoryLabel: "News", ...props };
   const module = { exports: {} };
   const moduleRequire = (name) => {
-    if (name === "react") return React;
+    if (name === "react") return { ...React, useId: () => "workspace-test",
+      useState(initial) {
+        const index = stateIndex++;
+        const frame = activeStates;
+        if (!(index in frame)) frame[index] = typeof initial === "function" ? initial() : initial;
+        return [frame[index], (value) => { frame[index] = typeof value === "function" ? value(frame[index]) : value; }];
+      } };
     if (name === "react/jsx-runtime") {
       const runtime = require(name);
-      return { ...runtime, jsx(type, props, key) { nodes.push({ type, props }); return runtime.jsx(type, props, key); },
-        jsxs(type, props, key) { nodes.push({ type, props }); return runtime.jsxs(type, props, key); } };
+      const element = (type, props, key, create) => {
+        nodes.push({ type, props, key });
+        if (typeof type === "function" && type.name === "KeywordTable") {
+          // Model React's keyed child identity while retaining the real table
+          // and its event handlers; a changed edition key remounts its hooks.
+          if (childKey !== key) { childStates = []; childKey = key; }
+          return create(function KeyedTable() {
+            const before = { frame: activeStates, index: stateIndex };
+            activeStates = childStates; stateIndex = 0;
+            try { return type(props); } finally { activeStates = before.frame; stateIndex = before.index; }
+          }, {}, key);
+        }
+        return create(type, props, key);
+      };
+      return { ...runtime, jsx: (type, props, key) => element(type, props, key, runtime.jsx),
+        jsxs: (type, props, key) => element(type, props, key, runtime.jsxs) };
     }
     if (name.endsWith(".module.css")) return { __esModule: true, default: new Proxy({}, { get: (_, key) => String(key) }) };
     if (name === "../lib/trendSignals.js") return trendSignals;
-    if (name === "./TrendsDemandPanel.jsx") return { useSearchDemand(area) { requestedAreas.push(area); return { snapshot, loading: false }; },
+    if (name === "./TrendsDemandPanel.jsx") return { useSearchDemand(area) { requestedAreas.push(area); return { snapshot: currentSnapshot, loading: false }; },
       newSinceLabel() { return null; } };
     return require(name);
   };
   new Function("require", "module", "exports", compiled.outputText)(moduleRequire, module, module.exports);
-  const html = renderToStaticMarkup(React.createElement(module.exports.default, {
-    area: "us", categoryId: "news", categoryLabel: "News", ...props
-  }));
-  return { html, requestedAreas, nodes };
+  return {
+    render(nextProps = {}, nextSnapshot = currentSnapshot) {
+      currentProps = { ...currentProps, ...nextProps };
+      currentSnapshot = nextSnapshot;
+      activeStates = states; stateIndex = 0; nodes.length = 0;
+      const html = renderToStaticMarkup(module.exports.default(currentProps));
+      return { html, requestedAreas: [...requestedAreas], nodes: [...nodes] };
+    }
+  };
+}
+
+function renderWorkspace(snapshot, props = {}) { return createWorkspace(snapshot, props).render(); }
+function textContent(value) {
+  if (value == null || typeof value === "boolean") return "";
+  if (typeof value === "string" || typeof value === "number") return String(value);
+  if (Array.isArray(value)) return value.map(textContent).join("");
+  return textContent(value.props?.children);
+}
+function visibleRows(html) {
+  const body = html.match(/<tbody>([\s\S]*?)<\/tbody>/)?.[1] || "";
+  return (body.match(/<tr(?:>| )/g) || []).length;
+}
+function showMore(result) {
+  const button = result.nodes.find(({ type, props }) => type === "button" && /show .*more/i.test(textContent(props.children)));
+  assert.ok(button, "A show-more button is available for remaining rows");
+  button.props.onClick({ stopPropagation() {} });
 }
 
 function displaySnapshot() {
@@ -56,6 +105,20 @@ function displaySnapshot() {
     coverage: { countries: [{ code: "US", name: "United States" }, { code: "FR", name: "France" }] },
     datasets: [{ area: "us", country: "US", category: "news", status: "complete", groups: [{ code: 16, name: "News", status: "complete",
       top: [{ query: "Top only query", value: 100 }], rising: [{ query: "Rising only query", value: 200 }] }] }] };
+}
+
+function largeSnapshot() {
+  const snapshot = displaySnapshot();
+  snapshot.id = "pagination-fixture";
+  snapshot.datasets = [
+    ["us", "US", "news", 16, "News"], ["us", "US", "finance", 7, "Finance"],
+    ["new-york", "US", "news", 16, "News"], ["california", "US", "news", 16, "News"],
+    ["international", "FR", "news", 16, "News"]
+  ].map(([area, country, category, code, name]) => ({ area, country, category, status: "complete",
+    groups: [{ code, name, status: "complete",
+      top: Array.from({ length: 45 }, (_, index) => ({ query: `${area} ${category} top ${index + 1}`, value: 100 - index })),
+      rising: Array.from({ length: 45 }, (_, index) => ({ query: `${area} ${category} rising ${index + 1}`, value: 1000 - index })) }] }));
+  return snapshot;
 }
 
 const tests = [];
@@ -78,9 +141,9 @@ function groups() {
 
 await test("The parent-controlled Top mode displays top keywords without an internal ranking switch", () => {
   const { html, requestedAreas, nodes } = renderWorkspace(displaySnapshot(), { mode: "top" });
-  assert.match(html, /<h3>Top keywords/);
+  assert.doesNotMatch(html, /<h3/);
   assert.match(html, /Top only query/); assert.match(html, /100\/100/);
-  assert.match(html, /Interest is a topic-specific index, not search volume/);
+  assert.match(html, /(?:[Ii]nterest|0.?100)[^<]*(?:topic|search volume)|(?:topic-specific|same topic)[^<]*(?:index|volume)/);
   assert.doesNotMatch(html, /Rising only query|Rising searches|>Growth<|DataForSEO query ranking/);
   assert.ok(!nodes.some(({ type, props }) => type === "button" && ["Rising", "Top searches"].includes(props.children)),
     "Only the source navigation chooses ranking mode");
@@ -90,7 +153,7 @@ await test("The parent-controlled Top mode displays top keywords without an inte
 await test("The default and explicit Rising modes show growth without leaking Top rows", () => {
   for (const props of [{}, { mode: "rising" }]) {
     const { html, requestedAreas } = renderWorkspace(displaySnapshot(), props);
-    assert.match(html, /<h3>Rising searches/);
+    assert.doesNotMatch(html, /<h3/);
     assert.match(html, /Rising only query/); assert.match(html, /\+200%/); assert.match(html, />Growth</);
     assert.doesNotMatch(html, /Top only query|100\/100/);
     assert.deepEqual(requestedAreas, ["us"]);
@@ -100,8 +163,85 @@ await test("The default and explicit Rising modes show growth without leaking To
 await test("An empty Top collection never falls back to Rising results", () => {
   const snapshot = displaySnapshot(); snapshot.datasets[0].groups[0].top = [];
   const { html } = renderWorkspace(snapshot, { mode: "top" });
-  assert.match(html, /No top queries returned/);
+  assert.match(html, /No keywords for this category and area/);
   assert.doesNotMatch(html, /Rising only query/);
+});
+
+await test("The simplified workspace has only keyword and metric columns without search, export or checkboxes", () => {
+  for (const mode of ["rising", "top"]) {
+    const { html, nodes } = renderWorkspace(displaySnapshot(), { mode });
+    const headings = nodes.filter(({ type }) => type === "th").map(({ props }) => textContent(props.children));
+    assert.equal(headings.length, 2);
+    assert.deepEqual(headings, ["Keyword", mode === "top" ? "Interest" : "Growth"]);
+    assert.ok(!nodes.some(({ type }) => type === "input"), "There is no keyword search or checkbox filter");
+    assert.doesNotMatch(html, /Export CSV|Find a query|Search queries|Only new|Questions &amp; needs|>Signals<|Clear filters|Also trending/);
+    assert.equal((html.match(/<time /g) || []).length, 1, "The saved timestamp is shown once");
+    assert.match(html, /Past 7 days/); assert.match(html, /dateTime="2026-12-08T13:00:00Z"/);
+    const link = nodes.find(({ type, props }) => type === "a" && props.href?.includes("trends.google.com"));
+    assert.ok(link, "Every keyword retains its source link");
+    assert.equal(new URL(link.props.href).searchParams.get("cat"), "16");
+    assert.equal(new URL(link.props.href).searchParams.get("geo"), "US");
+    assert.equal(new URL(link.props.href).searchParams.get("date"), "now 7-d");
+  }
+});
+
+await test("Topic provenance is a small subline only when the chosen list spans topics or All", () => {
+  const single = renderWorkspace(displaySnapshot());
+  assert.doesNotMatch(single.html, /class="topic"/);
+  const all = renderWorkspace(displaySnapshot(), { categoryId: "all", categoryLabel: "All" });
+  assert.match(all.html, /class="topic">News<\/span>/);
+  const snapshot = displaySnapshot();
+  snapshot.datasets = [{ area: "us", country: "US", category: "tech", status: "complete", groups: [
+    { code: 5, name: "Computers & Electronics", status: "complete", top: [], rising: [{ query: "Computer query", value: 200 }] },
+    { code: 13, name: "Internet & Telecom", status: "complete", top: [], rising: [{ query: "Internet query", value: 100 }] }
+  ] }];
+  const multiple = renderWorkspace(snapshot, { categoryId: "tech", categoryLabel: "Tech" });
+  assert.match(multiple.html, /class="topic">Computers &amp; Electronics<\/span>/);
+  assert.match(multiple.html, /class="topic">Internet &amp; Telecom<\/span>/);
+  assert.equal(multiple.nodes.filter(({ type }) => type === "th").length, 2);
+});
+
+await test("Long keyword lists initially show 20 rows and reveal the rest in steps without collecting new data", () => {
+  for (const mode of ["rising", "top"]) {
+    const workspace = createWorkspace(largeSnapshot(), { mode });
+    let result = workspace.render();
+    assert.equal(visibleRows(result.html), 20);
+    showMore(result); result = workspace.render(); assert.equal(visibleRows(result.html), 40);
+    showMore(result); result = workspace.render(); assert.equal(visibleRows(result.html), 45);
+    assert.ok(!result.nodes.some(({ type, props }) => type === "button" && /show .*more/i.test(textContent(props.children))));
+    assert.ok(result.requestedAreas.every((area) => area === "us"), "Pagination keeps reading the same saved area");
+  }
+});
+
+await test("Changing area, category, mode or saved snapshot resets an expanded list to its first 20 rows", () => {
+  for (const [label, props, updateSnapshot] of [
+    ["area", { area: "new-york" }], ["category", { categoryId: "finance", categoryLabel: "Finance" }],
+    ["mode", { mode: "top" }], ["snapshot", {}, (snapshot) => ({ ...snapshot, id: "next-pagination-fixture", collectedAt: "2026-12-08T14:00:00Z" })]
+  ]) {
+    const snapshot = largeSnapshot(); const workspace = createWorkspace(snapshot);
+    let result = workspace.render(); showMore(result); result = workspace.render();
+    assert.equal(visibleRows(result.html), 40, `${label}: baseline expanded`);
+    const previousKey = result.nodes.find(({ type }) => type?.name === "KeywordTable").key;
+    result = workspace.render(props, updateSnapshot ? updateSnapshot(snapshot) : snapshot);
+    assert.notEqual(result.nodes.find(({ type }) => type?.name === "KeywordTable").key, previousKey, `${label}: React receives a new table identity`);
+    assert.equal(visibleRows(result.html), 20, `${label}: the changed scope starts with 20 rows`);
+    showMore(result); result = workspace.render(); assert.equal(visibleRows(result.html), 40, `${label}: the new scope can expand`);
+  }
+});
+
+await test("International keeps one country selector and resets expanded rows when its country changes", () => {
+  const workspace = createWorkspace(largeSnapshot(), { area: "international" });
+  let result = workspace.render();
+  assert.equal(result.nodes.filter(({ type }) => type === "select").length, 1);
+  assert.equal(visibleRows(result.html), 20);
+  showMore(result); result = workspace.render(); assert.equal(visibleRows(result.html), 40);
+  const country = result.nodes.find(({ type }) => type === "select");
+  country.props.onChange({ stopPropagation() {}, target: { value: "FR" } });
+  result = workspace.render(); assert.equal(visibleRows(result.html), 20);
+  const links = result.nodes.filter(({ type, props }) => type === "a" && props.href?.includes("trends.google.com"));
+  assert.equal(links.length, 20); assert.ok(links.every(({ props }) => new URL(props.href).searchParams.get("geo") === "FR"));
+  assert.match(result.html, /international news rising/);
+  assert.doesNotMatch(result.html, /us news rising/);
 });
 
 await test("Top preserves source order within each topic instead of comparing topic-specific indices", () => {
@@ -136,14 +276,6 @@ await test("Deduplication is scoped to query, topic and geography", () => {
   assert.notEqual(otherGeo[0].key, rows[0].key);
 });
 
-await test("National matching uses real spikes while International never confirms a country from an aggregate", () => {
-  const trends = [{ title: "Faster" }, { title: "Faster" }, { title: "Growing" }];
-  const national = helpers.rowsForMode(groups(), "rising", "US", trends, true);
-  assert.deepEqual(national.find(({ query }) => query === "Faster").spikes, ["Faster"]);
-  const international = helpers.rowsForMode(groups(), "rising", "FR", trends, false);
-  assert.ok(international.every(({ spikes }) => spikes.length === 0));
-});
-
 await test("Rubric grouping preserves topic coverage, Sports isolation and failed topics", async () => {
   const snapshot = JSON.parse(await readFile(new URL("../public/data/search-demand-snapshot.json", import.meta.url), "utf8"));
   const datasets = demandDatasets(snapshot, "us");
@@ -165,58 +297,6 @@ await test("Explore links keep exact query, topic, selected geography and suppor
     assert.equal(url.searchParams.get("geo"), geo);
     assert.equal(url.searchParams.get("cat"), "5");
     assert.equal(url.searchParams.get("date"), expectedDate);
-  }
-});
-
-await test("CSV quotes commas, quotes and newlines and neutralizes spreadsheet formulas", () => {
-  assert.equal(helpers.csvCell('hello, "world"\nnext line'), '"hello, ""world""\nnext line"');
-  assert.equal(helpers.csvCell(null), '""');
-  for (const value of ['=HYPERLINK("https://example.com")', "+SUM(A1)", "-2+3", "@SUM(A1)", "  =1+1", "\t=1+1", "\r=1+1"]) {
-    assert.ok(helpers.csvCell(value).startsWith('"\''), `formula neutralized: ${JSON.stringify(value)}`);
-  }
-  assert.equal(helpers.csvCell("café search"), '"café search"');
-});
-
-await test("CSV download contains only supplied filtered rows with complete metric and source context", async () => {
-  const original = { document: globalThis.document, create: URL.createObjectURL, revoke: URL.revokeObjectURL, timeout: globalThis.setTimeout };
-  let blob;
-  let appended = false;
-  let clicked = false;
-  let removed = false;
-  let revoked = null;
-  const anchor = { click() { clicked = true; }, remove() { removed = true; } };
-  try {
-    globalThis.document = { createElement(tag) { assert.equal(tag, "a"); return anchor; }, body: { append(value) { assert.equal(value, anchor); appended = true; } } };
-    URL.createObjectURL = (value) => { blob = value; return "blob:workspace-export"; };
-    URL.revokeObjectURL = (value) => { revoked = value; };
-    globalThis.setTimeout = (callback) => { callback(); return 1; };
-    const snapshot = { collectedAt: "2026-12-08T13:00:00Z", comparedWith: "2026-12-07T23:00:00Z", period: { label: "Past 7 days" }, source: "Google Trends via DataForSEO" };
-    const row = { query: 'how to use "café", today', topic: "Computers & Electronics", topicCode: 5, rubric: "Tech", value: 200, isNew: true, spikes: ["Café launch"], collectedAt: "2026-12-08T12:45:00Z" };
-    helpers.exportRows([row], { mode: "rising", geo: "US-NY", snapshot, since: "since last night" });
-    assert.ok(blob instanceof Blob);
-    assert.equal(blob.type, "text/csv;charset=utf-8");
-    const bytes = new Uint8Array(await blob.arrayBuffer());
-    assert.deepEqual([...bytes.slice(0, 3)], [0xef, 0xbb, 0xbf], "UTF-8 BOM supports spreadsheet imports");
-    const csv = await blob.text();
-    assert.equal(csv.split("\r\n").length, 2, "one header and exactly the filtered row");
-    assert.ok(csv.includes('"Query","Topic","Topic code","Rubric","Geo","Metric","Value","Label","New since previous collection","Previous collection","Also trending","Period","Collected at","Source"'));
-    assert.ok(csv.includes('"how to use ""café"", today","Computers & Electronics","5","Tech","US-NY","Growth percent","200","","Yes","2026-12-07T23:00:00Z","Café launch","Past 7 days","2026-12-08T12:45:00Z","Google Trends via DataForSEO"'));
-    assert.equal(anchor.download, "dataforseo-us-ny-rising-2026-12-08.csv");
-    assert.equal(anchor.href, "blob:workspace-export");
-    assert.ok(appended && clicked && removed);
-    assert.equal(revoked, "blob:workspace-export");
-
-    helpers.exportRows([{ ...row, value: 25, isNew: false, collectedAt: null }], { mode: "top", geo: "FR", snapshot, since: null });
-    const topCSV = await blob.text();
-    assert.ok(topCSV.includes('"FR","Relative interest 0-100 within this topic","25"'));
-    assert.ok(topCSV.includes('"Past 7 days","2026-12-08T13:00:00Z"'), "snapshot timestamp fills absent per-topic timestamp");
-    assert.ok(!topCSV.includes('"Yes"'));
-  } finally {
-    if (original.document === undefined) delete globalThis.document;
-    else globalThis.document = original.document;
-    URL.createObjectURL = original.create;
-    URL.revokeObjectURL = original.revoke;
-    globalThis.setTimeout = original.timeout;
   }
 });
 

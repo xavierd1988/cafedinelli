@@ -7,8 +7,9 @@ Trending now is collected every ten minutes by the Vercel cron (see
 searched for in each topic over the past seven days, from Google Trends
 Explore "Related queries", collected automatically twice a day. Its standalone
 workspace shows Rising searches in DataForSEO and Top searches in the separate
-Top keywords tab. Both offer text/new/question filters, Explore links and CSV
-export of the visible results.
+Top keywords tab. Both show a compact keyword/metric table, topic context and
+Explore links. Show more reveals 20 additional rows. There is no text search,
+CSV export or secondary keyword filter.
 
 Rising is percentage growth; Top searches is a relative 0–100 interest index
 within one topic, zone and period. These data do not include monthly search
@@ -30,7 +31,7 @@ Before the first scheduled collection it returns `{ snapshot: null }` and the
 page shows the static `public/data/search-demand-snapshot.json` (the
 2026-12-05 test, past 7 days, 10 phrases per rubric). The workspace
 (`components/SearchDemandWorkspace.jsx`, `docs/trends-desk.md`) shows the date
-and period of what it displays. Its controls and export use saved data and do
+and period of what it displays. Its display controls use saved data and do
 not trigger a paid request. `components/TrendsDemandPanel.jsx` retains the
 shared loading hook and the older panel implementation.
 
@@ -72,8 +73,8 @@ collection's date) and `comparedWithPeriod`. Only like is compared with like:
 the same period, and a topic that had phrases both times. A snapshot whose
 marks were not compared that way is served without them (the 2026-12-06 7-day
 test had been compared with the empty 24-hour one).
-The workspace can filter these New phrases using the snapshot's comparison
-date (`markNewSearchDemandPhrases`, `lib/searchDemand.js`).
+The simplified workspace does not display these New marks; they remain in
+the snapshot with its comparison date (`markNewSearchDemandPhrases`, `lib/searchDemand.js`).
 
 An attempt that created no task at all (wrong keys → HTTP 401, refused
 payment → 40200/40210) costs nothing. It is recorded with its errors and the
@@ -165,7 +166,7 @@ The loading hook rejects any other `schemaVersion`. `validateSearchDemandSnapsho
 | `app/api/search-demand/route.js` | Latest collection for the website (`?area=`), status (`?status=1`) |
 | `scripts/collect-search-demand.mjs` | Command: plan, check, run by hand |
 | `scripts/test-search-demand.mjs`, `scripts/test-search-demand-schedule.mjs` | Offline tests (fake DataForSEO), including the published file |
-| `components/SearchDemandWorkspace.jsx` | Standalone DataForSEO tab, filters, Explore links and CSV export |
+| `components/SearchDemandWorkspace.jsx` | Compact DataForSEO and Top keywords tables, topic context and Show more |
 | `components/TrendsDemandPanel.jsx` | Shared data-loading hook and retained older panel implementation |
 | `lib/trendSignals.js` | Rubric → topics mapping, question heuristic and retained signal helpers |
 | `public/data/search-demand-snapshot.json` | 2026-12-05 test file, shown until the first scheduled collection |

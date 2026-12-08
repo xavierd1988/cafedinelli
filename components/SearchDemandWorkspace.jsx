@@ -1,8 +1,8 @@
 "use client";
 
 import { useId, useState } from "react";
-import { useSearchDemand, newSinceLabel } from "./TrendsDemandPanel.jsx";
-import { demandDatasets, demandForRubric, isQuestion, spikingTrends } from "../lib/trendSignals.js";
+import { useSearchDemand } from "./TrendsDemandPanel.jsx";
+import { demandDatasets, demandForRubric, spikingTrends } from "../lib/trendSignals.js";
 import styles from "./SearchDemandWorkspace.module.css";
 
 const RUBRICS = [
@@ -57,35 +57,9 @@ function exploreUrl(row, geo, period) {
   return `https://trends.google.com/trends/explore?${params}`;
 }
 
-function csvCell(value) {
-  let text = String(value ?? "");
-  if (/^[\s]*[=+\-@\t\r]/u.test(text)) text = `'${text}`;
-  return `"${text.replaceAll('"', '""')}"`;
-}
-
-function exportRows(rows, { mode, geo, snapshot, since }) {
-  const records = [["Query", "Topic", "Topic code", "Rubric", "Geo", "Metric", "Value", "Label", "New since previous collection", "Previous collection", "Also trending", "Period", "Collected at", "Source"]];
-  rows.forEach((row) => records.push([row.query, row.topic, row.topicCode, row.rubric, geo,
-    mode === "rising" ? "Growth percent" : "Relative interest 0-100 within this topic",
-    row.value ?? "", row.label || "", since && row.isNew ? "Yes" : "", snapshot.comparedWith || "", row.spikes.join("; "),
-    snapshot.period?.label || "", row.collectedAt || snapshot.collectedAt, snapshot.source]));
-  const blob = new Blob(["\uFEFF", records.map((record) => record.map(csvCell).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = `dataforseo-${geo.toLowerCase()}-${mode}-${snapshot.collectedAt.slice(0, 10)}.csv`;
-  document.body.append(anchor);
-  anchor.click();
-  anchor.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
-
 export default function SearchDemandWorkspace({ area, categoryId = "all", categoryLabel = "All", zoneTrends = [], mode = "rising" }) {
   const demand = useSearchDemand(area);
   const [country, setCountry] = useState("US");
-  const [query, setQuery] = useState("");
-  const [onlyNew, setOnlyNew] = useState(false);
-  const [questions, setQuestions] = useState(false);
   const id = useId().replace(/:/g, "");
   const snapshot = demand.snapshot;
   const international = area === "international";
@@ -95,72 +69,62 @@ export default function SearchDemandWorkspace({ area, categoryId = "all", catego
   const datasets = demandDatasets(snapshot, area, selectedCountry);
   const groups = collectGroups(datasets, categoryId);
   const rows = rowsForMode(groups, mode, geo, zoneTrends, !international);
-  const since = newSinceLabel(snapshot?.comparedWith, snapshot?.collectedAt);
-  const newCount = since ? rows.filter((row) => row.isNew).length : 0;
-  const questionCount = rows.filter((row) => isQuestion(row.query)).length;
-  const needle = normalize(query);
-  const filtered = rows.filter((row) => (!needle || normalize(`${row.query} ${row.topic} ${row.rubric}`).includes(needle))
-    && (!onlyNew || !since || row.isNew) && (!questions || isQuestion(row.query)));
   const failed = groups.filter(({ status }) => status === "failed");
   const collected = validDate(snapshot?.collectedAt) ? dateFormat.format(new Date(snapshot.collectedAt)) : null;
   const historical = collected && Date.now() - Date.parse(snapshot.collectedAt) > 24 * 60 * 60 * 1000;
+  // Changing the edition or filters starts a fresh, compact list.
+  const listScope = [area, categoryId, mode, geo, snapshot?.collectedAt].join("|");
 
   return <section className={styles.workspace} aria-label={mode === "top" ? "Top keywords" : "DataForSEO search demand"} aria-busy={demand.loading} data-search-demand-workspace="">
-    <header className={styles.heading}>
-      <div>
-        <h3>{mode === "top" ? "Top keywords" : "Rising searches"} <span>DataForSEO</span></h3>
-        <p className={styles.meta}>{categoryLabel} · {snapshot?.period?.label || "Past 7 days"}{collected && <> · Collected <time dateTime={snapshot.collectedAt}>{collected}</time></>}</p>
-      </div>
-      <button className={styles.button} type="button" disabled={!filtered.length || !snapshot}
-        onClick={(event) => { event.stopPropagation(); exportRows(filtered, { mode, geo, snapshot, since }); }}>Export CSV</button>
-    </header>
-    {demand.loading ? <p className={styles.notice} role="status">Loading DataForSEO…</p>
-      : !snapshot ? <p className={styles.notice} role="status">DataForSEO data is temporarily unavailable.</p>
+    <p className={styles.meta} title="Google Trends via DataForSEO">
+      {snapshot?.period?.label || "Past 7 days"}{collected && <> · Updated <time dateTime={snapshot.collectedAt}>{collected}</time></>}
+    </p>
+    {demand.loading ? <p className={styles.notice} role="status">Loading keywords…</p>
+      : !snapshot ? <p className={styles.notice} role="status">Keywords are temporarily unavailable.</p>
       : <>
-        {historical && <p className={styles.warning} role="status">Historical snapshot · more than 24 hours old. Collected {collected}.</p>}
-        {international && countries.length > 0 && <div className={styles.toolbar}>
-          <label className={styles.country} htmlFor={`${id}-country`}>Country
-            <select id={`${id}-country`} value={selectedCountry} onClick={(event) => event.stopPropagation()}
-              onChange={(event) => { event.stopPropagation(); setCountry(event.target.value); }}>
-              {countries.map(({ code, name }) => <option key={code} value={code}>{name || code}</option>)}
-            </select>
-          </label>
-        </div>}
-        <p className={styles.context}>{mode === "rising" ? "Growth versus the previous period, highest first." : "Relative interest within each topic. Topics keep their source order."}</p>
-        <div className={styles.filters}>
-          <label className={styles.search} htmlFor={`${id}-search`}><span>Find a query or topic</span>
-            <input id={`${id}-search`} type="search" value={query} placeholder="Search queries…" onClick={(event) => event.stopPropagation()}
-              onChange={(event) => setQuery(event.target.value)} />
-          </label>
-          <label className={styles.check}><input type="checkbox" checked={Boolean(since && onlyNew)} disabled={!since}
-            title={since ? `Absent from the previous collection ${since}` : "Available after two comparable collections"}
-            onClick={(event) => event.stopPropagation()} onChange={(event) => setOnlyNew(event.target.checked)} />Only new{since && <span>{newCount}</span>}</label>
-          <label className={styles.check}><input type="checkbox" checked={questions}
-            onClick={(event) => event.stopPropagation()} onChange={(event) => setQuestions(event.target.checked)} />Questions & needs <span>{questionCount}</span></label>
-        </div>
-        <div className={styles.resultLine}><p role="status">{filtered.length} of {rows.length} queries{since && <> · New {since}</>}</p>
-          {(query || onlyNew || questions) && <button className={styles.reset} type="button" onClick={(event) => { event.stopPropagation(); setQuery(""); setOnlyNew(false); setQuestions(false); }}>Clear filters</button>}
-        </div>
-        {failed.length > 0 && <p className={styles.warning} role="status">Partial collection · unavailable topics: {failed.map(({ name }) => name).join(", ")}.</p>}
+        {historical && <p className={styles.warning} role="status">The latest available collection is more than 24 hours old.</p>}
+        {international && countries.length > 0 && <label className={styles.country} htmlFor={`${id}-country`}>Country
+          <select id={`${id}-country`} value={selectedCountry} onClick={(event) => event.stopPropagation()}
+            onChange={(event) => { event.stopPropagation(); setCountry(event.target.value); }}>
+            {countries.map(({ code, name }) => <option key={code} value={code}>{name || code}</option>)}
+          </select>
+        </label>}
+        <p className={styles.context}>{mode === "rising" ? "Growth compared with the previous period." : "Interest within each topic, on a scale of 0–100."}</p>
+        {failed.length > 0 && <p className={styles.warning} role="status">Unavailable topics: {failed.map(({ name }) => name).join(", ")}.</p>}
         {!groups.length ? <p className={styles.notice}>No collection for this category and area yet.</p>
-          : !rows.length ? <p className={styles.notice}>No {mode === "rising" ? "rising" : "top"} queries returned for this category and area.</p>
-          : !filtered.length ? <p className={styles.notice}>No queries match these filters.</p>
-          : <div className={styles.tableWrap} tabIndex={0} role="region" aria-label="DataForSEO queries">
-            <table className={styles.table}>
-              <thead><tr><th scope="col">Search query</th><th scope="col">Topic</th><th scope="col" className={styles.metric}
-                title={mode === "rising" ? "Percentage growth versus the previous period. Breakout is retained as reported." : "Google Trends interest index, 0–100 relative to the top phrase of the same topic, area and period; not search volume."}>{mode === "rising" ? "Growth" : "Interest"}</th><th scope="col">Signals</th></tr></thead>
-              <tbody>{filtered.map((row) => <tr key={row.key}>
-                <td><a href={exploreUrl(row, geo, snapshot.period?.timeRange)} target="_blank" rel="noopener noreferrer"
-                  title={`Explore ${row.query} on Google Trends`} onClick={(event) => event.stopPropagation()}>{row.query}</a></td>
-                <td className={styles.topic}>{row.topic}<span>{row.rubric}</span></td>
-                <td className={styles.metric}>{metricValue(row, mode)}</td>
-                <td className={styles.signals}>{since && row.isNew && <span className={styles.new} title={`Absent from the previous comparable collection ${since}`}>New</span>}
-                  {row.spikes.length > 0 && <span className={styles.trending} title={`Also in Google Trending now: ${row.spikes.join(", ")}`}>Also trending</span>}
-                  {!(since && row.isNew) && !row.spikes.length && <span className={styles.dash}>—</span>}</td>
-              </tr>)}</tbody>
-            </table>
-          </div>}
-        <p className={styles.footnote}>Google Trends related queries via DataForSEO · {mode === "top" ? "Interest is a topic-specific index, not search volume." : "Breakout is shown as reported by the source."}</p>
+          : !rows.length ? <p className={styles.notice}>No keywords for this category and area.</p>
+          : <KeywordTable key={listScope} rows={rows} mode={mode} geo={geo} period={snapshot.period?.timeRange}
+              showTopics={categoryId === "all" || groups.length > 1} categoryLabel={categoryLabel} />}
       </>}
   </section>;
+}
+
+function KeywordTable({ rows, mode, geo, period, showTopics, categoryLabel }) {
+  const [limit, setLimit] = useState(20);
+  const visible = rows.slice(0, limit);
+  const remaining = rows.length - visible.length;
+  return <>
+    <div className={styles.tableWrap}>
+      <table className={styles.table} aria-label={`${categoryLabel} ${mode === "top" ? "top keywords" : "rising keywords"}`}>
+        <thead><tr><th scope="col">Keyword</th><th scope="col" className={styles.metric}
+          title={mode === "rising" ? "Growth versus the previous period. Breakout is shown as reported." : "Relative interest for the same topic, area and period. This index is not search volume."}>
+          {mode === "rising" ? "Growth" : "Interest"}
+        </th></tr></thead>
+        <tbody>{visible.map((row) => <tr key={row.key}>
+          <td><a href={exploreUrl(row, geo, period)} target="_blank" rel="noopener noreferrer"
+            title={`Explore ${row.query} on Google Trends`} onClick={(event) => event.stopPropagation()}>{row.query}</a>
+            {showTopics && <span className={styles.topic}>{row.topic}</span>}
+          </td>
+          <td className={styles.metric}>{metricValue(row, mode)}</td>
+        </tr>)}</tbody>
+      </table>
+    </div>
+    <div className={styles.listFooter}>
+      <span role="status">{visible.length} of {rows.length} keywords</span>
+      {remaining > 0 && <button className={styles.more} type="button"
+        onClick={(event) => { event.stopPropagation(); setLimit((value) => value + 20); }}>
+        Show {Math.min(20, remaining)} more
+      </button>}
+    </div>
+  </>;
 }
