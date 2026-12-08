@@ -18,8 +18,8 @@
 .fullscreen { width: 100%; max-width: 1360px; box-sizing: border-box; margin: 0 auto; min-height: 100%; border-radius: 0; }
 .fullscreen .actions > button { display: none; }
 .controls { min-width: 0; }
-.viewTabs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 16px; padding: 5px; border: 1px solid #dbe3ee; border-radius: 10px; background: #f1f5f9; }
-.viewTab { flex: 1 1 160px; min-height: 44px; padding: 9px 12px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: #526174; font: inherit; font-size: .875rem; font-weight: 650; cursor: pointer; }
+.viewTabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-top: 16px; padding: 5px; border: 1px solid #dbe3ee; border-radius: 10px; background: #f1f5f9; }
+.viewTab { min-width: 0; min-height: 44px; padding: 9px 8px; border: 1px solid transparent; border-radius: 7px; background: transparent; color: #526174; font: inherit; font-size: .875rem; font-weight: 650; line-height: 1.3; cursor: pointer; }
 .viewTab:hover { color: #245ab5; background: #eaf1ff; }
 .activeView, .activeView:hover { border-color: #cbd7e6; background: #fff; color: #17468f; box-shadow: 0 1px 3px #183e7a12; }
 .viewPanel { min-width: 0; }

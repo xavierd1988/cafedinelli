@@ -1,13 +1,14 @@
 # Search demand (DataForSEO)
 
-The Trends desk separates **Google Trends** and **DataForSEO** into source
+The Trends desk has **Google Trends**, **DataForSEO** and **Top keywords**
 tabs, with shared area and category controls (see `trends-desk.md`). Google
 Trending now is collected every ten minutes by the Vercel cron (see
 `continuous-keywords.md`). DataForSEO is this system: the phrases people
 searched for in each topic over the past seven days, from Google Trends
 Explore "Related queries", collected automatically twice a day. Its standalone
-workspace offers Rising and Top searches, text/new/question filters, Explore
-links and CSV export of the visible results.
+workspace shows Rising searches in DataForSEO and Top searches in the separate
+Top keywords tab. Both offer text/new/question filters, Explore links and CSV
+export of the visible results.
 
 Rising is percentage growth; Top searches is a relative 0–100 interest index
 within one topic, zone and period. These data do not include monthly search

@@ -10,11 +10,15 @@ import SearchDemandWorkspace from "./SearchDemandWorkspace.jsx";
 import styles from "./GoogleTrendsCategories.module.css";
 
 const areas = GOOGLE_TRENDS_AREAS;
-// Buttons: the United States first (where the news and the markets are),
-// then its two big states, then the world as early signals.
-const areaButtonOrder = ["us", "new-york", "california", "international"];
+// State editions first, then the United States immediately before International.
+const areaButtonOrder = ["new-york", "california", "us", "international"];
 const areaButtons = [...areas].sort((a, b) => areaButtonOrder.indexOf(a.id) - areaButtonOrder.indexOf(b.id));
 const areaButtonLabels = { "new-york": "New York", california: "California", us: "United States", international: "International" };
+const views = [
+  { id: "trends", label: "Google Trends" },
+  { id: "dataforseo", label: "DataForSEO" },
+  { id: "keywords", label: "Top keywords" }
+];
 const preferenceKey = "cafe:google-trends:area";
 const retiredAreas = new Map([["los-angeles", "california"], ["new-york-city", "new-york"]]);
 const emptyEntry = {
@@ -60,7 +64,9 @@ function urlSelection() {
     const trend = url.hash === "#google-trends" && area && requestedArea === area && (!requestedCategory || category)
       && params.getAll("cafeTrend").length === 1 && value?.trim() && value.length <= 200
       && !/[\u0000-\u001f\u007f-\u009f\ud800-\udfff]/u.test(value) ? value : null;
-    const view = ["dataforseo", "preview"].includes(params.get("cafeView")) ? "dataforseo" : "trends";
+    const requestedView = params.get("cafeView");
+    const view = requestedView === "keywords" ? "keywords"
+      : ["dataforseo", "preview"].includes(requestedView) ? "dataforseo" : "trends";
     return { area, category, trend, view: trend ? "trends" : view };
   } catch { return { area: null, category: null, trend: null, view: "trends" }; }
 }
@@ -104,14 +110,14 @@ function syncUrlSelection() {
     url.searchParams.set("cafeArea", snapshot.area);
     if (snapshot.category && snapshot.category !== "all") url.searchParams.set("cafeCategory", snapshot.category);
     else url.searchParams.delete("cafeCategory");
-    if (snapshot.view === "dataforseo") url.searchParams.set("cafeView", "dataforseo");
+    if (snapshot.view && snapshot.view !== "trends") url.searchParams.set("cafeView", snapshot.view);
     else url.searchParams.delete("cafeView");
     window.history.replaceState(window.history.state, "", url);
   } catch { /* The controls also work when history is unavailable. */ }
 }
 
 function selectView(view, syncUrl = true) {
-  if (!["trends", "dataforseo"].includes(view)) return;
+  if (!views.some(({ id }) => id === view)) return;
   if (syncUrl) dismissUrlTrend();
   if (snapshot.view !== view) {
     snapshot = { ...snapshot, view };
@@ -356,7 +362,7 @@ export default function GoogleTrendsCategories({ onAvailabilityChange }) {
   useEffect(() => {
     // The original edition contains US data, so it is only a valid fallback
     // for the US selection. Regional failures never reveal it under NY/World.
-    onAvailabilityChange?.(view === "dataforseo" || area !== "us" || Boolean(data));
+    onAvailabilityChange?.(view !== "trends" || area !== "us" || Boolean(data));
   }, [area, data, view, onAvailabilityChange]);
   useEffect(() => { setPopupTrend(null); }, [area, selectedId, view]);
   useEffect(() => {
@@ -388,7 +394,7 @@ export default function GoogleTrendsCategories({ onAvailabilityChange }) {
   const includedCountries = coverage?.included || [];
   const unavailableCountries = coverage?.unavailable || [];
   const zoneTrends = data?.categories?.find(({ id }) => id === "all")?.trends || [];
-  const title = view === "dataforseo" ? "DataForSEO" : "Google Trends";
+  const title = views.find(({ id }) => id === view)?.label || "Google Trends";
   const visibleTrends = (selected?.trends || []).slice(0, 50);
   const comparison = trialMatchesSnapshot(trial, data) ? comparisonIssue(trial, selected.id) : null;
   const departures = trialMatchesSnapshot(trial, data) && trial.comparisonComparable
@@ -409,7 +415,7 @@ export default function GoogleTrendsCategories({ onAvailabilityChange }) {
           </header>
           <div className={styles.controls} data-trends-controls="">
             <div className={styles.viewTabs} role="tablist" aria-label="Data source">
-              {[{ id: "trends", label: "Google Trends" }, { id: "dataforseo", label: "DataForSEO" }].map((source) => (
+              {views.map((source, sourceIndex) => (
                 <button key={source.id} type="button" role="tab" id={`${instanceId}-source-${source.id}`}
                   aria-controls={`${instanceId}-source-panel-${source.id}`} aria-selected={view === source.id}
                   tabIndex={view === source.id ? 0 : -1}
@@ -418,8 +424,9 @@ export default function GoogleTrendsCategories({ onAvailabilityChange }) {
                   onKeyDown={(event) => {
                     if (!["ArrowLeft", "ArrowRight", "Home", "End"].includes(event.key)) return;
                     event.preventDefault(); event.stopPropagation();
-                    const next = event.key === "Home" ? "trends" : event.key === "End" ? "dataforseo"
-                      : view === "trends" ? "dataforseo" : "trends";
+                    const nextIndex = event.key === "Home" ? 0 : event.key === "End" ? views.length - 1
+                      : (sourceIndex + (event.key === "ArrowRight" ? 1 : -1) + views.length) % views.length;
+                    const next = views[nextIndex].id;
                     selectView(next);
                     event.currentTarget.parentElement.querySelector(`[id="${instanceId}-source-${next}"]`)?.focus();
                   }}>{source.label}</button>
@@ -527,7 +534,11 @@ export default function GoogleTrendsCategories({ onAvailabilityChange }) {
           </div>
           <div role="tabpanel" id={`${instanceId}-source-panel-dataforseo`} aria-labelledby={`${instanceId}-source-dataforseo`}
             hidden={view !== "dataforseo"} className={styles.viewPanel}>
-            {view === "dataforseo" && <SearchDemandWorkspace area={area} categoryId={selected.id} categoryLabel={selected.label} zoneTrends={zoneTrends} />}
+            {view === "dataforseo" && <SearchDemandWorkspace mode="rising" area={area} categoryId={selected.id} categoryLabel={selected.label} zoneTrends={zoneTrends} />}
+          </div>
+          <div role="tabpanel" id={`${instanceId}-source-panel-keywords`} aria-labelledby={`${instanceId}-source-keywords`}
+            hidden={view !== "keywords"} className={styles.viewPanel}>
+            {view === "keywords" && <SearchDemandWorkspace mode="top" area={area} categoryId={selected.id} categoryLabel={selected.label} zoneTrends={zoneTrends} />}
           </div>
         </section>
         {activePopupTrend && <GoogleTrendsPopup trend={activePopupTrend} area={linkedPopup && !popupTrend ? linkedPopup.area : area}

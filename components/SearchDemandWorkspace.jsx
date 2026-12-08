@@ -80,10 +80,9 @@ function exportRows(rows, { mode, geo, snapshot, since }) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export default function SearchDemandWorkspace({ area, categoryId = "all", categoryLabel = "All", zoneTrends = [] }) {
+export default function SearchDemandWorkspace({ area, categoryId = "all", categoryLabel = "All", zoneTrends = [], mode = "rising" }) {
   const demand = useSearchDemand(area);
   const [country, setCountry] = useState("US");
-  const [mode, setMode] = useState("rising");
   const [query, setQuery] = useState("");
   const [onlyNew, setOnlyNew] = useState(false);
   const [questions, setQuestions] = useState(false);
@@ -106,10 +105,10 @@ export default function SearchDemandWorkspace({ area, categoryId = "all", catego
   const collected = validDate(snapshot?.collectedAt) ? dateFormat.format(new Date(snapshot.collectedAt)) : null;
   const historical = collected && Date.now() - Date.parse(snapshot.collectedAt) > 24 * 60 * 60 * 1000;
 
-  return <section className={styles.workspace} aria-label="DataForSEO search demand" aria-busy={demand.loading} data-search-demand-workspace="">
+  return <section className={styles.workspace} aria-label={mode === "top" ? "Top keywords" : "DataForSEO search demand"} aria-busy={demand.loading} data-search-demand-workspace="">
     <header className={styles.heading}>
       <div>
-        <h3>Search demand <span>DataForSEO</span></h3>
+        <h3>{mode === "top" ? "Top keywords" : "Rising searches"} <span>DataForSEO</span></h3>
         <p className={styles.meta}>{categoryLabel} · {snapshot?.period?.label || "Past 7 days"}{collected && <> · Collected <time dateTime={snapshot.collectedAt}>{collected}</time></>}</p>
       </div>
       <button className={styles.button} type="button" disabled={!filtered.length || !snapshot}
@@ -119,18 +118,14 @@ export default function SearchDemandWorkspace({ area, categoryId = "all", catego
       : !snapshot ? <p className={styles.notice} role="status">DataForSEO data is temporarily unavailable.</p>
       : <>
         {historical && <p className={styles.warning} role="status">Historical snapshot · more than 24 hours old. Collected {collected}.</p>}
-        <div className={styles.toolbar}>
-          <div className={styles.modes} role="group" aria-label="DataForSEO query ranking">
-            <button type="button" aria-pressed={mode === "rising"} onClick={(event) => { event.stopPropagation(); setMode("rising"); }}>Rising</button>
-            <button type="button" aria-pressed={mode === "top"} onClick={(event) => { event.stopPropagation(); setMode("top"); }}>Top searches</button>
-          </div>
-          {international && countries.length > 0 && <label className={styles.country} htmlFor={`${id}-country`}>Country
+        {international && countries.length > 0 && <div className={styles.toolbar}>
+          <label className={styles.country} htmlFor={`${id}-country`}>Country
             <select id={`${id}-country`} value={selectedCountry} onClick={(event) => event.stopPropagation()}
               onChange={(event) => { event.stopPropagation(); setCountry(event.target.value); }}>
               {countries.map(({ code, name }) => <option key={code} value={code}>{name || code}</option>)}
             </select>
-          </label>}
-        </div>
+          </label>
+        </div>}
         <p className={styles.context}>{mode === "rising" ? "Growth versus the previous period, highest first." : "Relative interest within each topic. Topics keep their source order."}</p>
         <div className={styles.filters}>
           <label className={styles.search} htmlFor={`${id}-search`}><span>Find a query or topic</span>

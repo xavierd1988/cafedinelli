@@ -1,14 +1,14 @@
 # Trends desk
 
-The desk separates its sources into two tabs: **Google Trends** and
-**DataForSEO**. Area and category controls are shared, so switching source
+The desk has three tabs: **Google Trends**, **DataForSEO** and
+**Top keywords**. Area and category controls are shared, so switching source
 keeps the selected geography and rubric. Each source keeps its own collection
 date, period and metrics.
 
 ## Layout
 
-- Area buttons: United States first (the default), then New York State,
-  California and International (`areaButtonOrder` in
+- Area buttons: New York State, California, United States (the default),
+  then International (`areaButtonOrder` in
   `components/GoogleTrendsCategories.jsx`).
 - Category buttons: All, News, Finance, Tech, Lifestyle, Entertainment, then
   Sports (`GOOGLE_TRENDS_CATEGORIES` in `lib/googleTrends.js`).
@@ -19,11 +19,14 @@ date, period and metrics.
   volume, growth and timing. Clicking a trend opens the related news popup
   and its associated searches.
 - **DataForSEO** opens a separate keyword workspace
-  (`components/SearchDemandWorkspace.jsx`). Rising and Top searches are
-  distinct modes. Text, new-phrase and question filters help narrow the
-  collected phrases; topic context stays visible. Explore links open the
-  underlying Google Trends topic and the visible results can be exported as
-  CSV. Collection dates and unavailable or incomplete topics remain visible.
+  (`components/SearchDemandWorkspace.jsx`) for rising searches, sorted by
+  growth.
+- **Top keywords** gives the top related queries their own third tab, with
+  topic-relative interest indices. It reuses the same collected data, area
+  and category controls.
+- Both keyword tabs include text, new-phrase and question filters, topic
+  context, Explore links and CSV export. Collection dates and unavailable or
+  incomplete topics remain visible. There is no nested ranking switch.
 - The Google Trends list has no signal legend, signal badges or comparison
   labels from DataForSEO. Search phrases and related news remain available in
   the popup, keeping the ranking compact.
@@ -42,7 +45,7 @@ monthly keyword-volume or SEO-difficulty dataset:
 
 - **Rising** is percentage growth versus the previous period. A source label
   such as Breakout stays a label, without an invented numeric value.
-- **Top searches** is a 0–100 interest index relative to the leading phrase
+- **Top keywords** is a 0–100 interest index relative to the leading phrase
   of the same topic, area and period. Scores from different topics or
   countries must not be combined into a global volume or priority score.
   Being a top phrase over seven days does not establish evergreen demand.

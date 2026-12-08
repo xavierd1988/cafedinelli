@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { demandDatasets } from "../lib/trendSignals.js";
+import { createRequire } from "node:module";
+import React from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import * as trendSignals from "../lib/trendSignals.js";
+const { demandDatasets } = trendSignals;
 
 // Exercise the component's actual browser-safe helpers without changing its
 // public exports or loading JSX/CSS in Node. No collector or paid API is called.
@@ -15,6 +19,44 @@ const helpers = await import(`data:text/javascript;base64,${Buffer.from(
   `import { demandForRubric, spikingTrends } from ${JSON.stringify(new URL("../lib/trendSignals.js", import.meta.url).href)};\n`
   + helperSource + "\nexport { collectGroups, rowsForMode, metricValue, csvCell, exploreUrl, exportRows };"
 ).toString("base64")}`);
+
+// Render the actual controlled workspace with a saved-data hook. Mode changes
+// come from the parent's source tabs and never trigger a collector request.
+function renderWorkspace(snapshot, props = {}) {
+  const require = createRequire(import.meta.url);
+  const ts = require("typescript");
+  const compiled = ts.transpileModule(componentSource, { fileName: "SearchDemandWorkspace.jsx", reportDiagnostics: true,
+    compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, esModuleInterop: true, target: ts.ScriptTarget.ES2022 } });
+  assert.equal(compiled.diagnostics.length, 0, "workspace compiles");
+  const requestedAreas = [];
+  const nodes = [];
+  const module = { exports: {} };
+  const moduleRequire = (name) => {
+    if (name === "react") return React;
+    if (name === "react/jsx-runtime") {
+      const runtime = require(name);
+      return { ...runtime, jsx(type, props, key) { nodes.push({ type, props }); return runtime.jsx(type, props, key); },
+        jsxs(type, props, key) { nodes.push({ type, props }); return runtime.jsxs(type, props, key); } };
+    }
+    if (name.endsWith(".module.css")) return { __esModule: true, default: new Proxy({}, { get: (_, key) => String(key) }) };
+    if (name === "../lib/trendSignals.js") return trendSignals;
+    if (name === "./TrendsDemandPanel.jsx") return { useSearchDemand(area) { requestedAreas.push(area); return { snapshot, loading: false }; },
+      newSinceLabel() { return null; } };
+    return require(name);
+  };
+  new Function("require", "module", "exports", compiled.outputText)(moduleRequire, module, module.exports);
+  const html = renderToStaticMarkup(React.createElement(module.exports.default, {
+    area: "us", categoryId: "news", categoryLabel: "News", ...props
+  }));
+  return { html, requestedAreas, nodes };
+}
+
+function displaySnapshot() {
+  return { collectedAt: "2026-12-08T13:00:00Z", source: "Google Trends via DataForSEO", period: { timeRange: "past_7_days", label: "Past 7 days" },
+    coverage: { countries: [{ code: "US", name: "United States" }, { code: "FR", name: "France" }] },
+    datasets: [{ area: "us", country: "US", category: "news", status: "complete", groups: [{ code: 16, name: "News", status: "complete",
+      top: [{ query: "Top only query", value: 100 }], rising: [{ query: "Rising only query", value: 200 }] }] }] };
+}
 
 const tests = [];
 async function test(name, run) {
@@ -33,6 +75,34 @@ function groups() {
       rising: [{ query: "Duplicate", value: 15 }, { query: "Faster", value: 200 }] }
   ];
 }
+
+await test("The parent-controlled Top mode displays top keywords without an internal ranking switch", () => {
+  const { html, requestedAreas, nodes } = renderWorkspace(displaySnapshot(), { mode: "top" });
+  assert.match(html, /<h3>Top keywords/);
+  assert.match(html, /Top only query/); assert.match(html, /100\/100/);
+  assert.match(html, /Interest is a topic-specific index, not search volume/);
+  assert.doesNotMatch(html, /Rising only query|Rising searches|>Growth<|DataForSEO query ranking/);
+  assert.ok(!nodes.some(({ type, props }) => type === "button" && ["Rising", "Top searches"].includes(props.children)),
+    "Only the source navigation chooses ranking mode");
+  assert.deepEqual(requestedAreas, ["us"]);
+});
+
+await test("The default and explicit Rising modes show growth without leaking Top rows", () => {
+  for (const props of [{}, { mode: "rising" }]) {
+    const { html, requestedAreas } = renderWorkspace(displaySnapshot(), props);
+    assert.match(html, /<h3>Rising searches/);
+    assert.match(html, /Rising only query/); assert.match(html, /\+200%/); assert.match(html, />Growth</);
+    assert.doesNotMatch(html, /Top only query|100\/100/);
+    assert.deepEqual(requestedAreas, ["us"]);
+  }
+});
+
+await test("An empty Top collection never falls back to Rising results", () => {
+  const snapshot = displaySnapshot(); snapshot.datasets[0].groups[0].top = [];
+  const { html } = renderWorkspace(snapshot, { mode: "top" });
+  assert.match(html, /No top queries returned/);
+  assert.doesNotMatch(html, /Rising only query/);
+});
 
 await test("Top preserves source order within each topic instead of comparing topic-specific indices", () => {
   const input = groups();

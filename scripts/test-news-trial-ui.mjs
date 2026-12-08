@@ -72,7 +72,7 @@ async function loadUi({ refreshFactory } = {}) {
       if (name === "./SearchDemandWorkspace.jsx") return { __esModule: true, default: (props) => {
         workspaces.push(props);
         return React.createElement("div", { "data-search-demand-workspace": "", "data-area": props.area,
-          "data-category": props.categoryId }, "DataForSEO workspace");
+          "data-category": props.categoryId, "data-mode": props.mode }, "DataForSEO workspace");
       } };
       if (name === "./TrendsDemandPanel.jsx") return { __esModule: true, ...demandPanel, useSearchDemand: () => demand.value };
       if (name === "./GoogleTrendsPopup.jsx") return { __esModule: true, default: (props) => {
@@ -150,10 +150,31 @@ await test("DataForSEO is a separate workspace that retains the selected area an
   assert.doesNotMatch(html, /data-google-trend=|Latest headlines/);
   assert.equal(ui.workspaces.length, 1);
   assert.equal(ui.workspaces[0].area, "new-york"); assert.equal(ui.workspaces[0].categoryId, "finance");
+  assert.equal(ui.workspaces[0].mode, "rising");
   assert.ok(ui.workspaces[0].zoneTrends.some(({ title }) => title === "State trend"));
   ui.categories.__test.setSnapshot({ area: "us", view: "dataforseo", category: "tech", entries: {} });
   const withoutTrends = renderToStaticMarkup(React.createElement(ui.categories.default));
   assert.match(withoutTrends, /data-search-demand-workspace=""[^>]*data-area="us"[^>]*data-category="tech"/);
+  assert.doesNotMatch(withoutTrends, /Loading Google Trends|Live Google Trends.*unavailable/);
+});
+
+await test("Top keywords is the third source and uses the same independent workspace in Top mode", async () => {
+  const ui = await loadUi(); const data = snapshot("california", ["State trend"]);
+  const html = render(ui, data, response(data), { view: "keywords", category: "tech" });
+  const sourceTabs = ui.nodes.filter(({ type, props }) => type === "button" && props.role === "tab");
+  assert.deepEqual(sourceTabs.map(({ props }) => props.children), ["Google Trends", "DataForSEO", "Top keywords"]);
+  assert.equal(sourceTabs.filter(({ props }) => props["aria-selected"]).length, 1);
+  assert.equal(sourceTabs.at(-1).props["aria-selected"], true);
+  assert.equal(sourceTabs.at(-1).props.tabIndex, 0);
+  assert.ok(sourceTabs.slice(0, -1).every(({ props }) => props.tabIndex === -1));
+  assert.match(html, /<h2[^>]*>Top keywords<\/h2>/);
+  assert.match(html, /data-search-demand-workspace=""[^>]*data-area="california"[^>]*data-category="tech"[^>]*data-mode="top"/);
+  assert.doesNotMatch(html, /data-google-trend=|Latest headlines/);
+  assert.equal(ui.workspaces.length, 1);
+  assert.equal(ui.workspaces[0].mode, "top");
+  ui.categories.__test.setSnapshot({ area: "us", view: "keywords", category: "finance", entries: {} });
+  const withoutTrends = renderToStaticMarkup(React.createElement(ui.categories.default));
+  assert.match(withoutTrends, /data-search-demand-workspace=""[^>]*data-area="us"[^>]*data-category="finance"[^>]*data-mode="top"/);
   assert.doesNotMatch(withoutTrends, /Loading Google Trends|Live Google Trends.*unavailable/);
 });
 
@@ -206,7 +227,7 @@ await test("all four areas are direct accessible buttons with one active choice 
   const ui = await loadUi(); const data = snapshot();
   const html = render(ui, data, response(data));
   const areaChoices = [...html.matchAll(/data-trends-area="([^"]+)"/g)].map((match) => match[1]);
-  assert.deepEqual(areaChoices, ["us", "new-york", "california", "international"]);
+  assert.deepEqual(areaChoices, ["new-york", "california", "us", "international"]);
   assert.equal(ui.nodes.filter(({ props }) => props["data-trends-area"] && props["aria-pressed"]).length, 1);
   assert.match(html, /role="group"[^>]*aria-label="Search area"/);
   assert.doesNotMatch(html, /<select|<option/);
@@ -461,7 +482,7 @@ function browserLocation(url) {
     removeEventListener(name) { listeners.delete(name); } } };
 }
 
-await test("source tabs and category controls switch with the keyboard and keep useful URL filters", async () => {
+await test("all three source tabs cycle with the keyboard and preserve area and category filters", async () => {
   const ui = await loadUi(); const api = ui.categories.__test;
   const original = { window: globalThis.window };
   const browser = browserLocation("https://www.dinelliscafe.com/?keep=public#google-trends");
@@ -472,42 +493,51 @@ await test("source tabs and category controls switch with the keyboard and keep 
     const focused = []; let prevented = 0; let stopped = 0;
     const keyEvent = (key) => ({ key, preventDefault() { prevented++; }, stopPropagation() { stopped++; },
       currentTarget: { parentElement: { querySelector(selector) { return { focus() { focused.push(selector); } }; } } } });
-    source().props.onKeyDown(keyEvent("ArrowRight"));
-    assert.equal(api.getSnapshot().view, "dataforseo");
-    assert.equal(new URL(browser.window.location.href).searchParams.get("cafeView"), "dataforseo");
+    const pressSource = (key, expected) => {
+      source().props.onKeyDown(keyEvent(key));
+      assert.equal(api.getSnapshot().view, expected);
+      assert.equal(new URL(browser.window.location.href).searchParams.get("cafeView"), expected === "trends" ? null : expected);
+      assert.match(focused.at(-1), new RegExp(`source-${expected}`));
+      renderToStaticMarkup(React.createElement(ui.categories.default));
+    };
+    pressSource("ArrowRight", "dataforseo");
+    pressSource("ArrowRight", "keywords");
+    pressSource("ArrowRight", "trends");
+    pressSource("ArrowLeft", "keywords");
+    pressSource("Home", "trends");
+    pressSource("End", "keywords");
     assert.equal(new URL(browser.window.location.href).searchParams.get("cafeArea"), "new-york");
     assert.equal(new URL(browser.window.location.href).searchParams.get("keep"), "public");
-    renderToStaticMarkup(React.createElement(ui.categories.default));
-    assert.match(focused.at(-1), /source-dataforseo/);
     const category = ui.nodes.findLast(({ type, props }) => type === "button" && props.children === "All");
     category.props.onKeyDown(keyEvent("ArrowLeft"));
     assert.equal(api.getSnapshot().category, "sports");
-    assert.equal(new URL(browser.window.location.href).searchParams.get("cafeView"), "dataforseo");
+    assert.equal(new URL(browser.window.location.href).searchParams.get("cafeView"), "keywords");
     assert.equal(new URL(browser.window.location.href).searchParams.get("cafeCategory"), "sports");
-    source().props.onKeyDown(keyEvent("Home"));
-    assert.equal(api.getSnapshot().view, "trends"); assert.equal(new URL(browser.window.location.href).searchParams.has("cafeView"), false);
+    pressSource("ArrowLeft", "dataforseo");
     assert.equal(api.getSnapshot().category, "sports");
     assert.equal(ui.schedule().starts, 0, "Source and category switches never collect new data");
-    assert.equal(prevented, 3); assert.equal(stopped, 3);
+    assert.equal(prevented, 8); assert.equal(stopped, 8);
     const state = api.getSnapshot(); api.selectView("invalid"); assert.equal(api.getSnapshot(), state);
   } finally { Object.assign(globalThis, original); }
 });
 
-await test("DataForSEO URLs, including the old preview alias, open the requested source before rendering", async () => {
+await test("DataForSEO and Top keywords URLs open their source before rendering, including the old preview alias", async () => {
   const original = { window: globalThis.window, localStorage: globalThis.localStorage };
   try {
-    for (const view of ["dataforseo", "preview"]) {
+    for (const view of ["dataforseo", "preview", "keywords"]) {
       const ui = await loadUi(); const api = ui.categories.__test;
+      const expected = view === "preview" ? "dataforseo" : view;
       const browser = browserLocation(`https://www.dinelliscafe.com/?cafeArea=california&cafeCategory=finance&cafeView=${view}#google-trends`);
       globalThis.window = browser.window;
       globalThis.localStorage = { getItem() { return "us"; }, setItem() {} };
       const stop = api.subscribe(() => {});
       try {
-        assert.equal(api.getSnapshot().view, "dataforseo"); assert.equal(api.getSnapshot().area, "california");
+        assert.equal(api.getSnapshot().view, expected); assert.equal(api.getSnapshot().area, "california");
         assert.equal(api.getSnapshot().category, "finance");
         const html = renderToStaticMarkup(React.createElement(ui.categories.default));
-        assert.match(html, /source-dataforseo"[^>]*aria-controls="[^"]*source-panel-dataforseo"[^>]*aria-selected="true"/);
+        assert.match(html, new RegExp(`source-${expected}"[^>]*aria-controls="[^\"]*source-panel-${expected}"[^>]*aria-selected="true"`));
         assert.match(html, /data-search-demand-workspace=""/);
+        assert.equal(ui.workspaces.at(-1).mode, expected === "keywords" ? "top" : "rising");
         browser.window.location.href = "https://www.dinelliscafe.com/?cafeArea=california#google-trends";
         browser.listeners.get("popstate")(); assert.equal(api.getSnapshot().view, "trends");
         assert.equal(ui.schedule().starts, 1, "Switching source on the same area reuses the existing refresh");
@@ -597,6 +627,7 @@ await test("a widget trend opens once in the visible New York finance view with 
   const keyword = "Café & taux + marché / 纽约";
   const url = new URL("https://www.dinelliscafe.com/?cafeArea=new-york&cafeCategory=finance#google-trends");
   url.searchParams.set("cafeTrend", keyword);
+  url.searchParams.set("cafeView", "keywords");
   const browser = browserLocation(url.href); const calls = [];
   globalThis.window = browser.window;
   globalThis.localStorage = { getItem() { return "california"; }, setItem() {} };
@@ -608,6 +639,7 @@ await test("a widget trend opens once in the visible New York finance view with 
   const stopFirst = api.subscribe(() => {}); const stopSecond = api.subscribe(() => {});
   try {
     const intent = api.getSnapshot().urlTrend;
+    assert.equal(api.getSnapshot().view, "trends", "An exact trend link opens Google Trends even from Top keywords");
     assert.equal(intent.trend, keyword); assert.equal(intent.area, "new-york"); assert.equal(intent.category, "finance");
     assert.equal(api.getSnapshot().area, "new-york"); assert.equal(api.getSnapshot().category, "finance");
     await ui.run(new AbortController().signal);
