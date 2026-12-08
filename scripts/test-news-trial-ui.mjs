@@ -26,13 +26,15 @@ async function loadUi({ refreshFactory } = {}) {
   let starts = 0;
   let stops = 0;
   const popups = [];
+  const nodes = [];
+  const workspaces = [];
   const feed = await compile("GoogleNewsLiveFeed.jsx");
   const demandPanel = await compile("TrendsDemandPanel.jsx");
-  // The desk reads DataForSEO through useSearchDemand; tests set its state.
+  // The retained demand loader is exercised independently of the source workspace.
   const demand = { value: { snapshot: null, loading: false } };
   const popup = await compile("GoogleTrendsPopup.jsx");
   const categories = await compile("GoogleTrendsCategories.jsx", `
-    export const __test = { subscribe, selectArea, selectCategory, getSnapshot, rankMovement, TrackingStatus,
+    export const __test = { subscribe, selectArea, selectCategory, selectView, getSnapshot, rankMovement,
       claimUrlTrend, dismissUrlTrend, popupQueries,
       setSnapshot(value) { snapshot = value; } };
   `);
@@ -47,6 +49,11 @@ async function loadUi({ refreshFactory } = {}) {
     const module = { exports: {} };
     const moduleRequire = (name) => {
       if (name === "react") return { ...React, useSyncExternalStore: (_, getSnapshot) => getSnapshot() };
+      if (name === "react/jsx-runtime") {
+        const runtime = require(name);
+        return { ...runtime, jsx(type, props, key) { nodes.push({ type, props }); return runtime.jsx(type, props, key); },
+          jsxs(type, props, key) { nodes.push({ type, props }); return runtime.jsxs(type, props, key); } };
+      }
       if (name.endsWith(".module.css")) return css;
       if (name === "../lib/googleTrends.js") return googleTrends;
       if (name === "../lib/searchDemand.js") return searchDemand;
@@ -62,6 +69,11 @@ async function loadUi({ refreshFactory } = {}) {
         default: ({ children }) => children({ isFullscreen: false, toggleFullscreen() {} }),
         FullscreenButton: () => null };
       if (name === "./GoogleNewsLiveFeed.jsx") return feed;
+      if (name === "./SearchDemandWorkspace.jsx") return { __esModule: true, default: (props) => {
+        workspaces.push(props);
+        return React.createElement("div", { "data-search-demand-workspace": "", "data-area": props.area,
+          "data-category": props.categoryId }, "DataForSEO workspace");
+      } };
       if (name === "./TrendsDemandPanel.jsx") return { __esModule: true, ...demandPanel, useSearchDemand: () => demand.value };
       if (name === "./GoogleTrendsPopup.jsx") return { __esModule: true, default: (props) => {
         popups.push(props);
@@ -72,7 +84,7 @@ async function loadUi({ refreshFactory } = {}) {
     new Function("require", "module", "exports", compiled.outputText)(moduleRequire, module, module.exports);
     return module.exports;
   }
-  return { categories, feed, popup, popups, demand, demandPanel, run: (signal) => refresh(signal),
+  return { categories, feed, popup, popups, nodes, workspaces, demand, demandPanel, run: (signal) => refresh(signal),
     schedule: () => ({ interval, starts, stops }) };
 }
 
@@ -93,113 +105,67 @@ function response(result, previous = null, extra = {}) {
       lastCollectedAt: at, nextCollectionAt: "2026-12-01T15:10:00.000Z", endsAt: null, maxCollections: null },
     rules: { windowHours: null, historyRetentionDays: 7 }, ...extra };
 }
-function render(ui, data, trial) {
-  ui.categories.__test.setSnapshot({ area: data.area,
+function render(ui, data, trial, { view = "trends", category = "all" } = {}) {
+  ui.categories.__test.setSnapshot({ area: data.area, view, category,
     entries: { [data.area]: { data, trial, loading: false, unavailable: false, trialUnavailable: false } } });
   return renderToStaticMarkup(React.createElement(ui.categories.default));
 }
 
-await test("each trend shows the searches people type, and the popup lists them as Google searches", async () => {
+await test("Google Trends stays compact and every related search remains available in its popup", async () => {
   const ui = await loadUi(); const data = snapshot("us", ["Epic Games", "Quiet trend"]);
   const queries = ["fortnite", "is fortnite down", "fortnite server status", "when will fortnite be back up", "fortnite status"];
   for (const category of data.categories) category.trends[0].queries = queries;
   const html = render(ui, data, response(data));
-  assert.match(html, /People type<\/span><span class="phrase">fortnite<\/span><span class="phrase phraseQuestion">is fortnite down<\/span>/);
-  const row = html.slice(html.indexOf("People type"), html.indexOf('<span class="metrics">', html.indexOf("People type")));
-  assert.equal((row.match(/<span class="phrase[^"]*">/g) || []).length, 5, "Every search is shown, none cut");
-  assert.match(html, /Signals: Need\. People also search/);
-  assert.match(html, /aria-label="Rank 1\. Epic Games\.[^"]*People also search: fortnite, is fortnite down, fortnite server status\. Open related news\."/);
-  assert.doesNotMatch(html, /Rank 2\. Quiet trend\.[^"]*People also search/, "Older snapshots without searches render as before");
+  assert.doesNotMatch(html, /Signal legend|Signals ·|People type|phraseQuestion|signal_need|DataForSEO workspace/);
+  assert.equal((html.match(/data-google-trend="/g) || []).length, 2);
   assert.deepEqual(ui.categories.__test.popupQueries(data, "Epic Games"), queries);
   assert.deepEqual(ui.categories.__test.popupQueries(data, "Quiet trend"), []);
   assert.deepEqual(ui.categories.__test.popupQueries(null, "Epic Games"), []);
   const popup = renderToStaticMarkup(React.createElement(ui.popup.default, { trend: "Epic Games", queries, onClose() {} }));
   assert.match(popup, /What people search/);
   assert.match(popup, /href="https:\/\/www\.google\.com\/search\?q=is%20fortnite%20down" target="_blank" rel="noopener noreferrer">is fortnite down</);
-  assert.equal((popup.match(/class="gtp-query"/g) || []).length, 5);
+  assert.equal((popup.match(/class="gtp-query"/g) || []).length, queries.length);
+  const twelve = Array.from({ length: 12 }, (_, index) => `search ${index}`);
+  assert.equal((renderToStaticMarkup(React.createElement(ui.popup.default, { trend: "Epic Games", queries: twelve, onClose() {} }))
+    .match(/class="gtp-query"/g) || []).length, 12);
   assert.doesNotMatch(renderToStaticMarkup(React.createElement(ui.popup.default, { trend: "Epic Games", onClose() {} })), /What people search/);
 });
 
-await test("the desk stacks every rubric, Sports last, and crosses each spike with DataForSEO demand", async () => {
-  const ui = await loadUi();
-  const demandSnapshot = JSON.parse(await readFile(new URL("../public/data/search-demand-snapshot.json", import.meta.url), "utf8"));
-  ui.demand.value = { snapshot: demandSnapshot, loading: false };
-  const collectedAt = "2026-12-06T17:40:00.000Z";
-  const trend = (title, categoryIds, extra = {}) => ({ title, volume: 1000, categoryIds, startedAt: "2026-12-06T12:00:00.000Z", ...extra });
-  const groups = {
-    news: [trend("chuck schumer", [14], { queries: ["chuck schumer retirement", "how old is chuck schumer", "t"], zones: ["new-york", "california", "us", "international"] }),
-      trend("wind advisory", [20], { volume: 10000, endedAt: "2026-12-06T14:10:00.000Z", queries: [] })],
-    finance: [trend("warren buffett family holiday gifts", [3], { volume: 5000, growth: 1000 }),
-      trend("goldman sachs nvidia stock rating", [3], { volume: 100, growth: 800, startedAt: "2026-12-06T17:10:00.000Z", zones: ["new-york", "california", "us"] })],
-    tech: [], lifestyle: [trend("alpha-gal syndrome", [7])],
-    entertainment: [trend("fortnite infinite", [6], { queries: ["is fortnite down", "fortnite server status"] })],
-    sports: [trend("athletic vs real madrid", [17], { volume: 20000 })]
-  };
-  const data = { area: "new-york", label: "New York State", collectedAt, hours: 24,
-    categories: ["all", ...Object.keys(groups)].map((id) => {
-      const trends = id === "all" ? Object.values(groups).flat() : groups[id];
-      return { id, label: googleTrends.GOOGLE_TRENDS_CATEGORIES.find((category) => category.id === id).label, total: trends.length, trends };
-    }) };
-  const html = render(ui, data, response(data));
-  assert.deepEqual([...html.matchAll(/data-desk-rubric="([a-z]+)"/g)].map((match) => match[1]),
-    ["news", "finance", "tech", "lifestyle", "entertainment", "sports"]);
-  assert.equal((html.match(/data-google-trend="/g) || []).length, 7, "Nothing is filtered out");
-  const row = (title) => html.slice(html.indexOf(`data-google-trend="${title}"`), html.indexOf("</button>", html.indexOf(`data-google-trend="${title}"`)));
-  const signals = (title) => [...row(title).matchAll(/class="signal signal_[a-z]+">([^<]+)</g)].map((match) => match[1]);
-  assert.deepEqual(signals("warren buffett family holiday gifts"), ["Confirmed", "Everyday demand"]);
-  assert.deepEqual(signals("goldman sachs nvidia stock rating"), ["Early", "In 3 zones", "Everyday demand"]);
-  assert.deepEqual(signals("chuck schumer"), ["Need", "In 4 zones"]);
-  assert.deepEqual(signals("wind advisory"), ["Flash in the pan"]);
-  assert.doesNotMatch(row("chuck schumer"), /class="phrase">t</, "Function words are not shown");
-  assert.match(row("chuck schumer"), /phraseQuestion">how old is chuck schumer/);
-  assert.match(row("fortnite infinite"), /phraseQuestion">is fortnite down/);
-  const section = (id) => html.slice(html.indexOf(`data-desk-rubric="${id}"`), html.indexOf("</section>", html.indexOf(`data-desk-rubric="${id}"`)));
-  assert.match(section("news"), /warren buffett<\/span><span class="signal signal_confirmed"[^>]*>Confirmed<\/span><\/span><span class="risingValue">\+13,600%/);
-  assert.match(section("news"), /everydayMatched"[^>]*>warren buffett<span class="spikingMark"> ↔ spiking/);
-  assert.match(section("tech"), /No spike in this rubric/);
-  assert.match(section("tech"), /everydayMatched"[^>]*>nvidia<span class="spikingMark"> ↔ spiking/);
-  assert.match(section("entertainment"), /Not collected by DataForSEO yet/);
-  assert.match(section("sports"), /Everyday · Sports/);
-  assert.doesNotMatch(section("lifestyle"), /Everyday · Sports/, "Sports demand is shown under Sports only");
-  ui.demand.value = { snapshot: null, loading: false };
-  assert.match(render(ui, data, response(data)), /DataForSEO data is unavailable right now/, "Spikes still show without DataForSEO");
+await test("All uses the global top 50 once and a category uses only its own ranking", async () => {
+  const ui = await loadUi(); const data = snapshot("us", Array.from({ length: 55 }, (_, index) => `Trend ${index}`));
+  data.categories.push({ id: "finance", label: "Finance", trends: [data.categories[0].trends[0]], total: 1 });
+  let html = render(ui, data, response(data));
+  assert.equal((html.match(/data-google-trend="/g) || []).length, 50, "Global ranking is capped, never repeated per rubric");
+  assert.equal((html.match(/data-google-trend="Trend 0"/g) || []).length, 1);
+  assert.doesNotMatch(html, /data-desk-rubric=|Signal legend|Ahead of everyone/);
+  html = render(ui, data, response(data), { category: "finance" });
+  assert.equal((html.match(/data-google-trend="/g) || []).length, 1);
+  assert.match(html, /data-google-trend="Trend 0"/);
 });
 
-await test("phrases missing from the previous collection are marked New, with the count", async () => {
-  const ui = await loadUi();
-  const label = ui.demandPanel.newSinceLabel;
+await test("DataForSEO is a separate workspace that retains the selected area and category", async () => {
+  const ui = await loadUi(); const data = snapshot("new-york", ["State trend"]);
+  const html = render(ui, data, response(data), { view: "dataforseo", category: "finance" });
+  assert.match(html, /data-search-demand-workspace=""[^>]*data-area="new-york"[^>]*data-category="finance"/);
+  assert.doesNotMatch(html, /data-google-trend=|Latest headlines/);
+  assert.equal(ui.workspaces.length, 1);
+  assert.equal(ui.workspaces[0].area, "new-york"); assert.equal(ui.workspaces[0].categoryId, "finance");
+  assert.ok(ui.workspaces[0].zoneTrends.some(({ title }) => title === "State trend"));
+  ui.categories.__test.setSnapshot({ area: "us", view: "dataforseo", category: "tech", entries: {} });
+  const withoutTrends = renderToStaticMarkup(React.createElement(ui.categories.default));
+  assert.match(withoutTrends, /data-search-demand-workspace=""[^>]*data-area="us"[^>]*data-category="tech"/);
+  assert.doesNotMatch(withoutTrends, /Loading Google Trends|Live Google Trends.*unavailable/);
+});
+
+await test("New comparison labels retain New York time without implying early or permanent demand", async () => {
+  const ui = await loadUi(); const label = ui.demandPanel.newSinceLabel;
   assert.equal(label("2026-12-06T12:05:00.000Z", "2026-12-07T00:50:00.000Z"), "since this morning");
   assert.equal(label("2026-12-07T00:05:00.000Z", "2026-12-07T12:50:00.000Z"), "since last night");
   assert.equal(label("2026-12-04T12:05:00.000Z", "2026-12-07T00:50:00.000Z"), "since Dec 4, 7:05 AM");
   assert.equal(label(undefined, "2026-12-07T00:50:00.000Z"), null);
-  const file = JSON.parse(await readFile(new URL("../public/data/search-demand-snapshot.json", import.meta.url), "utf8"));
-  const snapshot = structuredClone(file);
-  snapshot.collectedAt = "2026-12-07T00:50:00.000Z";
-  snapshot.comparedWith = "2026-12-06T12:05:00.000Z";
-  const news = snapshot.datasets.find(({ area, category }) => area === "new-york" && category === "news");
-  const row = news.groups.flatMap(({ rising }) => rising).find(({ query }) => query === "warren buffett");
-  row.isNew = true;
-  const fresh = { query: "jobs report", value: 300, isNew: true };
-  news.groups[0].rising.push(fresh);
-  ui.demand.value = { snapshot, loading: false };
-  const trend = { title: "warren buffett family holiday gifts", volume: 5000, growth: 1000, categoryIds: [3], startedAt: "2026-12-06T22:00:00.000Z" };
-  const byRubric = { news: [], finance: [trend], tech: [], lifestyle: [], entertainment: [], sports: [] };
-  const data = { area: "new-york", label: "New York State", collectedAt: "2026-12-07T00:40:00.000Z", hours: 24,
-    categories: ["all", ...Object.keys(byRubric)].map((id) => {
-      const trends = id === "all" ? Object.values(byRubric).flat() : byRubric[id];
-      return { id, label: googleTrends.GOOGLE_TRENDS_CATEGORIES.find((category) => category.id === id).label, total: trends.length, trends };
-    }) };
-  const html = render(ui, data, response(data));
-  const section = html.slice(html.indexOf('data-desk-rubric="news"'), html.indexOf("</section>", html.indexOf('data-desk-rubric="news"')));
-  assert.match(section, /warren buffett<\/span><span class="signal signal_confirmed"[^>]*>Confirmed<\/span><span class="signal signal_new"[^>]*>New<\/span>/);
-  assert.match(section, /class="newCount">2 new since this morning</);
-  assert.match(section, /New: not in the previous collection/);
-  assert.equal((section.match(/signal_new/g) || []).length, 1, "New beside Confirmed");
-  assert.match(section, new RegExp(`${fresh.query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}</span><span class="signal signal_ahead"[^>]*>Ahead of everyone<`), "New and not spiking: ahead");
-  assert.equal((section.match(/signal_ahead/g) || []).length, 1, "A rising phrase that is not new is not ahead of anyone");
 });
 
-await test("the demand column reads the scheduled collection for its area, else the 2026-12-05 file", async () => {
+await test("the demand loader reads the scheduled collection for its area, else the 2026-12-05 file", async () => {
   const ui = await loadUi();
   const file = JSON.parse(await readFile(new URL("../public/data/search-demand-snapshot.json", import.meta.url), "utf8"));
   const scheduled = { ...file, id: "scheduled", datasets: file.datasets.filter(({ area }) => area === "new-york") };
@@ -218,23 +184,21 @@ await test("the demand column reads the scheduled collection for its area, else 
     "A failed load is retried later");
 });
 
-await test("International shows DataForSEO one country at a time with a country picker", async () => {
-  const ui = await loadUi();
-  ui.demand.value = { snapshot: JSON.parse(await readFile(new URL("../public/data/search-demand-snapshot.json", import.meta.url), "utf8")), loading: false };
-  const data = snapshot("international", ["Shared"]);
-  const html = render(ui, data, response(data));
-  assert.match(html, /<label class="countryPicker"><span>Country<\/span><select><option value="US" selected="">United States<\/option>/);
-  assert.equal((html.match(/<option value="/g) || []).length / (html.match(/<label class="countryPicker">/g) || []).length, 20);
+await test("International passes one area to its independent DataForSEO workspace", async () => {
+  const ui = await loadUi(); const data = snapshot("international", ["Shared"]);
+  const html = render(ui, data, response(data), { view: "dataforseo", category: "sports" });
+  assert.equal((html.match(/data-search-demand-workspace="/g) || []).length, 1);
+  assert.equal(ui.workspaces[0].area, "international"); assert.equal(ui.workspaces[0].categoryId, "sports");
 });
 
-await test("California uses its own state source, hint and saved ranking", async () => {
+await test("California uses its own state source and saved ranking", async () => {
   const ui = await loadUi(); const data = snapshot("california", ["California trend"]);
   data.label = "California";
   const html = render(ui, data, response(data));
   assert.match(html, /<button[^>]*data-trends-area="california"[^>]*aria-pressed="true"/);
-  assert.match(html, /The whole state\./);
+  assert.doesNotMatch(html, /The whole state\./);
   assert.match(html, /href="https:\/\/trends.google.com\/trending\?geo=US-CA&amp;/);
-  assert.match(html, /California trend/); assert.match(html, /— Baseline/);
+  assert.match(html, /California trend/); assert.doesNotMatch(html, /— Baseline/);
   assert.doesNotMatch(html, /trending\?geo=US&amp;/);
 });
 
@@ -243,8 +207,8 @@ await test("all four areas are direct accessible buttons with one active choice 
   const html = render(ui, data, response(data));
   const areaChoices = [...html.matchAll(/data-trends-area="([^"]+)"/g)].map((match) => match[1]);
   assert.deepEqual(areaChoices, ["us", "new-york", "california", "international"]);
-  assert.equal([...html.matchAll(/aria-pressed="true"/g)].length, 1);
-  assert.match(html, /role="group"[^>]*aria-labelledby="[^"]+-area-label"/);
+  assert.equal(ui.nodes.filter(({ props }) => props["data-trends-area"] && props["aria-pressed"]).length, 1);
+  assert.match(html, /role="group"[^>]*aria-label="Search area"/);
   assert.doesNotMatch(html, /<select|<option/);
   assert.doesNotMatch(html, /Los Angeles|New York City|los-angeles|new-york-city|Open Google Trends Explore/);
 });
@@ -254,74 +218,67 @@ await test("New York State retains its native statewide ranking", async () => {
   data.label = "New York State";
   const html = render(ui, data, response(data));
   assert.match(html, /href="https:\/\/trends.google.com\/trending\?geo=US-NY&amp;/);
-  assert.match(html, /New York State trend/); assert.match(html, /— Baseline/);
-  assert.match(html, /The whole state\./);
+  assert.match(html, /New York State trend/); assert.doesNotMatch(html, /— Baseline/);
+  assert.doesNotMatch(html, /The whole state\./);
   assert.doesNotMatch(html, /Los Angeles|New York City|trends\/explore/);
 });
 
-await test("tabs and desk rubrics use current order (Sports last) even when the saved snapshot uses the old order", async () => {
+await test("category tabs use current order (Sports last) without changing saved snapshots", async () => {
   const ui = await loadUi(); const data = snapshot();
   const oldOrder = ["all", "news", "sports", "tech", "finance", "entertainment", "lifestyle"];
   const expected = ["all", "news", "finance", "tech", "lifestyle", "entertainment", "sports"];
   data.categories = oldOrder.map((id) => ({ ...data.categories[0], id,
     label: googleTrends.GOOGLE_TRENDS_CATEGORIES.find((category) => category.id === id).label }));
   const trial = response(data); const html = render(ui, data, trial);
-  const tabOrder = [...html.matchAll(/role="tab"[^>]*id="[^"]+-tab-([a-z]+)"/g)].map((match) => match[1]);
-  assert.deepEqual(tabOrder, expected);
-  assert.deepEqual([...html.matchAll(/data-desk-rubric="([a-z]+)"/g)].map((match) => match[1]), expected.slice(1),
-    "All stacks every rubric in the current order");
+  const categoryButtons = ui.nodes.filter(({ type, props }) => type === "button" && String(props.className).split(" ").includes("tab"));
+  assert.deepEqual(categoryButtons.map(({ props }) => props.children), expected.map((id) => googleTrends.GOOGLE_TRENDS_CATEGORIES.find((category) => category.id === id).label));
+  assert.equal((html.match(/data-google-trend="/g) || []).length, data.categories[0].trends.length,
+    "All shows the global list only once");
   assert.deepEqual(data.categories.map(({ id }) => id), oldOrder, "leave source snapshots unchanged");
   assert.deepEqual(trial.categories.map(({ id }) => id), oldOrder, "leave trial comparisons unchanged");
 });
 
-await test("first saved collection displays a baseline, not a failed comparison", async () => {
-  const ui = await loadUi(); const data = snapshot();
-  const html = render(ui, data, response(data));
-  assert.match(html, /— Baseline/); assert.match(html, /first saved collection establishes a baseline/i);
-  assert.doesNotMatch(html, /No comparison|Rank comparison is unavailable/);
+await test("first saved collection keeps its baseline in data without cluttering trend rows", async () => {
+  const ui = await loadUi(); const data = snapshot(); const trial = response(data);
+  const html = render(ui, data, trial);
+  assert.equal(ui.categories.__test.rankMovement(trial, data, "all", data.categories[0].trends[0], 1).kind, "baseline");
+  assert.doesNotMatch(html, /— Baseline|No comparison|Rank comparison is unavailable|rankExplanation/);
 });
 
-await test("real backend comparisons render gains, losses, new entries and unchanged ranks", async () => {
+await test("real backend comparisons render gains, losses and new entries while unchanged ranks remain quiet", async () => {
   const ui = await loadUi();
   const before = snapshot("us", ["Alpha", "Beta", "Gamma", "Steady"], beforeAt);
   const data = snapshot("us", ["Beta", "New", "Alpha", "Steady"]);
   const trial = response(data, before); const html = render(ui, data, trial);
-  for (const label of ["↑ +1 rank", "↓ −2 ranks", "+ New", "= 0 ranks"]) assert.ok(html.includes(label), label);
+  for (const label of ["↑ +1 rank", "↓ −2 ranks", "+ New"]) assert.ok(html.includes(label), label);
+  assert.doesNotMatch(html, /= 0 ranks/);
   assert.match(html, /Gained 1 place, from rank 2 to 1/);
   assert.match(html, /New entry at rank 2 since the previous collection/);
+  assert.equal(ui.categories.__test.rankMovement(trial, data, "all", data.categories[0].trends[3], 4).kind, "stable");
   assert.equal(ui.categories.__test.rankMovement(trial, { ...data, area: "new-york" }, "all", data.categories[0].trends[0], 1), null);
   assert.equal(ui.categories.__test.rankMovement(trial, { ...data, collectedAt: beforeAt }, "all", data.categories[0].trends[0], 1), null);
   assert.equal(ui.categories.__test.rankMovement(trial, data, "sports", data.categories[0].trends[0], 1), null);
 });
 
-await test("changed international country coverage suppresses every movement badge", async () => {
+await test("changed international country coverage suppresses movement badges", async () => {
   const ui = await loadUi();
   const before = snapshot("international", ["Alpha", "Beta"], beforeAt, ["US", "FR"]);
   const data = snapshot("international", ["Beta", "Alpha"], at, ["US", "CA"]);
   const trial = response(data, before, { comparisonComparable: false, comparisonReason: "coverage_changed" });
   const html = render(ui, data, trial);
-  assert.match(html, /— Coverage changed/); assert.match(html, /two collections with the same country coverage/);
+  const movement = ui.categories.__test.rankMovement(trial, data, "all", data.categories[0].trends[0], 1);
+  assert.equal(movement.kind, "unavailable"); assert.match(movement.description, /same country coverage/);
   assert.doesNotMatch(html, /↑ \+|↓ −|\+ New/);
 });
 
-await test("continuous tracking has no trial end and shows the saved area's collection and next schedule", async () => {
+await test("collection metadata remains compact and the saved timestamp stays truthful", async () => {
   const ui = await loadUi(); const data = snapshot(); const trial = response(data);
   trial.trial.lastCollectedAt = "2026-12-01T15:04:00.000Z";
   const active = render(ui, data, trial);
-  assert.match(active, /Continuous tracking/); assert.match(active, /Last saved ranking/); assert.match(active, /Every 10 minutes/);
-  assert.match(active, /dateTime="2026-12-01T15:00:00.000Z"/);
-  assert.match(active, /dateTime="2026-12-01T15:10:00.000Z"/);
-  assert.match(active, /retained for up to 7 days/);assert.doesNotMatch(active, /24-hour tracking trial|Trial ends|Tracking ends|>Complete<|>Completed<|dateTime="2026-12-01T15:04:00.000Z"/);
+  assert.doesNotMatch(active, /Continuous tracking|Last saved ranking|retained for up to|Tracking ends|dateTime="2026-12-01T15:04:00.000Z"/);
+  assert.match(active, /Dec 1/);
   const pending = render(ui, data, { ...trial, collectedAt: null, trial: { ...trial.trial, nextCollectionAt: null } });
-  assert.match(pending, /Last saved ranking<\/dt><dd>Pending/);assert.match(pending, /Next scheduled collection<\/dt><dd>Pending/);assert.doesNotMatch(pending, /Invalid Date|dateTime="2026-12-01T15:04:00.000Z"/);
-});
-
-await test("a completed finite historical run remains truthful without closing continuous tracking", async () => {
-  const ui = await loadUi(); const data = snapshot(); const trial = response(data);
-  const completed = render(ui, data, { ...trial, trial: { ...trial.trial, mode: "trial", status: "completed", endsAt: "2026-12-02T14:50:00.000Z" } });
-  assert.match(completed, />Completed</); assert.match(completed, />Complete</);
-  assert.match(completed, /Tracking ends/);assert.match(completed, /dateTime="2026-12-02T14:50:00.000Z"/);
-  assert.doesNotMatch(completed, /dateTime="2026-12-01T15:10:00.000Z"/);
+  assert.doesNotMatch(pending, /Invalid Date/);
 });
 
 function newsFeeds() {
@@ -414,7 +371,7 @@ await test("an open tab receives new saved keywords every ten minutes and catche
     version = 1; for (const run of timers.values()) run(); await settle();
     assert.equal(calls.length, 4); assert.equal(api.getSnapshot().entries.us.data.collectedAt, dates[1]);
     let html = renderToStaticMarkup(React.createElement(ui.categories.default));
-    assert.match(html, /Fresh keyword 1/); assert.match(html, /Continuous tracking/); assert.match(html, /dateTime="2026-12-01T15:10:00.000Z"/);
+    assert.match(html, /Fresh keyword 1/); assert.doesNotMatch(html, /Continuous tracking/); assert.match(html, /Dec 1/);
     assert.doesNotMatch(html, /Original keyword|24-hour tracking trial|Tracking ends|>Completed<|dateTime="2026-12-01T15:21:00.000Z"/);
     page.visibilityState = "hidden"; version = 2; for (const run of timers.values()) run(); await settle();
     assert.equal(calls.length, 4); assert.equal(api.getSnapshot().entries.us.data.collectedAt, dates[1]);
@@ -504,6 +461,61 @@ function browserLocation(url) {
     removeEventListener(name) { listeners.delete(name); } } };
 }
 
+await test("source tabs and category controls switch with the keyboard and keep useful URL filters", async () => {
+  const ui = await loadUi(); const api = ui.categories.__test;
+  const original = { window: globalThis.window };
+  const browser = browserLocation("https://www.dinelliscafe.com/?keep=public#google-trends");
+  globalThis.window = browser.window;
+  try {
+    render(ui, snapshot("new-york"), response(snapshot("new-york")));
+    const source = () => ui.nodes.findLast(({ type, props }) => type === "button" && props.role === "tab" && props["aria-selected"]);
+    const focused = []; let prevented = 0; let stopped = 0;
+    const keyEvent = (key) => ({ key, preventDefault() { prevented++; }, stopPropagation() { stopped++; },
+      currentTarget: { parentElement: { querySelector(selector) { return { focus() { focused.push(selector); } }; } } } });
+    source().props.onKeyDown(keyEvent("ArrowRight"));
+    assert.equal(api.getSnapshot().view, "dataforseo");
+    assert.equal(new URL(browser.window.location.href).searchParams.get("cafeView"), "dataforseo");
+    assert.equal(new URL(browser.window.location.href).searchParams.get("cafeArea"), "new-york");
+    assert.equal(new URL(browser.window.location.href).searchParams.get("keep"), "public");
+    renderToStaticMarkup(React.createElement(ui.categories.default));
+    assert.match(focused.at(-1), /source-dataforseo/);
+    const category = ui.nodes.findLast(({ type, props }) => type === "button" && props.children === "All");
+    category.props.onKeyDown(keyEvent("ArrowLeft"));
+    assert.equal(api.getSnapshot().category, "sports");
+    assert.equal(new URL(browser.window.location.href).searchParams.get("cafeView"), "dataforseo");
+    assert.equal(new URL(browser.window.location.href).searchParams.get("cafeCategory"), "sports");
+    source().props.onKeyDown(keyEvent("Home"));
+    assert.equal(api.getSnapshot().view, "trends"); assert.equal(new URL(browser.window.location.href).searchParams.has("cafeView"), false);
+    assert.equal(api.getSnapshot().category, "sports");
+    assert.equal(ui.schedule().starts, 0, "Source and category switches never collect new data");
+    assert.equal(prevented, 3); assert.equal(stopped, 3);
+    const state = api.getSnapshot(); api.selectView("invalid"); assert.equal(api.getSnapshot(), state);
+  } finally { Object.assign(globalThis, original); }
+});
+
+await test("DataForSEO URLs, including the old preview alias, open the requested source before rendering", async () => {
+  const original = { window: globalThis.window, localStorage: globalThis.localStorage };
+  try {
+    for (const view of ["dataforseo", "preview"]) {
+      const ui = await loadUi(); const api = ui.categories.__test;
+      const browser = browserLocation(`https://www.dinelliscafe.com/?cafeArea=california&cafeCategory=finance&cafeView=${view}#google-trends`);
+      globalThis.window = browser.window;
+      globalThis.localStorage = { getItem() { return "us"; }, setItem() {} };
+      const stop = api.subscribe(() => {});
+      try {
+        assert.equal(api.getSnapshot().view, "dataforseo"); assert.equal(api.getSnapshot().area, "california");
+        assert.equal(api.getSnapshot().category, "finance");
+        const html = renderToStaticMarkup(React.createElement(ui.categories.default));
+        assert.match(html, /source-dataforseo"[^>]*aria-controls="[^"]*source-panel-dataforseo"[^>]*aria-selected="true"/);
+        assert.match(html, /data-search-demand-workspace=""/);
+        browser.window.location.href = "https://www.dinelliscafe.com/?cafeArea=california#google-trends";
+        browser.listeners.get("popstate")(); assert.equal(api.getSnapshot().view, "trends");
+        assert.equal(ui.schedule().starts, 1, "Switching source on the same area reuses the existing refresh");
+      } finally { stop(); }
+    }
+  } finally { Object.assign(globalThis, original); }
+});
+
 await test("app URL area and category win before the first shared fetch without an initial US request", async () => {
   const ui = await loadUi(); const api = ui.categories.__test;
   const original = { window: globalThis.window, localStorage: globalThis.localStorage, fetch: globalThis.fetch };
@@ -527,7 +539,7 @@ await test("app URL area and category win before the first shared fetch without 
     assert.deepEqual(writes, [["cafe:google-trends:area", "new-york"]]);
     const html = renderToStaticMarkup(React.createElement(ui.categories.default));
     assert.match(html, /data-trends-area="new-york"[^>]*aria-pressed="true"/);
-    assert.match(html, /id="[^"]+-tab-finance"[^>]*aria-selected="true"/);
+    assert.match(html, /class="tab category_finance activeTab"[^>]*aria-pressed="true"/);
     assert.match(html, /data-cafe-google-trends=""/);
     const before = ui.schedule();
     api.selectCategory("tech");
@@ -606,7 +618,7 @@ await test("a widget trend opens once in the visible New York finance view with 
     assert.equal(api.claimUrlTrend(intent.id, owner, { getClientRects: () => [{}], getBoundingClientRect: () => ({ width: 320 }) }), true);
     assert.equal(api.claimUrlTrend(intent.id, "other-instance", { getClientRects: () => [{}], getBoundingClientRect: () => ({ width: 320 }) }), false);
     html = renderToStaticMarkup(React.createElement(ui.categories.default));
-    assert.match(html, /id="[^"]+-tab-finance"[^>]*aria-selected="true"/);
+    assert.match(html, /class="tab category_finance activeTab"[^>]*aria-pressed="true"/);
     assert.equal(ui.popups.at(-1).trend, keyword); assert.equal(ui.popups.at(-1).area, "new-york");
     const consumed = api.getSnapshot().urlTrend;
     browser.listeners.get("hashchange")(); browser.listeners.get("popstate")();

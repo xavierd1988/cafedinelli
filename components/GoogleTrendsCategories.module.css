@@ -24,6 +24,9 @@
 .activeView, .activeView:hover { border-color: #cbd7e6; background: #fff; color: #17468f; box-shadow: 0 1px 3px #183e7a12; }
 .viewPanel { min-width: 0; }
 .viewPanel[hidden] { display: none !important; }
+.listHeader { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 5px 12px; margin: 16px 0 8px; }
+.listHeader h3 { margin: 0; font-size: 1rem; color: #263b59; }
+.listHeader > span { color: #526174; font-size: .875rem; }
 :global([data-fullscreen="true"]) .controls {
   position: sticky;
   top: 0;

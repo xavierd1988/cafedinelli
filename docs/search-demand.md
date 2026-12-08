@@ -1,11 +1,20 @@
 # Search demand (DataForSEO)
 
-The Trends desk shows two sources side by side. **Trending now** is collected
-every ten minutes by the Vercel cron (see `continuous-keywords.md`). **Demand**
-is this system: the phrases people searched for in each topic over the past 7
-days, from Google Trends Explore "Related queries" through DataForSEO,
-collected automatically twice a day; phrases absent from the previous
-collection are marked "New".
+The Trends desk separates **Google Trends** and **DataForSEO** into source
+tabs, with shared area and category controls (see `trends-desk.md`). Google
+Trending now is collected every ten minutes by the Vercel cron (see
+`continuous-keywords.md`). DataForSEO is this system: the phrases people
+searched for in each topic over the past seven days, from Google Trends
+Explore "Related queries", collected automatically twice a day. Its standalone
+workspace offers Rising and Top searches, text/new/question filters, Explore
+links and CSV export of the visible results.
+
+Rising is percentage growth; Top searches is a relative 0–100 interest index
+within one topic, zone and period. These data do not include monthly search
+volumes, keyword difficulty or CPC. A phrase absent from the preceding
+comparable collection can be identified as New; that is a collection change,
+not proof of a new market. International shows one DataForSEO country at a
+time and is not compared with the Google Trends multi-country sample.
 
 Why 7 days: for a topic without a search term, Google lists no related queries
 over 24 hours. The 2026-12-06 test collection (past 24 hours) came back with
@@ -18,9 +27,11 @@ the free task GET). The 2026-12-05 file (past 7 days) had 927 phrases.
 (`cafe:search-demand:v1:latest` in Supabase), keeping only that area's datasets.
 Before the first scheduled collection it returns `{ snapshot: null }` and the
 page shows the static `public/data/search-demand-snapshot.json` (the
-2026-12-05 test, past 7 days, 10 phrases per rubric). The column
-(`components/TrendsDemandPanel.jsx`, `docs/trends-desk.md`) shows the date and
-period of what it displays.
+2026-12-05 test, past 7 days, 10 phrases per rubric). The workspace
+(`components/SearchDemandWorkspace.jsx`, `docs/trends-desk.md`) shows the date
+and period of what it displays. Its controls and export use saved data and do
+not trigger a paid request. `components/TrendsDemandPanel.jsx` retains the
+shared loading hook and the older panel implementation.
 
 ## Scheduled collection (since 2026-12-06)
 
@@ -53,15 +64,15 @@ down, keys missing) is skipped (`missed-slot`) rather than collected late; the
 daily cap counts only collections that created at least one task that New York
 day; credentials are read from the environment only and never stored.
 
-"New since": when a collection is published, every Rising or Everyday phrase
+"New since": when a collection is published, every Rising or Top phrase
 that the previous collection did not have for the same zone and rubric gets
 `isNew: true`, and the snapshot records `comparedWith` (the previous
 collection's date) and `comparedWithPeriod`. Only like is compared with like:
 the same period, and a topic that had phrases both times. A snapshot whose
 marks were not compared that way is served without them (the 2026-12-06 7-day
 test had been compared with the empty 24-hour one).
-The desk shows a "New" badge and "N new since this morning / last night"
-(`markNewSearchDemandPhrases`, `lib/searchDemand.js`).
+The workspace can filter these New phrases using the snapshot's comparison
+date (`markNewSearchDemandPhrases`, `lib/searchDemand.js`).
 
 An attempt that created no task at all (wrong keys → HTTP 401, refused
 payment → 40200/40210) costs nothing. It is recorded with its errors and the
@@ -138,7 +149,7 @@ git-ignored `.env.local`:
                           collectedAt (DataForSEO time), googleTrendsUrl }] }] }
 ```
 
-The panel rejects any other `schemaVersion`. `validateSearchDemandSnapshot` in
+The loading hook rejects any other `schemaVersion`. `validateSearchDemandSnapshot` in
 `lib/searchDemand.js` checks the structure; the collector and
 `node scripts/test-search-demand.mjs` use it.
 
@@ -153,6 +164,7 @@ The panel rejects any other `schemaVersion`. `validateSearchDemandSnapshot` in
 | `app/api/search-demand/route.js` | Latest collection for the website (`?area=`), status (`?status=1`) |
 | `scripts/collect-search-demand.mjs` | Command: plan, check, run by hand |
 | `scripts/test-search-demand.mjs`, `scripts/test-search-demand-schedule.mjs` | Offline tests (fake DataForSEO), including the published file |
-| `components/TrendsDemandPanel.jsx` | "Demand · DataForSEO" column of each rubric |
-| `lib/trendSignals.js` | Rubric → topics mapping, matching with spikes, signals |
+| `components/SearchDemandWorkspace.jsx` | Standalone DataForSEO tab, filters, Explore links and CSV export |
+| `components/TrendsDemandPanel.jsx` | Shared data-loading hook and retained older panel implementation |
+| `lib/trendSignals.js` | Rubric → topics mapping, question heuristic and retained signal helpers |
 | `public/data/search-demand-snapshot.json` | 2026-12-05 test file, shown until the first scheduled collection |
