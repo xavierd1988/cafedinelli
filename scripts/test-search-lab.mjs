@@ -167,11 +167,14 @@ await test("Google Trends curve: rising, too small, compact curve of 42 points",
   assert.equal(summarizeTrendsCurve(undefined).status, "too-small");
 });
 
-await test("slots: 1 AM, 7 AM, 1 PM, 7 PM New York", () => {
+await test("slots: 7 AM, 4 PM, 7 PM New York", () => {
   assert.deepEqual(searchLabSlotInfo(Date.parse("2026-12-09T12:07:00Z")).slot, "2026-12-09T07");
   assert.equal(searchLabSlotInfo(Date.parse("2026-12-09T12:07:00Z")).elapsedMs, 7 * 60e3);
   assert.equal(searchLabSlotInfo(Date.parse("2026-12-09T05:30:00Z")).slot, "2026-12-08T19"); // 0:30 AM
-  assert.equal(searchLabSlotInfo(Date.parse("2026-12-09T18:10:00Z")).slot, "2026-12-09T13");
+  assert.equal(searchLabSlotInfo(Date.parse("2026-12-09T06:07:00Z")).slot, "2026-12-08T19"); // 1:07 AM: no 1 AM slot
+  assert.ok(searchLabSlotInfo(Date.parse("2026-12-09T06:07:00Z")).elapsedMs > 2 * 3600e3);
+  assert.equal(searchLabSlotInfo(Date.parse("2026-12-09T18:10:00Z")).slot, "2026-12-09T07"); // 1:10 PM
+  assert.equal(searchLabSlotInfo(Date.parse("2026-12-09T21:07:00Z")).slot, "2026-12-09T16");
 });
 
 await test("a full collection: post 486, collect, publish, 15 Google Trends curves, then nothing until the next slot", async () => {
@@ -204,8 +207,8 @@ await test("a full collection: post 486, collect, publish, 15 Google Trends curv
   assert.equal(status.history.length, 1);
   assert.ok(Math.abs(status.spentUsd - (0.2916 + 15 * 0.0027)) < 1e-6);
   assert.equal(status.sweeps, 1);
-  // Next slot posts again.
-  assert.equal((await run("2026-12-09T18:07:00Z")).action, "posted");
+  // Next slot (4 PM) posts again.
+  assert.equal((await run("2026-12-09T21:07:00Z")).action, "posted");
 });
 
 await test("tasks still queued: collected over several calls; after 3 hours the rest counts as failed", async () => {
@@ -257,8 +260,8 @@ await test("one extra collection outside the slots, once per id, then the normal
   assert.equal(first.slot, "extra:x1");
   for (const iso of ["2026-12-09T05:37:00Z", "2026-12-09T05:47:00Z", "2026-12-09T05:57:00Z"]) await run(iso);
   assert.equal((await getSearchLabStatus({ redis })).history[0].slot, "extra:x1");
-  assert.equal((await run("2026-12-09T05:59:00Z")).action, "missed-slot"); // 0:59 AM: no second extra
-  assert.equal((await run("2026-12-09T06:07:00Z")).slot, "2026-12-09T01");
+  assert.equal((await run("2026-12-09T06:07:00Z")).action, "missed-slot"); // 1:07 AM: no second extra, no 1 AM slot
+  assert.equal((await run("2026-12-09T12:07:00Z")).slot, "2026-12-09T07");
   assert.equal(api.calls.autocompletePosted, 972);
 });
 

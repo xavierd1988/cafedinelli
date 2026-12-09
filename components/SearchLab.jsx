@@ -13,7 +13,6 @@ const dateFormat = new Intl.DateTimeFormat("en-US", {
 });
 const stageLabel = Object.fromEntries(SEARCH_LAB_STAGES.map(({ id, label }) => [id, label]));
 const stageDescription = Object.fromEntries(SEARCH_LAB_STAGES.map(({ id, description }) => [id, description]));
-const SLOT_HOURS = 6;
 const stop = (event) => event.stopPropagation();
 
 function useLabSnapshot(view, open) {
@@ -38,7 +37,7 @@ function Meta({ snapshot, children }) {
     <p className={styles.meta}>United States · Google autocomplete via DataForSEO{collected && <> · Updated <time dateTime={snapshot.collectedAt}>{collected}</time></>}{children}</p>
     {old && <p className={styles.warning} role="status">The latest collection is more than 24 hours old.</p>}
     {snapshot && !snapshot.baselineReady && <p className={styles.note}>Building the baseline: “New” marks start after {snapshot.baselineRemaining} more
-      collection{snapshot.baselineRemaining === 1 ? "" : "s"} (about {snapshot.baselineRemaining * SLOT_HOURS} hours). Until then every search is new to the system.</p>}
+      collection{snapshot.baselineRemaining === 1 ? "" : "s"}. Until then every search is new to the system.</p>}
     {snapshot?.coverage?.failed > 0 && <p className={styles.warning} role="status">{snapshot.coverage.failed} of {snapshot.coverage.requested} requests failed in this collection.</p>}
   </>;
 }
@@ -81,7 +80,7 @@ export function QuestionsLab() {
   const state = useLabSnapshot("questions", open);
   const snapshot = state.snapshot;
   return <LabBox title="Questions people type" summary="Exact questions Google completes, United States" onToggle={setOpen}>
-    <Status state={state} empty="The first collection has not finished yet. It runs at 1 AM, 7 AM, 1 PM and 7 PM New York time." />
+    <Status state={state} empty="The first collection has not finished yet. It runs at 7 AM, 4 PM and 7 PM New York time." />
     {snapshot && <>
       <Meta snapshot={snapshot}> · {numberFormat.format(snapshot.phrases)} phrases{snapshot.baselineReady && <> · {numberFormat.format(snapshot.newPhrases)} new in the last 24 hours</>}</Meta>
       <p className={styles.context}>Each start is typed alone, then followed by every letter a–z. Questions first seen in the last 24 hours are marked New and come first in each group; click one to see Google’s results.</p>
@@ -139,7 +138,7 @@ export function EmergingLab() {
   const rows = snapshot?.terms || [];
   const byStage = snapshot?.totals?.byStage || {};
   return <LabBox title="Emerging searches" summary="New words and fast-growing variants in what people type" onToggle={setOpen}>
-    <Status state={state} empty="The first collection has not finished yet. It runs at 1 AM, 7 AM, 1 PM and 7 PM New York time." />
+    <Status state={state} empty="The first collection has not finished yet. It runs at 7 AM, 4 PM and 7 PM New York time." />
     {snapshot && <>
       <Meta snapshot={snapshot}> · {numberFormat.format(snapshot.totals?.phrases || 0)} phrases analysed</Meta>
       <p className={styles.context}>Each word or name found in what people type, with how many different phrases contain it now, the change since the previous collection,

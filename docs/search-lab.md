@@ -50,8 +50,9 @@ for a new word can itself mean very early).
 
 ## Collection (`lib/searchLabSchedule.js`)
 
-`/api/cron/search-lab` runs every ten minutes (:07, :17…). Slots: 1 AM,
-7 AM, 1 PM and 7 PM New York time. A collection:
+`/api/cron/search-lab` runs every ten minutes (:07, :17…). Slots: 7 AM,
+4 PM and 7 PM New York time (owner, 2026-12-09: no 1 AM, 4 PM instead of
+1 PM). A collection:
 
 1. posts 486 Google Autocomplete tasks (18 starts × 27) to the DataForSEO
    Standard queue, 100 per call (paid);
@@ -71,8 +72,8 @@ for a new word can itself mean very early).
 | --- | --- |
 | `SEARCH_LAB_MODE` | `test` (since 2026-12-09) |
 | `SEARCH_LAB_TEST_ENDS` | `2026-12-10`: first New York day without collection (owner asked for a 1-day test: the 4 collections of 2026-12-09) |
-| Slots | 1, 7, 13, 19 h New York; a slot missed by more than 2 hours is skipped |
-| Cap | 4 collections per New York day |
+| Slots | 7, 16, 19 h New York; a slot missed by more than 2 hours is skipped |
+| Cap | 4 collections per New York day (3 slots) |
 | `SEARCH_LAB_EXTRA_RUN` | `2026-12-09-now`: one extra collection outside the slots, on the first cron call after the deployment that carries it (owner's request, 2026-12-09 00:15); once per id, not counted in the cap |
 
 Safeguards: a lock against overlapping calls; one claim per slot; a refused
@@ -87,8 +88,8 @@ everything (`cafe:search-lab:v1:halted`) until the key is removed.
 
 Published Standard-queue prices (December 2026): autocomplete $0.0006 per
 request, Google Trends Explore $0.0027 per task. One collection ≈ 486 ×
-$0.0006 + 15 × $0.0027 ≈ **$0.33**; 4 a day ≈ $1.32, which is the whole
-1-day test. The status page records what DataForSEO actually charges.
+$0.0006 + 15 × $0.0027 ≈ **$0.33**. The 1-day test: the extra collection
+at 0:27 AM plus 7 AM, 4 PM and 7 PM ≈ $1.32. The status page records what DataForSEO actually charges.
 
 To stop: set `SEARCH_LAB_MODE = "off"`. To continue after the test: set
 `"scheduled"` (about $40 a month at 4 a day) or move `SEARCH_LAB_TEST_ENDS`.
