@@ -73,6 +73,7 @@ for a new word can itself mean very early).
 | `SEARCH_LAB_TEST_ENDS` | `2026-12-10`: first New York day without collection (owner asked for a 1-day test: the 4 collections of 2026-12-09) |
 | Slots | 1, 7, 13, 19 h New York; a slot missed by more than 2 hours is skipped |
 | Cap | 4 collections per New York day |
+| `SEARCH_LAB_EXTRA_RUN` | `2026-12-09-now`: one extra collection outside the slots, on the first cron call after the deployment that carries it (owner's request, 2026-12-09 00:15); once per id, not counted in the cap |
 
 Safeguards: a lock against overlapping calls; one claim per slot; a refused
 attempt (wrong keys, no funds) creates nothing and waits for the next

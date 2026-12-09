@@ -79,7 +79,7 @@ function fakeDataForSeo({ ready = () => true, extra = () => [], postStatus = 200
   return { fetch, calls, tasks };
 }
 
-const keys = { login: "user", password: "secret" };
+const keys = { login: "user", password: "secret", extraRun: null };
 const at = (iso) => () => Date.parse(iso);
 
 await test("486 autocomplete requests: 18 starts × blank + a–z, United States, English", () => {
@@ -177,7 +177,7 @@ await test("slots: 1 AM, 7 AM, 1 PM, 7 PM New York", () => {
 await test("a full collection: post 486, collect, publish, 15 Google Trends curves, then nothing until the next slot", async () => {
   const redis = fakeStore();
   const api = fakeDataForSeo();
-  const run = (iso, options = {}) => runSearchLab({ redis, fetch: api.fetch, ...keys, now: at(iso), deploymentId: "d1", ...options });
+  const run = (iso, options = {}) => runSearchLab({ redis, fetch: api.fetch, ...keys, extraRun: null, now: at(iso), deploymentId: "d1", ...options });
   assert.equal((await runSearchLab({ redis, fetch: api.fetch, now: at("2026-12-09T12:07:00Z") })).action, "not-configured");
   const posted = await run("2026-12-09T12:07:00Z");
   assert.equal(posted.action, "posted");
@@ -246,6 +246,20 @@ await test("test period ends, mode off, cost guards", async () => {
   for (const iso of ["2026-12-09T12:17:00Z", "2026-12-09T12:27:00Z", "2026-12-09T12:37:00Z"]) await runSearchLab({ redis: store, fetch: expensive.fetch, ...keys, now: at(iso), deploymentId: "d1" });
   assert.equal((await runSearchLab({ redis: store, fetch: expensive.fetch, ...keys, now: at("2026-12-09T18:07:00Z"), deploymentId: "d1" })).action, "halted");
   assert.equal(expensive.calls.autocompletePosted, 486);
+});
+
+await test("one extra collection outside the slots, once per id, then the normal slots", async () => {
+  const redis = fakeStore();
+  const api = fakeDataForSeo();
+  const run = (iso) => runSearchLab({ redis, fetch: api.fetch, ...keys, extraRun: "x1", now: at(iso), deploymentId: "d1" });
+  const first = await run("2026-12-09T05:27:00Z"); // 0:27 AM, no slot due
+  assert.equal(first.action, "posted");
+  assert.equal(first.slot, "extra:x1");
+  for (const iso of ["2026-12-09T05:37:00Z", "2026-12-09T05:47:00Z", "2026-12-09T05:57:00Z"]) await run(iso);
+  assert.equal((await getSearchLabStatus({ redis })).history[0].slot, "extra:x1");
+  assert.equal((await run("2026-12-09T05:59:00Z")).action, "missed-slot"); // 0:59 AM: no second extra
+  assert.equal((await run("2026-12-09T06:07:00Z")).slot, "2026-12-09T01");
+  assert.equal(api.calls.autocompletePosted, 972);
 });
 
 await test("overlapping calls: the lock lets one through", async () => {
