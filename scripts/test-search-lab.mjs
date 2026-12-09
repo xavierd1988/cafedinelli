@@ -79,7 +79,7 @@ function fakeDataForSeo({ ready = () => true, extra = () => [], postStatus = 200
   return { fetch, calls, tasks };
 }
 
-const keys = { login: "user", password: "secret", extraRun: null };
+const keys = { login: "user", password: "secret", extraRun: null, mode: "test" }; // tests exercise the test mode whatever the deployed setting
 const at = (iso) => () => Date.parse(iso);
 
 await test("486 autocomplete requests: 18 starts × blank + a–z, United States, English", () => {
