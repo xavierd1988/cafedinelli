@@ -70,7 +70,7 @@ for a new word can itself mean very early).
 
 | Setting | Value |
 | --- | --- |
-| `SEARCH_LAB_MODE` | `test` (since 2026-12-09) |
+| `SEARCH_LAB_MODE` | `off` since 2026-12-09 2:24 PM (owner stopped the test after the 0:27 AM and 7 AM collections; the 4 PM and 7 PM ones did not run). The last data stays on the page. |
 | `SEARCH_LAB_TEST_ENDS` | `2026-12-10`: first New York day without collection (owner asked for a 1-day test: the 4 collections of 2026-12-09) |
 | Slots | 7, 16, 19 h New York; a slot missed by more than 2 hours is skipped |
 | Cap | 4 collections per New York day (3 slots) |
