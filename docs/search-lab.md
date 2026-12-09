@@ -37,7 +37,7 @@ previous collections kept (up to 7).
 | Peak | highest count ≥ 4, now ≥ 80 % of it, not rising, and the highest was ≥ 1.5 × before |
 | Fading | highest count ≥ 4, now ≤ 60 % of it and not rising |
 | Steady | anything else |
-| Baseline | the first 4 collections (24 hours): nothing can be called new yet |
+| Baseline | the first 2 collections (12 hours): nothing can be called new yet |
 
 Within a stage, rows are sorted by a visible, simple score: +3 if new, plus
 the increase in phrases, plus 0.5 per start, plus log2(1 + phrases). Nothing
@@ -70,7 +70,7 @@ for a new word can itself mean very early).
 | Setting | Value |
 | --- | --- |
 | `SEARCH_LAB_MODE` | `test` (since 2026-12-09) |
-| `SEARCH_LAB_TEST_ENDS` | `2026-12-16`: first New York day without collection |
+| `SEARCH_LAB_TEST_ENDS` | `2026-12-10`: first New York day without collection (owner asked for a 1-day test: the 4 collections of 2026-12-09) |
 | Slots | 1, 7, 13, 19 h New York; a slot missed by more than 2 hours is skipped |
 | Cap | 4 collections per New York day |
 
@@ -86,8 +86,8 @@ everything (`cafe:search-lab:v1:halted`) until the key is removed.
 
 Published Standard-queue prices (December 2026): autocomplete $0.0006 per
 request, Google Trends Explore $0.0027 per task. One collection ≈ 486 ×
-$0.0006 + 15 × $0.0027 ≈ **$0.33**; 4 a day ≈ $1.32; the 7-day test ≈
-**$9**. The status page records what DataForSEO actually charges.
+$0.0006 + 15 × $0.0027 ≈ **$0.33**; 4 a day ≈ $1.32, which is the whole
+1-day test. The status page records what DataForSEO actually charges.
 
 To stop: set `SEARCH_LAB_MODE = "off"`. To continue after the test: set
 `"scheduled"` (about $40 a month at 4 a day) or move `SEARCH_LAB_TEST_ENDS`.

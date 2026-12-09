@@ -4,10 +4,10 @@
 import assert from "node:assert/strict";
 import {
   searchLabAutocompleteTasks, analyseSearchLabSweep, emptySearchLabIndex, phraseTerms, summarizeTrendsCurve,
-  validateSearchLabSnapshot, searchLabConfirmCandidates, searchLabStage, SEARCH_LAB_SEEDS, SEARCH_LAB_LETTERS
+  validateSearchLabSnapshot, searchLabConfirmCandidates, searchLabStage, SEARCH_LAB_SEEDS, SEARCH_LAB_LETTERS, SEARCH_LAB_BASELINE_SWEEPS
 } from "../lib/searchLab.js";
 import {
-  runSearchLab, getSearchLabStatus, getSearchLabSnapshot, searchLabSlotInfo, SEARCH_LAB_KEYS,
+  runSearchLab, getSearchLabStatus, getSearchLabSnapshot, searchLabSlotInfo, SEARCH_LAB_KEYS, SEARCH_LAB_TEST_ENDS,
   DATAFORSEO_AUTOCOMPLETE_TASK_POST_URL, DATAFORSEO_AUTOCOMPLETE_TASKS_READY_URL, DATAFORSEO_AUTOCOMPLETE_TASK_GET_URL
 } from "../lib/searchLabSchedule.js";
 import { DATAFORSEO_EXPLORE_TASK_POST_URL, DATAFORSEO_EXPLORE_TASK_GET_URL } from "../lib/searchDemandCollector.js";
@@ -96,13 +96,13 @@ await test("terms: function words dropped, adjacent names kept, possessives remo
   assert.deepEqual(phraseTerms("how to get a ps5 in 2026"), ["ps5"]);
 });
 
-await test("baseline: nothing is new during the first 4 collections, then new words with 2+ phrases are Emerging", () => {
+await test("baseline: nothing is new during the first collections, then new words with 2+ phrases are Emerging", () => {
   let index = emptySearchLabIndex();
   const sweep = (extra) => Object.fromEntries(searchLabAutocompleteTasks().map(({ seed, letter, tag }) =>
     [tag, suggestionsFor(letter ? `${seed} ${letter}` : seed, extra)]));
-  for (let n = 1; n <= 4; n++) {
+  for (let n = 1; n <= SEARCH_LAB_BASELINE_SWEEPS; n++) {
     const out = analyseSearchLabSweep(sweep(), index, { now: new Date(Date.UTC(2026, 11, 9, n * 6)) });
-    assert.equal(out.emerging.baselineReady, n > 4);
+    assert.equal(out.emerging.baselineReady, false);
     assert.ok(out.emerging.terms.every(({ stage }) => stage === "baseline"));
     assert.equal(out.questions.newPhrases, 0);
     index = out.index;
@@ -236,7 +236,7 @@ await test("refused payment: nothing created, no retry until the next deployment
 await test("test period ends, mode off, cost guards", async () => {
   const redis = fakeStore();
   const api = fakeDataForSeo();
-  assert.equal((await runSearchLab({ redis, fetch: api.fetch, ...keys, now: at("2026-12-16T12:07:00Z") })).action, "test-ended");
+  assert.equal((await runSearchLab({ redis, fetch: api.fetch, ...keys, now: at(`${SEARCH_LAB_TEST_ENDS}T12:07:00Z`) })).action, "test-ended");
   assert.equal((await runSearchLab({ redis, fetch: api.fetch, ...keys, mode: "off", now: at("2026-12-09T12:07:00Z") })).action, "off");
   // A collection reported above $1 halts everything after it.
   const expensive = fakeDataForSeo({ costPerTask: 0.01 });
