@@ -12,6 +12,10 @@
     {
       "path": "/api/cron/search-demand",
       "schedule": "5,15,25,35,45,55 * * * *"
+    },
+    {
+      "path": "/api/cron/search-lab",
+      "schedule": "7,17,27,37,47,57 * * * *"
     }
   ]
 }
