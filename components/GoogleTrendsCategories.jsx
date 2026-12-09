@@ -7,6 +7,7 @@ import FullscreenPanel, { FullscreenButton } from "./FullscreenPanel.jsx";
 import GoogleTrendsPopup from "./GoogleTrendsPopup.jsx";
 import GoogleNewsLiveFeed from "./GoogleNewsLiveFeed.jsx";
 import SearchDemandWorkspace from "./SearchDemandWorkspace.jsx";
+import SearchLab from "./SearchLab.jsx";
 import styles from "./GoogleTrendsCategories.module.css";
 
 const areas = GOOGLE_TRENDS_AREAS;
@@ -400,7 +401,7 @@ export default function GoogleTrendsCategories({ onAvailabilityChange }) {
   const departures = trialMatchesSnapshot(trial, data) && trial.comparisonComparable
     ? trial.categories?.find(({ id }) => id === selected.id)?.out || [] : [];
 
-  return (
+  return (<>
     <FullscreenPanel title={title}>
       {({ isFullscreen, toggleFullscreen }) => (<>
         <section ref={sectionRef} className={`${styles.section}${isFullscreen ? ` ${styles.fullscreen}` : ""}`}
@@ -545,5 +546,6 @@ export default function GoogleTrendsCategories({ onAvailabilityChange }) {
           queries={popupQueries(data, activePopupTrend)} onClose={closePopup} />}
       </>)}
     </FullscreenPanel>
-  );
+    <SearchLab />
+  </>);
 }

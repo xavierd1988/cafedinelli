@@ -74,6 +74,7 @@ async function loadUi({ refreshFactory } = {}) {
         return React.createElement("div", { "data-search-demand-workspace": "", "data-area": props.area,
           "data-category": props.categoryId, "data-mode": props.mode }, "DataForSEO workspace");
       } };
+      if (name === "./SearchLab.jsx") return { __esModule: true, default: () => null };
       if (name === "./TrendsDemandPanel.jsx") return { __esModule: true, ...demandPanel, useSearchDemand: () => demand.value };
       if (name === "./GoogleTrendsPopup.jsx") return { __esModule: true, default: (props) => {
         popups.push(props);
