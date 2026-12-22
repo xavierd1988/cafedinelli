@@ -36,7 +36,7 @@
   display: block;
   width: 100%;
   height: auto;
-  margin: 20px 0 6px;
+  margin: 20px 0 16px;
 }
 
 .price {
@@ -63,10 +63,15 @@
   color: #fff;
 }
 
-.google {
-  background: #fff;
-  color: #3c4043;
-  border: 1px solid #dadce0;
+.stripe {
+  background: #635bff;
+  color: #fff;
+}
+
+.stripeWord {
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
 }
 
 .fine {

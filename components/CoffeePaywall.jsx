@@ -42,15 +42,13 @@ export default function CoffeePaywall() {
         <CoffeeCup />
         <h2 id="coffee-title" className={styles.title}>If you want to read and chat today, buy a coffee.</h2>
         <DollarBill />
-        <p className={styles.price}>$1 · open all day, until midnight in New York</p>
         <a className={`${styles.pay} ${styles.apple}`} href={offer} aria-label="Pay $1 with Apple Pay">
           <AppleMark /> Pay
         </a>
-        <a className={`${styles.pay} ${styles.google}`} href={offer} aria-label="Pay $1 with Google Pay">
-          <GoogleMark /> Pay
+        <a className={`${styles.pay} ${styles.stripe}`} href={offer} aria-label="Pay $1 with Stripe">
+          Pay with <StripeWord />
         </a>
         {notPaid && <p className={styles.error} role="alert">The payment did not go through. Try again?</p>}
-        <p className={styles.fine}>Secure payment by Stripe. Cards work too.</p>
       </div>
     </div>
   );
@@ -67,24 +65,12 @@ function CoffeeCup() {
   );
 }
 
-// An illustrated one-dollar note, not a copy of a real bill: a coffee cup
-// sits where the portrait would be.
+// The real one-dollar note (public-domain photo, Wikimedia Commons), shown on
+// one side and well under its printed size, as US rules for bill images ask.
 function DollarBill() {
   return (
-    <svg className={styles.bill} viewBox="0 0 320 136" role="img" aria-label="One dollar">
-      <rect x="1" y="1" width="318" height="134" rx="8" fill="#e6efdc" stroke="#5d7a4a" strokeWidth="2" />
-      <rect x="10" y="10" width="300" height="116" rx="4" fill="none" stroke="#7d9867" strokeWidth="1.5" strokeDasharray="3 3" />
-      <text x="24" y="40" fontFamily="Georgia, serif" fontSize="26" fontWeight="700" fill="#3f5a2f">1</text>
-      <text x="284" y="40" fontFamily="Georgia, serif" fontSize="26" fontWeight="700" fill="#3f5a2f">1</text>
-      <text x="24" y="118" fontFamily="Georgia, serif" fontSize="26" fontWeight="700" fill="#3f5a2f">1</text>
-      <text x="284" y="118" fontFamily="Georgia, serif" fontSize="26" fontWeight="700" fill="#3f5a2f">1</text>
-      <text x="160" y="28" textAnchor="middle" fontFamily="Georgia, serif" fontSize="11" letterSpacing="2" fill="#3f5a2f">DINELLI’S CAFÉ</text>
-      <ellipse cx="160" cy="68" rx="34" ry="30" fill="#f4f8ef" stroke="#5d7a4a" strokeWidth="1.5" />
-      <path d="M146 58h24v8a10 10 0 0 1-10 10h-4a10 10 0 0 1-10-10z" fill="#5d7a4a" />
-      <path d="M170 60h3a4 4 0 0 1 0 8h-3" fill="none" stroke="#5d7a4a" strokeWidth="2.5" />
-      <path d="M153 50c-1.5 2 1.5 3 0 5M160 50c-1.5 2 1.5 3 0 5M167 50c-1.5 2 1.5 3 0 5" fill="none" stroke="#5d7a4a" strokeWidth="1.5" strokeLinecap="round" />
-      <text x="160" y="118" textAnchor="middle" fontFamily="Georgia, serif" fontSize="15" letterSpacing="3" fill="#3f5a2f">ONE DOLLAR</text>
-    </svg>
+    // eslint-disable-next-line @next/next/no-img-element
+    <img className={styles.bill} src="/coffee/one-dollar-bill.jpg" width="720" height="307" alt="One dollar bill" />
   );
 }
 
@@ -96,13 +82,6 @@ function AppleMark() {
   );
 }
 
-function GoogleMark() {
-  return (
-    <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-      <path d="M19.6 10.2c0-.7-.1-1.4-.2-2H10v3.8h5.4a4.6 4.6 0 0 1-2 3v2.5h3.2c1.9-1.7 3-4.3 3-7.3z" fill="#4285F4" />
-      <path d="M10 20c2.7 0 5-.9 6.6-2.4l-3.2-2.5c-.9.6-2 1-3.4 1-2.6 0-4.8-1.8-5.6-4.1H1.1v2.6A10 10 0 0 0 10 20z" fill="#34A853" />
-      <path d="M4.4 12c-.2-.6-.3-1.3-.3-2s.1-1.4.3-2V5.4H1.1A10 10 0 0 0 0 10c0 1.6.4 3.1 1.1 4.6z" fill="#FBBC05" />
-      <path d="M10 4c1.5 0 2.8.5 3.8 1.5l2.9-2.9A10 10 0 0 0 1.1 5.4L4.4 8C5.2 5.7 7.4 4 10 4z" fill="#EA4335" />
-    </svg>
-  );
+function StripeWord() {
+  return <span className={styles.stripeWord}>stripe</span>;
 }
