@@ -7,7 +7,9 @@ import {
   fetchCheckoutSession,
   isPaidCoffeeSession
 } from "../../../../lib/coffeePass.js";
+import { rememberPaidConnection } from "../../../../lib/coffeeConnection.js";
 import { passKeyFor } from "../../../../lib/coffeeKey.js";
+import { extractIp } from "../../../../lib/presenceStore.js";
 import { getRedis } from "../../../../lib/redis.js";
 
 export const dynamic = "force-dynamic";
@@ -34,6 +36,8 @@ export async function GET(request) {
   const pass = createCoffeePass(config.stripeKey, new Date(Number(session.created) * 1000));
   // Made now, so it is ready when the café asks for it (see coffeeKey).
   try { await passKeyFor(getRedis(), pass, coffeePassEndsAt(pass, config.stripeKey), config.stripeKey); } catch {}
+  // Other browsers on the same connection get the coffee on their own.
+  try { await rememberPaidConnection(getRedis(), extractIp(request), config.stripeKey, coffeePassEndsAt(pass, config.stripeKey)); } catch {}
   headers.append("Set-Cookie", `${COFFEE_COOKIE}=${pass}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${coffeePassSecondsLeft(pass, config.stripeKey)}`);
   return new Response(null, { status: 303, headers });
 }

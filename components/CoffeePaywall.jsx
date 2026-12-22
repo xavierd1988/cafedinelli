@@ -75,6 +75,24 @@ export default function CoffeePaywall() {
     return () => { cancelled = true; if (timer) clearTimeout(timer); };
   }, []);
 
+  // While the window blocks a reader, look again now and then: if the coffee
+  // was just paid from another browser on the same connection, it opens here.
+  useEffect(() => {
+    if (!offer || offer === PREVIEW_LINK) return;
+    const timer = setInterval(() => {
+      fetch("/api/coffee/status", { cache: "no-store" })
+        .then((response) => (response.ok ? response.json() : null))
+        .then((status) => {
+          if (!status?.unlocked) return;
+          setCoffee({ passKey: status.passKey, endsAt: status.coffeeEndsAt });
+          setKeyBox(null);
+          setOffer(null);
+        })
+        .catch(() => {});
+    }, 15000);
+    return () => clearInterval(timer);
+  }, [offer]);
+
   const openWithKey = (event) => {
     event.preventDefault();
     if (!keyBox || keyBox.busy) return;
