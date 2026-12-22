@@ -67,9 +67,9 @@
   position: relative;
   z-index: 0;
   display: block;
-  width: 30%;
+  width: 20%;
   height: auto;
-  margin-bottom: -17%;
+  margin-bottom: -10%;
   transform: translateX(-14%);
   filter: drop-shadow(0 0 14px rgba(255, 200, 120, 0.6));
 }
@@ -102,7 +102,7 @@
 
 @media (min-width: 1000px) and (min-height: 760px) {
   .stage {
-    --bill: max(900px, min(calc(100vw - 80px), calc((100vh - 310px) * 1.69), 1300px));
+    --bill: max(900px, min(calc(100vw - 80px), calc((100vh - 310px) * 1.86), 1300px));
   }
 }
 
