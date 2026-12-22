@@ -27,14 +27,18 @@ export default function CoffeePaywall() {
     const returnedUnpaid = params.get("coffee") === "not-paid";
     if (returnedUnpaid) setNotPaid(true);
     if (params.get("coffee") === "preview") {
-      timer = setTimeout(() => setOffer(PREVIEW_LINK), FREE_LOOK_MS);
+      timer = setTimeout(() => setOffer(PREVIEW_LINK), freeLookLeftHere(FREE_LOOK_MS));
       return () => clearTimeout(timer);
     }
     fetch("/api/coffee/status", { cache: "no-store" })
       .then((response) => (response.ok ? response.json() : null))
       .then((status) => {
         if (cancelled || !status?.enabled || status.unlocked || !status.paymentLink) return;
-        const wait = returnedUnpaid ? 0 : Math.max(0, Number(status.freeSeconds) || 15) * 1000;
+        const serverLeft = Number(status.freeSeconds);
+        const left = Number.isFinite(serverLeft) ? Math.max(0, serverLeft) * 1000 : FREE_LOOK_MS;
+        // The server's count (a signed cookie) wins; this browser's own note
+        // also counts, so neither a reload nor clearing one of them resets it.
+        const wait = returnedUnpaid ? 0 : Math.min(left, freeLookLeftHere(FREE_LOOK_MS));
         timer = setTimeout(() => setOffer(status.paymentLink), wait);
       })
       .catch(() => {});
@@ -127,6 +131,21 @@ export default function CoffeePaywall() {
       </div>
     </div>
   );
+}
+
+// This browser's note of when today's free look started (New York day), kept
+// in localStorage. Returns the milliseconds left, at most `total`.
+function freeLookLeftHere(total) {
+  try {
+    const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date());
+    const now = Date.now();
+    const saved = JSON.parse(window.localStorage.getItem("cafe-free-look") || "null");
+    const startedAt = saved && saved.day === day && Number(saved.startedAt) <= now ? Number(saved.startedAt) : now;
+    if (startedAt === now) window.localStorage.setItem("cafe-free-look", JSON.stringify({ day, startedAt }));
+    return Math.max(0, Math.min(total, total - (now - startedAt)));
+  } catch {
+    return total;
+  }
 }
 
 // The bottom of the dark bands at the top of the paper (the navy masthead,
