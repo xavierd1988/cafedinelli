@@ -63,19 +63,21 @@ export default function CoffeePaywall() {
   return (
     <div className={styles.backdrop} role="dialog" aria-modal="true" aria-labelledby="coffee-title">
       <div className={styles.card} style={shiftX ? { transform: `translateX(${shiftX}px)` } : undefined}>
-        {/* Mike, the barman, says it in a café speech bubble. */}
-        <div className={styles.bubble}>
-          <h2 id="coffee-title" className={styles.title}>
-            If you want to read <span className={styles.real}>REAL</span> news and chat, buy a coffee{" "}
-            <span className={styles.emoji} aria-hidden="true">☕</span>
-          </h2>
-          <svg className={styles.tail} viewBox="0 0 20 22" aria-hidden="true">
-            <path d="M0 0h4c0 9 3 16 16 22-9 1-16-1-20-5z" />
-          </svg>
-        </div>
         {/* Mike stands behind the bill: his head and shoulders rise above it. */}
         <div className={styles.stage} ref={stageRef}>
-          <Barman />
+          {/* Mike speaks: the bubble starts at his mouth, to his right. */}
+          <div className={styles.mike}>
+            <Barman />
+            <div className={styles.bubble}>
+              <h2 id="coffee-title" className={styles.title}>
+                If you want to read <span className={styles.real}>REAL</span> news and chat, buy a coffee{" "}
+                <span className={styles.emoji} aria-hidden="true">☕</span>
+              </h2>
+              <svg className={styles.tail} viewBox="0 0 20 22" aria-hidden="true">
+                <path d="M0 0h4c0 9 3 16 16 22-9 1-16-1-20-5z" />
+              </svg>
+            </div>
+          </div>
           <DollarBill />
         </div>
         <div className={styles.buttons}>
@@ -122,7 +124,7 @@ function DollarBill() {
 
 function AppleMark() {
   return (
-    <svg width="17" height="20" viewBox="0 0 17 20" aria-hidden="true" fill="currentColor">
+    <svg width="21" height="25" viewBox="0 0 17 20" aria-hidden="true" fill="currentColor">
       <path d="M14.1 10.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.4-.9C3.6 4.8 2 5.8 1.1 7.4c-1.8 3.2-.5 7.8 1.3 10.4.9 1.3 1.9 2.7 3.3 2.6 1.3-.1 1.8-.8 3.4-.8 1.6 0 2 .8 3.4.8 1.4 0 2.3-1.3 3.2-2.6 1-1.5 1.4-2.9 1.4-3-.1 0-2.9-1.1-3-4.2zM11.6 3c.7-.9 1.2-2.1 1.1-3.3-1 0-2.3.7-3 1.6-.7.8-1.2 2-1.1 3.2 1.1.1 2.3-.6 3-1.5z" />
     </svg>
   );
