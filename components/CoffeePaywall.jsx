@@ -44,9 +44,12 @@ export default function CoffeePaywall() {
           <CoffeeCup />
           <h2 id="coffee-title" className={styles.title}>If you want to read <span className={styles.real}>real</span> news and chat, buy a coffee.</h2>
         </div>
-        <Barman />
-        <DollarBill />
-        <div className={styles.floating}>
+        {/* Mike stands behind the bill: his head and shoulders rise above it. */}
+        <div className={styles.stage}>
+          <Barman />
+          <DollarBill />
+        </div>
+        <div className={styles.buttons}>
         <a className={`${styles.pay} ${styles.apple}`} href={offer} aria-label="Pay $1 with Apple Pay">
           <AppleMark /> Pay
         </a>
@@ -63,7 +66,7 @@ export default function CoffeePaywall() {
 // Same black silhouette as Mike behind the bar: a round head on shoulders.
 function Barman() {
   return (
-    <svg className={styles.barman} width="70" height="78" viewBox="0 0 70 78" aria-hidden="true">
+    <svg className={styles.barman} viewBox="0 0 70 78" aria-hidden="true">
       <circle cx="35" cy="17" r="15" fill="#000" />
       <path d="M4 78V56c0-14 12-22 31-22s31 8 31 22v22z" fill="#000" />
     </svg>

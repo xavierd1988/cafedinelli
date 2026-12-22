@@ -1,6 +1,7 @@
 .backdrop {
   position: fixed;
   inset: 0;
+  overflow: auto;
   z-index: 2147483000;
   display: grid;
   place-items: center;
@@ -23,6 +24,7 @@
 .bubble {
   position: relative;
   max-width: 380px;
+  transform: translateX(-5%);
   padding: 14px 18px 16px;
   border-radius: 28px;
   background: #fff;
@@ -50,27 +52,30 @@
   height: auto;
 }
 
+/* The stage is as wide as the bill; Mike is drawn first, so he sits behind
+   it, and his lower body is tucked under the bill by a negative margin. */
+.stage {
+  --bill: min(calc(100vw - 40px), 440px);
+  width: var(--bill);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 14px;
+}
+
 .barman {
+  position: relative;
+  z-index: 0;
   display: block;
-  margin: 18px auto 0;
-  filter: drop-shadow(0 0 12px rgba(255, 200, 120, 0.55));
+  width: 30%;
+  height: auto;
+  margin-bottom: -17%;
+  transform: translateX(-14%);
+  filter: drop-shadow(0 0 14px rgba(255, 200, 120, 0.6));
 }
 
-.floating > a {
-  animation: float 3.2s ease-in-out infinite;
-}
-
-.floating > a + a {
-  animation-delay: -1.6s;
-}
-
-@keyframes float {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-6px); }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .floating > a { animation: none; }
+.buttons {
+  width: min(100%, 380px);
 }
 
 .title {
@@ -82,26 +87,23 @@
 }
 
 /* US rules on bill pictures: under 75% or over 150% of the real note's size
-   (6.14 in, about 590 CSS px). Small screens stay under 440 px; wide ones show
-   it over 900 px. */
+   (6.14 in, about 590 CSS px). Small screens stay at 440 px or less; wide
+   ones show it from 900 px up, as large as the window's height allows. */
 .bill {
+  position: relative;
+  z-index: 1;
   display: block;
-  width: min(100%, 440px);
+  width: 100%;
   height: auto;
-  margin: 6px 0 26px;
+  margin: 0 0 24px;
   transform: rotate(-3deg);
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
 }
 
 @media (min-width: 1000px) and (min-height: 760px) {
-  .bill {
-    width: 900px;
-    margin: 0 0 18px;
+  .stage {
+    --bill: max(900px, min(calc(100vw - 80px), calc((100vh - 310px) * 1.69), 1300px));
   }
-}
-
-.floating {
-  width: min(100%, 380px);
 }
 
 .price {
