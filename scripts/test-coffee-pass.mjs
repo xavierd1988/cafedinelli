@@ -1,0 +1,52 @@
+import assert from "node:assert/strict";
+import {
+  cafeDay, coffeeConfig, createCoffeePass, fetchCheckoutSession, isPaidCoffeeSession,
+  isValidCoffeePass, readCookie, secondsUntilNextCafeDay
+} from "../lib/coffeePass.js";
+
+const secret = "sk_test_" + "x".repeat(40);
+const noon = new Date("2026-12-22T17:00:00Z"); // 12:00 in New York
+const lateNight = new Date("2026-12-23T04:30:00Z"); // 23:30 in New York, still Dec 22
+const nextDay = new Date("2026-12-23T05:30:00Z"); // 00:30 in New York, Dec 23
+
+assert.equal(cafeDay(noon), "2026-12-22");
+assert.equal(cafeDay(lateNight), "2026-12-22");
+assert.equal(cafeDay(nextDay), "2026-12-23");
+assert.equal(secondsUntilNextCafeDay(noon), 12 * 3600);
+assert.equal(secondsUntilNextCafeDay(lateNight), 30 * 60);
+
+// The paywall stays off until a Stripe Payment Link and key both exist.
+assert.equal(coffeeConfig({}).enabled, false);
+assert.equal(coffeeConfig({ CAFE_COFFEE_PAYMENT_LINK: "https://buy.stripe.com/test_abc123" }).enabled, false);
+assert.equal(coffeeConfig({ CAFE_COFFEE_PAYMENT_LINK: "https://evil.example/pay", STRIPE_SECRET_KEY: secret }).enabled, false);
+assert.equal(coffeeConfig({ CAFE_COFFEE_PAYMENT_LINK: "https://buy.stripe.com/test_abc123", STRIPE_SECRET_KEY: secret }).enabled, true);
+
+// Today's pass works today only, and only with the right secret.
+const pass = createCoffeePass(secret, noon);
+assert.ok(isValidCoffeePass(pass, secret, lateNight));
+assert.equal(isValidCoffeePass(pass, secret, nextDay), false);
+assert.equal(isValidCoffeePass(pass, "sk_test_" + "y".repeat(40), noon), false);
+assert.equal(isValidCoffeePass(pass.replace(/.$/, (c) => (c === "A" ? "B" : "A")), secret, noon), false);
+assert.equal(isValidCoffeePass("2026-12-22.forged", secret, noon), false);
+assert.equal(isValidCoffeePass(null, secret, noon), false);
+assert.equal(readCookie(`a=1; cafe_coffee=${pass}; b=2`, "cafe_coffee"), pass);
+
+// Only a complete, paid, $1+ USD session from today counts.
+const paid = { object: "checkout.session", status: "complete", payment_status: "paid", currency: "usd", amount_total: 100, created: Math.floor(noon.getTime() / 1000) };
+assert.ok(isPaidCoffeeSession(paid, lateNight));
+assert.equal(isPaidCoffeeSession({ ...paid, payment_status: "unpaid" }, noon), false);
+assert.equal(isPaidCoffeeSession({ ...paid, status: "open" }, noon), false);
+assert.equal(isPaidCoffeeSession({ ...paid, amount_total: 99 }, noon), false);
+assert.equal(isPaidCoffeeSession({ ...paid, currency: "eur" }, noon), false);
+assert.equal(isPaidCoffeeSession(paid, nextDay), false, "yesterday's coffee does not open today");
+assert.equal(isPaidCoffeeSession(null, noon), false);
+
+// Session ids are checked before any call to Stripe.
+let calls = 0;
+const fakeFetch = async (url, init) => { calls++; assert.match(url, /^https:\/\/api\.stripe\.com\/v1\/checkout\/sessions\/cs_test_/); assert.equal(init.headers.Authorization, `Bearer ${secret}`); return { ok: true, json: async () => paid }; };
+assert.equal(await fetchCheckoutSession("../../v1/charges", secret, fakeFetch), null);
+assert.equal(calls, 0);
+assert.deepEqual(await fetchCheckoutSession("cs_test_a1B2c3D4e5F6g7", secret, fakeFetch), paid);
+assert.equal(calls, 1);
+
+console.log("coffee pass tests ok");

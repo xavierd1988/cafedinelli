@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import CafeScene from "./CafeScene.jsx";
 import MobileShell from "./MobileShell.jsx";
 import CafeLinkTarget from "./CafeLinkTarget.jsx";
+import CoffeePaywall from "./CoffeePaywall.jsx";
 import ModuleNameBadge from "./ModuleNameBadge.jsx";
 import { NicknameProvider } from "./NicknameContext.jsx";
 import PositionExporter from "./PositionExporter.jsx";
@@ -77,6 +78,8 @@ export default function Homepage() {
             "secret-room-open" (intérieur de CafeDoor en état ouvert) n'est
             pas cliqué. Top-level pour passer au-dessus de tous les modules. */}
         <SecretRoom />
+        {/* "Buy a coffee": $1 to read and chat today, after a short free look. */}
+        <CoffeePaywall />
         <footer className="site-legal-footer" aria-label="Site operator and contact">
           <p>
             Dinelli’s Café is operated by ITHAC LLC ·{" "}
