@@ -14,8 +14,11 @@ const FREE_LOOK_MS = 20000;
 export default function CoffeePaywall() {
   const [offer, setOffer] = useState(null);
   const [notPaid, setNotPaid] = useState(false);
-  // "Already paid on another device?": a QR code to scan with that device.
-  const [claim, setClaim] = useState(null);
+  // The coffee running here: its pass key (CAFE-7K4M) and when it ends.
+  const [coffee, setCoffee] = useState(null);
+  const [showKey, setShowKey] = useState(false);
+  // "I already have a pass key": the box to type it on another device.
+  const [keyBox, setKeyBox] = useState(null);
   const [shift, setShift] = useState({ x: 0, y: 0 });
   const stageRef = useRef(null);
   const cardRef = useRef(null);
@@ -30,7 +33,19 @@ export default function CoffeePaywall() {
     let timer = null;
     const params = new URLSearchParams(window.location.search);
     const returnedUnpaid = params.get("coffee") === "not-paid";
+    const justPaid = params.get("coffee") === "paid";
+    if (justPaid || returnedUnpaid) {
+      params.delete("coffee");
+      const query = params.toString();
+      window.history.replaceState(null, "", window.location.pathname + (query ? `?${query}` : "") + window.location.hash);
+    }
     if (returnedUnpaid) setNotPaid(true);
+    // ?coffee=preview-key shows the pass key card with a sample key.
+    if (params.get("coffee") === "preview-key") {
+      setCoffee({ passKey: "CAFE-7K4M", endsAt: Date.now() + 12 * 3600 * 1000 });
+      setShowKey(true);
+      return;
+    }
     if (params.get("coffee") === "preview") {
       timer = setTimeout(() => setOffer(PREVIEW_LINK), freeLookLeftHere(FREE_LOOK_MS));
       return () => clearTimeout(timer);
@@ -39,7 +54,10 @@ export default function CoffeePaywall() {
       .then((response) => (response.ok ? response.json() : null))
       .then((status) => {
         if (cancelled || !status?.enabled || !status.paymentLink) return;
+        setCoffee(status.unlocked ? { passKey: status.passKey, endsAt: status.coffeeEndsAt } : null);
         if (status.unlocked) {
+          // Right after paying, the pass key shows big, to copy down.
+          if (justPaid && status.passKey) setShowKey(true);
           // Look again when the 12 hours are over, even if the tab stays open.
           const left = Number(status.coffeeSeconds);
           if (Number.isFinite(left) && left > 0) timer = setTimeout(check, left * 1000 + 1000);
@@ -57,40 +75,26 @@ export default function CoffeePaywall() {
     return () => { cancelled = true; if (timer) clearTimeout(timer); };
   }, []);
 
-  // While the window blocks a reader, look again now and then: if the coffee
-  // was just paid from another browser on the same connection, it opens here.
-  useEffect(() => {
-    if (!offer || offer === PREVIEW_LINK) return;
-    const timer = setInterval(() => {
-      fetch("/api/coffee/status", { cache: "no-store" })
-        .then((response) => (response.ok ? response.json() : null))
-        .then((status) => { if (status?.unlocked) setOffer(null); })
-        .catch(() => {});
-    }, 15000);
-    return () => clearInterval(timer);
-  }, [offer]);
-
-  // While the QR code shows, ask every 2 s whether the paying device scanned it.
-  useEffect(() => {
-    if (!claim?.code) return;
-    const started = Date.now();
-    const timer = setInterval(() => {
-      if (Date.now() - started > 10 * 60 * 1000) { setClaim(null); return; }
-      fetch(`/api/coffee/claim?c=${claim.code}`, { cache: "no-store" })
-        .then((response) => (response.ok ? response.json() : null))
-        .then((result) => { if (result?.unlocked) { setClaim(null); setOffer(null); } })
-        .catch(() => {});
-    }, 2000);
-    return () => clearInterval(timer);
-  }, [claim]);
-
-  const askForCode = () => {
-    if (offer === PREVIEW_LINK) { setClaim({ code: null, qr: null, preview: true }); return; }
-    setClaim({ code: null, qr: null });
-    fetch("/api/coffee/claim", { method: "POST", cache: "no-store" })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((result) => setClaim(result?.code && result?.qr ? { code: result.code, qr: result.qr } : { failed: true }))
-      .catch(() => setClaim({ failed: true }));
+  const openWithKey = (event) => {
+    event.preventDefault();
+    if (!keyBox || keyBox.busy) return;
+    if (offer === PREVIEW_LINK) { setKeyBox({ ...keyBox, error: "Preview: nothing to open." }); return; }
+    setKeyBox({ ...keyBox, busy: true, error: null });
+    fetch("/api/coffee/key", {
+      method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ key: keyBox.value })
+    })
+      .then((response) => response.json().catch(() => ({})))
+      .then((result) => {
+        if (result?.unlocked) { window.location.reload(); return; }
+        const error = {
+          wrong: "That pass key does not work. Check each letter and try again.",
+          tries: "Too many tries. Wait ten minutes, then try again.",
+          full: "This pass key is already used on too many devices."
+        }[result?.error] || "Something went wrong. Try again in a moment.";
+        setKeyBox((box) => ({ ...box, busy: false, error }));
+      })
+      .catch(() => setKeyBox((box) => ({ ...box, busy: false, error: "Something went wrong. Try again in a moment." })));
   };
 
   // The preview can be closed with Escape; the real window cannot.
@@ -145,7 +149,10 @@ export default function CoffeePaywall() {
     return () => window.removeEventListener("resize", place);
   }, [offer]);
 
-  if (!offer) return null;
+  if (!offer) {
+    if (!coffee?.passKey) return null;
+    return <PassKey passKey={coffee.passKey} endsAt={coffee.endsAt} open={showKey} setOpen={setShowKey} />;
+  }
 
   return (
     <div className={styles.backdrop} role="dialog" aria-modal="true" aria-labelledby="coffee-title">
@@ -177,26 +184,53 @@ export default function CoffeePaywall() {
         </a>
         </div>
         {notPaid && <p className={styles.error} role="alert">The payment did not go through. Try again?</p>}
-        {!claim && (
-          <button type="button" className={styles.elsewhere} onClick={askForCode}>
-            Already paid on another device?
+        {!keyBox && (
+          <button type="button" className={styles.elsewhere} onClick={() => setKeyBox({ value: "", error: null, busy: false })}>
+            I already have a pass key
           </button>
         )}
-        {claim && (
-          <div className={styles.claim} role="status">
-            {claim.qr && (
-              <img className={styles.qr} alt="QR code to open your coffee here"
-                src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(claim.qr)}`} />
-            )}
-            <p>
-              {claim.failed ? "Could not make a code just now. Try again in a moment."
-                : claim.preview ? "Preview: a QR code shows here."
-                : claim.qr ? "Scan this with the phone where you paid. Your coffee opens here."
-                : "One moment…"}
-            </p>
-            <button type="button" className={styles.elsewhere} onClick={() => setClaim(null)}>Close</button>
-          </div>
+        {keyBox && (
+          <form className={styles.keyBox} onSubmit={openWithKey}>
+            <label htmlFor="coffee-key">Type the pass key you got when you paid</label>
+            <input id="coffee-key" className={styles.keyInput} value={keyBox.value} autoFocus
+              autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={12}
+              placeholder="CAFE-7K4M" onChange={(event) => setKeyBox({ ...keyBox, value: event.target.value.toUpperCase(), error: null })} />
+            {keyBox.error && <p className={styles.keyError} role="alert">{keyBox.error}</p>}
+            <div className={styles.keyActions}>
+              <button type="submit" className={styles.keyOpen} disabled={keyBox.busy || !keyBox.value.trim()}>
+                {keyBox.busy ? "Opening…" : "Open my coffee"}
+              </button>
+              <button type="button" className={styles.elsewhere} onClick={() => setKeyBox(null)}>Cancel</button>
+            </div>
+          </form>
         )}
+      </div>
+    </div>
+  );
+}
+
+// The coffee's pass key: shown big right after paying, then behind a small
+// "Pass key" button in the corner, so it can be copied down at any time.
+function PassKey({ passKey, endsAt, open, setOpen }) {
+  const until = endsAt ? new Date(endsAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : null;
+  if (!open) {
+    return (
+      <button type="button" className={styles.keyChip} onClick={() => setOpen(true)} aria-label="Show my coffee pass key">
+        ☕ Pass key
+      </button>
+    );
+  }
+  return (
+    <div className={styles.keyVeil} role="dialog" aria-modal="true" aria-labelledby="coffee-key-title">
+      <div className={styles.keyCard}>
+        <h2 id="coffee-key-title" className={styles.keyTitle}>Thank you for the coffee ☕</h2>
+        <p>Your pass key:</p>
+        <p className={styles.keyBig}>{passKey}</p>
+        <p>
+          Write it down. On another phone or computer, tap <strong>I already have a pass key</strong> and type it
+          {until ? <> — it works until <strong>{until}</strong>.</> : "."}
+        </p>
+        <button type="button" className={styles.keyOpen} onClick={() => setOpen(false)}>OK, I wrote it down</button>
       </div>
     </div>
   );

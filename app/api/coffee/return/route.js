@@ -7,8 +7,7 @@ import {
   fetchCheckoutSession,
   isPaidCoffeeSession
 } from "../../../../lib/coffeePass.js";
-import { rememberPaidConnection } from "../../../../lib/coffeeShare.js";
-import { extractIp } from "../../../../lib/presenceStore.js";
+import { passKeyFor } from "../../../../lib/coffeeKey.js";
 import { getRedis } from "../../../../lib/redis.js";
 
 export const dynamic = "force-dynamic";
@@ -28,13 +27,13 @@ export async function GET(request) {
     home.searchParams.set("coffee", "not-paid");
     return Response.redirect(home, 303);
   }
+  // ?coffee=paid: the café then shows this coffee's pass key to copy down.
+  home.searchParams.set("coffee", "paid");
   const headers = new Headers({ Location: home.toString(), "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
   // 12 hours from the payment itself, so reopening this link later adds nothing.
   const pass = createCoffeePass(config.stripeKey, new Date(Number(session.created) * 1000));
-  // Other browsers on the same connection get the coffee too (see coffeeShare).
-  try {
-    await rememberPaidConnection(getRedis(), extractIp(request), config.stripeKey, coffeePassEndsAt(pass, config.stripeKey));
-  } catch {}
+  // Made now, so it is ready when the café asks for it (see coffeeKey).
+  try { await passKeyFor(getRedis(), pass, coffeePassEndsAt(pass, config.stripeKey), config.stripeKey); } catch {}
   headers.append("Set-Cookie", `${COFFEE_COOKIE}=${pass}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${coffeePassSecondsLeft(pass, config.stripeKey)}`);
   return new Response(null, { status: 303, headers });
 }

@@ -200,23 +200,86 @@
 }
 .elsewhere:hover { color: #fff; }
 
-.claim {
+/* "I already have a pass key": a box to type it, big and plain. */
+.keyBox {
   margin: 12px auto 0;
-  max-width: 260px;
-  padding: 14px;
+  width: min(320px, 100%);
+  padding: 16px;
   border-radius: 14px;
-  background: rgba(20, 14, 10, 0.88);
+  background: rgba(20, 14, 10, 0.92);
   color: #f6ead8;
-  font-size: 14px;
+  font-size: 16px;
   line-height: 1.4;
   text-align: center;
 }
-.claim p { margin: 8px 0 0; }
-.qr {
-  display: block;
-  width: 180px;
-  height: 180px;
-  margin: 0 auto;
-  border-radius: 8px;
+.keyBox label { display: block; margin-bottom: 10px; }
+.keyInput {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 2px solid #e8b86b;
+  border-radius: 10px;
   background: #fff;
+  color: #1c1410;
+  font: 700 26px/1.2 ui-monospace, Menlo, monospace;
+  letter-spacing: 3px;
+  text-align: center;
+}
+.keyError { margin: 10px 0 0; color: #ff8a80; font-size: 15px; }
+.keyActions { display: flex; flex-direction: column; align-items: center; gap: 4px; margin-top: 12px; }
+.keyOpen {
+  padding: 12px 22px;
+  border: 0;
+  border-radius: 999px;
+  background: #e8b86b;
+  color: #1c1410;
+  font: 700 17px/1.2 Inter, system-ui, -apple-system, sans-serif;
+  cursor: pointer;
+}
+.keyOpen:disabled { opacity: 0.55; cursor: default; }
+
+/* After paying: the pass key, big, to copy down. */
+.keyVeil {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(0, 0, 0, 0.55);
+}
+.keyCard {
+  width: min(420px, 100%);
+  padding: 26px 22px;
+  border-radius: 18px;
+  background: #1c1410;
+  color: #f6ead8;
+  font: 18px/1.5 Inter, system-ui, -apple-system, sans-serif;
+  text-align: center;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+}
+.keyCard p { margin: 8px 0; }
+.keyTitle { margin: 0 0 6px; font-size: 24px; }
+.keyBig {
+  margin: 6px 0 14px !important;
+  padding: 12px;
+  border-radius: 12px;
+  background: #fff;
+  color: #1c1410;
+  font: 800 40px/1.1 ui-monospace, Menlo, monospace;
+  letter-spacing: 4px;
+  user-select: all;
+}
+.keyChip {
+  position: fixed;
+  left: 12px;
+  bottom: 44px;
+  z-index: 2147482000;
+  padding: 7px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(20, 14, 10, 0.85);
+  color: #f6ead8;
+  font: 600 13px/1 Inter, system-ui, -apple-system, sans-serif;
+  cursor: pointer;
 }
