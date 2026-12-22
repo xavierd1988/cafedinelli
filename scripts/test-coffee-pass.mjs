@@ -31,12 +31,12 @@ assert.equal(isValidCoffeePass("2026-12-22.forged", secret, noon), false);
 assert.equal(isValidCoffeePass(null, secret, noon), false);
 assert.equal(readCookie(`a=1; cafe_coffee=${pass}; b=2`, "cafe_coffee"), pass);
 
-// Only a complete, paid, $1+ USD session from today counts.
-const paid = { object: "checkout.session", status: "complete", payment_status: "paid", currency: "usd", amount_total: 100, created: Math.floor(noon.getTime() / 1000) };
+// Only a complete, paid, $2+ USD session from today counts.
+const paid = { object: "checkout.session", status: "complete", payment_status: "paid", currency: "usd", amount_total: 200, created: Math.floor(noon.getTime() / 1000) };
 assert.ok(isPaidCoffeeSession(paid, lateNight));
 assert.equal(isPaidCoffeeSession({ ...paid, payment_status: "unpaid" }, noon), false);
 assert.equal(isPaidCoffeeSession({ ...paid, status: "open" }, noon), false);
-assert.equal(isPaidCoffeeSession({ ...paid, amount_total: 99 }, noon), false);
+assert.equal(isPaidCoffeeSession({ ...paid, amount_total: 199 }, noon), false);
 assert.equal(isPaidCoffeeSession({ ...paid, currency: "eur" }, noon), false);
 assert.equal(isPaidCoffeeSession(paid, nextDay), false, "yesterday's coffee does not open today");
 assert.equal(isPaidCoffeeSession(null, noon), false);

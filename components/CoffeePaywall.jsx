@@ -3,7 +3,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import styles from "./CoffeePaywall.module.css";
 
-// After a short free look, Mike asks for a $1 coffee to read and chat today.
+// After a short free look, Mike asks for a $2 coffee to read and chat today.
 // Shown only when the server says payments are set up and this visitor has not
 // bought today's coffee yet. With ?coffee=preview the window shows anyway, so
 // the owner can see it on the live site before payments exist; its buttons
@@ -120,10 +120,10 @@ export default function CoffeePaywall() {
           <DollarBill />
         </div>
         <div className={styles.buttons}>
-        <a className={`${styles.pay} ${styles.apple}`} href={offer} aria-label="Pay $1 with Apple Pay">
+        <a className={`${styles.pay} ${styles.apple}`} href={offer} aria-label="Pay $2 with Apple Pay">
           <AppleMark /> Pay
         </a>
-        <a className={`${styles.pay} ${styles.stripe}`} href={offer} aria-label="Pay $1 with Stripe">
+        <a className={`${styles.pay} ${styles.stripe}`} href={offer} aria-label="Pay $2 with Stripe">
           Pay with <StripeWord />
         </a>
         </div>

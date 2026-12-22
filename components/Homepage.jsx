@@ -78,7 +78,7 @@ export default function Homepage() {
             "secret-room-open" (intérieur de CafeDoor en état ouvert) n'est
             pas cliqué. Top-level pour passer au-dessus de tous les modules. */}
         <SecretRoom />
-        {/* "Buy a coffee": $1 to read and chat today, after a short free look. */}
+        {/* "Buy a coffee": $2 to read and chat today, after a short free look. */}
         <CoffeePaywall />
         <footer className="site-legal-footer" aria-label="Site operator and contact">
           <p>
