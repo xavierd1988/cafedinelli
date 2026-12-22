@@ -18,6 +18,7 @@ export default function CoffeePaywall() {
   const stageRef = useRef(null);
   const cardRef = useRef(null);
   const shiftRef = useRef({ x: 0, y: 0 });
+  const scrolledRef = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -80,6 +81,12 @@ export default function CoffeePaywall() {
       const room = window.innerHeight - 12 - naturalBottom;
       const y = Math.max(0, Math.min(below - naturalTop, room));
       apply({ x: Math.round(clamped - window.innerWidth / 2), y: Math.round(y) });
+      // Short window: no room to move lower, so the edition scrolls instead
+      // and its dark title block slides up above Mike's head. Done once.
+      if (!scrolledRef.current && naturalTop + y < below) {
+        scrolledRef.current = true;
+        if (scrollDarkBandsAbove(paper, naturalTop + y)) requestAnimationFrame(place);
+      }
     };
     place();
     window.addEventListener("resize", place);
@@ -135,6 +142,33 @@ function darkBandsBottom(paper, setTop) {
     if (isDarkBackground(getComputedStyle(el))) bottom = Math.max(bottom, box.bottom);
   }
   return bottom;
+}
+
+// Scrolls the paper's own content so every dark band that would sit behind
+// Mike's head ends just above it. The masthead itself does not scroll, so it
+// is left alone. Returns true if anything moved.
+function scrollDarkBandsAbove(paper, headTop) {
+  const paperBox = paper.getBoundingClientRect();
+  for (const el of paper.querySelectorAll("*")) {
+    const box = el.getBoundingClientRect();
+    if (box.width < paperBox.width * 0.5 || box.height < 20) continue;
+    if (box.bottom + 14 <= headTop || box.top > headTop + 60) continue;
+    if (!isDarkBackground(getComputedStyle(el))) continue;
+    const scroller = scrollableAncestor(el, paper);
+    if (!scroller) continue;
+    const before = scroller.scrollTop;
+    scroller.scrollTop = before + (box.bottom + 14 - headTop);
+    return scroller.scrollTop !== before;
+  }
+  return false;
+}
+
+function scrollableAncestor(el, stop) {
+  for (let node = el.parentElement; node && node !== stop.parentElement; node = node.parentElement) {
+    const overflow = getComputedStyle(node).overflowY;
+    if ((overflow === "auto" || overflow === "scroll") && node.scrollHeight > node.clientHeight) return node;
+  }
+  return null;
 }
 
 function isDarkBackground(style) {
