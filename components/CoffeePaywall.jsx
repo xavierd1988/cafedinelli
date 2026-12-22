@@ -9,7 +9,7 @@ import styles from "./CoffeePaywall.module.css";
 // the owner can see it on the live site before payments exist; its buttons
 // then go nowhere and it closes with Escape.
 const PREVIEW_LINK = "#coffee-preview";
-const FREE_LOOK_MS = 15000;
+const FREE_LOOK_MS = 20000;
 
 export default function CoffeePaywall() {
   const [offer, setOffer] = useState(null);

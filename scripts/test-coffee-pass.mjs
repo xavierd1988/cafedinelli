@@ -51,15 +51,15 @@ assert.equal(calls, 1);
 
 // The free look counts from the first visit of the day; a reload does not reset it.
 const first = freeLookState(null, secret, noon);
-assert.equal(first.secondsLeft, 15);
+assert.equal(first.secondsLeft, 20);
 assert.ok(first.cookie);
 const later = freeLookState(first.cookie, secret, new Date(noon.getTime() + 10_000));
-assert.equal(later.secondsLeft, 5);
+assert.equal(later.secondsLeft, 10);
 assert.equal(later.cookie, null, "the start time is kept, not renewed");
 assert.equal(freeLookState(first.cookie, secret, new Date(noon.getTime() + 60_000)).secondsLeft, 0);
 // A forged or yesterday's cookie starts a fresh count, and is replaced.
 assert.equal(freeLookState(first.cookie.replace(/^\d+/, String(noon.getTime() + 3_600_000)), secret, new Date(noon.getTime() + 3_600_000)).cookie !== null, true);
 assert.equal(freeLookState(first.cookie, "sk_test_" + "y".repeat(40), noon).cookie !== null, true);
-assert.equal(freeLookState(first.cookie, secret, nextDay).secondsLeft, 15);
+assert.equal(freeLookState(first.cookie, secret, nextDay).secondsLeft, 20);
 
 console.log("coffee pass tests ok");
