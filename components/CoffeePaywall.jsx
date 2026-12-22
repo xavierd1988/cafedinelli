@@ -92,26 +92,27 @@ export default function CoffeePaywall() {
   );
 }
 
-// Mike exactly as he stands behind the bar (.inside-silhouette.silhouette-b
-// in globals.css): a 60x80 box with rounded top corners (48%) and 12px at the
-// bottom, a round head at 18% height, solid black below 29px.
+// Mike as a bar silhouette (.inside-silhouette in globals.css): a slim 42x80
+// box with rounded top corners (48%) and 12px at the bottom, a round head at
+// 18% height, solid black below 29px.
 function Barman() {
   return (
-    <svg className={styles.barman} viewBox="0 0 60 80" aria-hidden="true">
+    <svg className={styles.barman} viewBox="0 0 42 80" aria-hidden="true">
       <defs>
         <clipPath id="coffee-mike-shape">
-          <path d="M0 38.4A28.8 38.4 0 0 1 28.8 0H31.2A28.8 38.4 0 0 1 60 38.4V68A12 12 0 0 1 48 80H12A12 12 0 0 1 0 68Z" />
+          <path d="M0 38.4A20.16 38.4 0 0 1 20.16 0H21.84A20.16 38.4 0 0 1 42 38.4V68A12 12 0 0 1 30 80H12A12 12 0 0 1 0 68Z" />
         </clipPath>
       </defs>
       <g clipPath="url(#coffee-mike-shape)" fill="#000">
-        <circle cx="30" cy="14.4" r="14.5" />
-        <rect x="0" y="28.5" width="60" height="51.5" />
+        <circle cx="21" cy="14.4" r="14.5" />
+        <rect x="0" y="28.5" width="42" height="51.5" />
       </g>
     </svg>
   );
 }
 
-// one side and well under its printed size, as US rules for bill images ask.
+// The real one-dollar note (public-domain photo, Wikimedia Commons), shown on
+// one side only; its size follows the US rules for bill pictures (see .bill).
 function DollarBill() {
   return (
     // eslint-disable-next-line @next/next/no-img-element
