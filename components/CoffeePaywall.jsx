@@ -3,9 +3,14 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import styles from "./CoffeePaywall.module.css";
 
-// After a short free look, a white card asks for a $1 coffee to read and
-// chat today. Shown only when the server says payments are set up and this
-// visitor has not bought today's coffee yet.
+// After a short free look, Mike asks for a $1 coffee to read and chat today.
+// Shown only when the server says payments are set up and this visitor has not
+// bought today's coffee yet. With ?coffee=preview the window shows anyway, so
+// the owner can see it on the live site before payments exist; its buttons
+// then go nowhere and it closes with Escape.
+const PREVIEW_LINK = "#coffee-preview";
+const FREE_LOOK_MS = 15000;
+
 export default function CoffeePaywall() {
   const [offer, setOffer] = useState(null);
   const [notPaid, setNotPaid] = useState(false);
@@ -20,6 +25,10 @@ export default function CoffeePaywall() {
     const params = new URLSearchParams(window.location.search);
     const returnedUnpaid = params.get("coffee") === "not-paid";
     if (returnedUnpaid) setNotPaid(true);
+    if (params.get("coffee") === "preview") {
+      timer = setTimeout(() => setOffer(PREVIEW_LINK), FREE_LOOK_MS);
+      return () => clearTimeout(timer);
+    }
     fetch("/api/coffee/status", { cache: "no-store" })
       .then((response) => (response.ok ? response.json() : null))
       .then((status) => {
@@ -30,6 +39,14 @@ export default function CoffeePaywall() {
       .catch(() => {});
     return () => { cancelled = true; if (timer) clearTimeout(timer); };
   }, []);
+
+  // The preview can be closed with Escape; the real window cannot.
+  useEffect(() => {
+    if (offer !== PREVIEW_LINK) return;
+    const close = (event) => { if (event.key === "Escape") setOffer(null); };
+    window.addEventListener("keydown", close);
+    return () => window.removeEventListener("keydown", close);
+  }, [offer]);
 
   useEffect(() => {
     if (!offer) return;
