@@ -431,8 +431,9 @@ html[data-app-network="none"] .m-duo-wifi { opacity: 0.45; }
   width: 26px;
   height: 26px;
   padding: 0;
-  display: grid;
-  place-items: center;
+  /* display vient de .m-duo-only : caché hors de l'app sur Duo fermé. */
+  align-items: center;
+  justify-content: center;
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.18);
   border-radius: 50%;
