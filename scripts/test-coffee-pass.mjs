@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {
-  cafeDay, coffeeConfig, createCoffeePass, fetchCheckoutSession, freeLookState, isPaidCoffeeSession,
+  cafeDay, coffeeConfig, coffeePassSecondsLeft, createCoffeePass, fetchCheckoutSession, freeLookState, isPaidCoffeeSession,
   isValidCoffeePass, readCookie, secondsUntilNextCafeDay
 } from "../lib/coffeePass.js";
 
@@ -21,17 +21,23 @@ assert.equal(coffeeConfig({ CAFE_COFFEE_PAYMENT_LINK: "https://buy.stripe.com/te
 assert.equal(coffeeConfig({ CAFE_COFFEE_PAYMENT_LINK: "https://evil.example/pay", STRIPE_SECRET_KEY: secret }).enabled, false);
 assert.equal(coffeeConfig({ CAFE_COFFEE_PAYMENT_LINK: "https://buy.stripe.com/test_abc123", STRIPE_SECRET_KEY: secret }).enabled, true);
 
-// Today's pass works today only, and only with the right secret.
-const pass = createCoffeePass(secret, noon);
+// A pass lasts 12 hours from the payment, whatever the time zone, and only
+// with the right secret.
+const pass = createCoffeePass(secret, lateNight);
 assert.ok(isValidCoffeePass(pass, secret, lateNight));
-assert.equal(isValidCoffeePass(pass, secret, nextDay), false);
+assert.ok(isValidCoffeePass(pass, secret, nextDay), "a coffee bought at 23:30 in New York does not stop at midnight");
+assert.equal(coffeePassSecondsLeft(pass, secret, lateNight), 12 * 3600);
+assert.equal(coffeePassSecondsLeft(pass, secret, new Date(lateNight.getTime() + 11 * 3600_000)), 3600);
+assert.equal(isValidCoffeePass(pass, secret, new Date(lateNight.getTime() + 12 * 3600_000)), false);
+assert.equal(isValidCoffeePass(createCoffeePass(secret, new Date(noon.getTime() + 86_400_000)), secret, noon), false, "a pass dated in the future does not count");
 assert.equal(isValidCoffeePass(pass, "sk_test_" + "y".repeat(40), noon), false);
 assert.equal(isValidCoffeePass(pass.replace(/.$/, (c) => (c === "A" ? "B" : "A")), secret, noon), false);
 assert.equal(isValidCoffeePass("2026-12-22.forged", secret, noon), false);
+assert.equal(isValidCoffeePass(`${noon.getTime() + 3600_000}.forged`, secret, noon), false);
 assert.equal(isValidCoffeePass(null, secret, noon), false);
 assert.equal(readCookie(`a=1; cafe_coffee=${pass}; b=2`, "cafe_coffee"), pass);
 
-// Only a complete, paid, $2+ USD session from today counts.
+// Only a complete, paid, $2+ USD session from the last 12 hours counts.
 const paid = { object: "checkout.session", status: "complete", payment_status: "paid", currency: "usd", amount_total: 200, created: Math.floor(noon.getTime() / 1000) };
 assert.ok(isPaidCoffeeSession(paid, lateNight));
 assert.equal(isPaidCoffeeSession({ ...paid, payment_status: "unpaid" }, noon), false);
@@ -41,7 +47,8 @@ assert.equal(isPaidCoffeeSession({ ...paid, currency: "eur" }, noon), false);
 assert.ok(isPaidCoffeeSession({ ...paid, currency: "eur", amount_total: 185, currency_conversion: { source_currency: "usd", amount_total: 200 } }, noon), "a reader paying in euros still gets the coffee");
 assert.equal(isPaidCoffeeSession({ ...paid, currency: "eur", amount_total: 185, currency_conversion: { source_currency: "usd", amount_total: 150 } }, noon), false);
 assert.equal(isPaidCoffeeSession({ ...paid, currency: "eur", currency_conversion: { source_currency: "eur", amount_total: 200 } }, noon), false);
-assert.equal(isPaidCoffeeSession(paid, nextDay), false, "yesterday's coffee does not open today");
+assert.ok(isPaidCoffeeSession(paid, new Date(noon.getTime() + 11 * 3600_000)));
+assert.equal(isPaidCoffeeSession(paid, new Date(noon.getTime() + 12 * 3600_000)), false, "a payment older than 12 hours opens nothing");
 assert.equal(isPaidCoffeeSession(null, noon), false);
 
 // Session ids are checked before any call to Stripe.

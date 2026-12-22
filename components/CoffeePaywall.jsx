@@ -3,9 +3,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import styles from "./CoffeePaywall.module.css";
 
-// After a short free look, Mike asks for a $2 coffee to read and chat today.
-// Shown only when the server says payments are set up and this visitor has not
-// bought today's coffee yet. With ?coffee=preview the window shows anyway, so
+// After a short free look, Mike asks for a $2 coffee to read and chat for 12
+// hours. Shown only when the server says payments are set up and this visitor
+// has no coffee running. With ?coffee=preview the window shows anyway, so
 // the owner can see it on the live site before payments exist; its buttons
 // then go nowhere and it closes with Escape.
 const PREVIEW_LINK = "#coffee-preview";
@@ -33,10 +33,16 @@ export default function CoffeePaywall() {
       timer = setTimeout(() => setOffer(PREVIEW_LINK), freeLookLeftHere(FREE_LOOK_MS));
       return () => clearTimeout(timer);
     }
-    fetch("/api/coffee/status", { cache: "no-store" })
+    const check = () => fetch("/api/coffee/status", { cache: "no-store" })
       .then((response) => (response.ok ? response.json() : null))
       .then((status) => {
-        if (cancelled || !status?.enabled || status.unlocked || !status.paymentLink) return;
+        if (cancelled || !status?.enabled || !status.paymentLink) return;
+        if (status.unlocked) {
+          // Look again when the 12 hours are over, even if the tab stays open.
+          const left = Number(status.coffeeSeconds);
+          if (Number.isFinite(left) && left > 0) timer = setTimeout(check, left * 1000 + 1000);
+          return;
+        }
         const serverLeft = Number(status.freeSeconds);
         const left = Number.isFinite(serverLeft) ? Math.max(0, serverLeft) * 1000 : FREE_LOOK_MS;
         // The server's count (a signed cookie) wins; this browser's own note
@@ -45,6 +51,7 @@ export default function CoffeePaywall() {
         timer = setTimeout(() => setOffer(status.paymentLink), wait);
       })
       .catch(() => {});
+    check();
     return () => { cancelled = true; if (timer) clearTimeout(timer); };
   }, []);
 

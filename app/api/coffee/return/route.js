@@ -1,10 +1,10 @@
 import {
   COFFEE_COOKIE,
   coffeeConfig,
+  coffeePassSecondsLeft,
   createCoffeePass,
   fetchCheckoutSession,
-  isPaidCoffeeSession,
-  secondsUntilNextCafeDay
+  isPaidCoffeeSession
 } from "../../../../lib/coffeePass.js";
 
 export const dynamic = "force-dynamic";
@@ -25,6 +25,8 @@ export async function GET(request) {
     return Response.redirect(home, 303);
   }
   const headers = new Headers({ Location: home.toString(), "Cache-Control": "no-store", "Referrer-Policy": "no-referrer" });
-  headers.append("Set-Cookie", `${COFFEE_COOKIE}=${createCoffeePass(config.stripeKey)}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${secondsUntilNextCafeDay()}`);
+  // 12 hours from the payment itself, so reopening this link later adds nothing.
+  const pass = createCoffeePass(config.stripeKey, new Date(Number(session.created) * 1000));
+  headers.append("Set-Cookie", `${COFFEE_COOKIE}=${pass}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${coffeePassSecondsLeft(pass, config.stripeKey)}`);
   return new Response(null, { status: 303, headers });
 }
