@@ -320,13 +320,18 @@ button {
    (top-trailing | top-leading | bottom-trailing), --duo-column (largeur de la
    colonne caméra) et data-app-network. Elle cache la barre d'état d'iOS :
    nom, météo, ville, musique, ton nom et menu tiennent alors sur une ligne,
-   au niveau de la caméra, l'heure + date et le Wi-Fi tout à droite. */
+   au niveau de la caméra, l'heure + date et le Wi-Fi tout à droite.
+   Sur un grand écran en version mobile (iPhone Duo ouvert), l'app pose
+   html[data-app-line="wide"] : même ligne, sans heure ni Wi-Fi (la barre
+   d'iOS les montre), le menu de l'app au bout. */
 .m-duo-only { display: none; }
 
-html[data-duo-closed] .m-header {
+html:is([data-duo-closed], [data-app-line]) .m-header {
   display: flex;
   align-items: center;
   gap: 5px;
+}
+html[data-duo-closed] .m-header {
   height: 72px;
   padding: 27px 8px 5px 10px;
 }
@@ -341,12 +346,13 @@ html[data-duo-closed][data-duo-camera="bottom-trailing"] .m-header {
   padding-top: 6px;
   padding-bottom: 6px;
 }
-html[data-duo-closed] .m-header-row,
-html[data-duo-closed] .m-meta-row { display: contents; }
-html[data-duo-closed] .m-duo-only { display: flex; }
+html:is([data-duo-closed], [data-app-line]) .m-header-row,
+html:is([data-duo-closed], [data-app-line]) .m-meta-row { display: contents; }
+html[data-duo-closed] .m-duo-only,
+html[data-app-line] .m-duo-menu { display: flex; }
 
-html[data-duo-closed] .m-brand { order: 1; flex: 0 0 auto; font-size: 14px; }
-html[data-duo-closed] .m-weather {
+html:is([data-duo-closed], [data-app-line]) .m-brand { order: 1; flex: 0 0 auto; font-size: 14px; }
+html:is([data-duo-closed], [data-app-line]) .m-weather {
   order: 2;
   display: grid;
   grid-template-columns: auto auto;
@@ -356,26 +362,26 @@ html[data-duo-closed] .m-weather {
   padding: 3px 5px;
   font-size: 11px;
 }
-html[data-duo-closed] .m-weather-icon { font-size: 11px; }
-html[data-duo-closed] .m-weather-city {
+html:is([data-duo-closed], [data-app-line]) .m-weather-icon { font-size: 11px; }
+html:is([data-duo-closed], [data-app-line]) .m-weather-city {
   grid-column: 1 / -1;
   font-size: 8.5px;
   letter-spacing: 0.4px;
   line-height: 1.1;
 }
-html[data-duo-closed] .m-weather-sep { display: none; }
-html[data-duo-closed] .m-radio-btn,
-html[data-duo-closed] .m-mute-btn { width: 25px; height: 25px; font-size: 11px; }
-html[data-duo-closed] .m-radio-btn { order: 3; }
-html[data-duo-closed] .m-mute-btn { order: 4; }
-html[data-duo-closed] .m-radio-track {
+html:is([data-duo-closed], [data-app-line]) .m-weather-sep { display: none; }
+html:is([data-duo-closed], [data-app-line]) .m-radio-btn,
+html:is([data-duo-closed], [data-app-line]) .m-mute-btn { width: 25px; height: 25px; font-size: 11px; }
+html:is([data-duo-closed], [data-app-line]) .m-radio-btn { order: 3; }
+html:is([data-duo-closed], [data-app-line]) .m-mute-btn { order: 4; }
+html:is([data-duo-closed], [data-app-line]) .m-radio-track {
   order: 5;
   flex: 1 1 0;
   padding: 4px 8px;
   font-size: 10px;
 }
 html[data-duo-closed="portrait"] .m-radio-track { display: none; }
-html[data-duo-closed] .m-duo-clock {
+html:is([data-duo-closed], [data-app-line]) .m-duo-clock {
   order: 8;
   margin-left: auto;
   flex: 0 0 auto;
@@ -395,7 +401,7 @@ html[data-duo-closed] .m-duo-clock {
   text-transform: uppercase;
   color: rgba(245, 230, 197, 0.55);
 }
-html[data-duo-closed] .m-nick-input {
+html:is([data-duo-closed], [data-app-line]) .m-nick-input {
   order: 6;
   flex: 1 1 64px;
   min-width: 48px;
@@ -404,9 +410,9 @@ html[data-duo-closed] .m-nick-input {
   padding: 5px;
   font-size: 11px;
 }
-html[data-duo-closed] .m-nick-input::placeholder { font-size: 9.5px; }
-html[data-duo-closed] .m-duo-network { order: 9; flex: 0 0 auto; }
-html[data-duo-closed] .m-duo-menu { order: 7; }
+html:is([data-duo-closed], [data-app-line]) .m-nick-input::placeholder { font-size: 9.5px; }
+html:is([data-duo-closed], [data-app-line]) .m-duo-network { order: 9; flex: 0 0 auto; }
+html:is([data-duo-closed], [data-app-line]) .m-duo-menu { order: 7; }
 
 .m-duo-network svg { width: 26px; height: 28px; display: block; }
 .m-duo-ring,
@@ -441,6 +447,14 @@ html[data-app-network="none"] .m-duo-wifi { opacity: 0.45; }
   cursor: pointer;
 }
 .m-duo-menu svg { width: 16px; height: 16px; fill: #f5e6c5; }
+
+html[data-app-line="wide"] .m-header { gap: 8px; }
+html[data-app-line="wide"] .m-brand { font-size: 18px; }
+html[data-app-line="wide"] .m-radio-btn,
+html[data-app-line="wide"] .m-mute-btn { width: 30px; height: 30px; font-size: 13px; }
+html[data-app-line="wide"] .m-nick-input { max-width: 180px; font-size: 12px; }
+html[data-app-line="wide"] .m-nick-input::placeholder { font-size: 11px; }
+html[data-app-line="wide"] .m-duo-menu { margin-left: auto; width: 30px; height: 30px; }
 
 /* === CONTENU SCROLLABLE === */
 .m-content {
