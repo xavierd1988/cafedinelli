@@ -106,6 +106,26 @@ export default function MobileShell() {
     });
   }, []);
 
+  // Heure + date pour la ligne unique du Duo fermé (app iOS) : l'app cache la
+  // barre d'état d'iOS là-bas, la page affiche donc les siennes.
+  const [clock, setClock] = useState(null);
+  useEffect(() => {
+    const update = () => {
+      const now = new Date();
+      const time = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" })
+        .formatToParts(now)
+        .filter((part) => part.type !== "dayPeriod")
+        .map((part) => part.value)
+        .join("")
+        .trim();
+      const date = now.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+      setClock({ time, date });
+    };
+    update();
+    const id = setInterval(update, 15000);
+    return () => clearInterval(id);
+  }, []);
+
   useEffect(() => {
     const tick = () => setEditionNow(Date.now());
     tick();
@@ -374,7 +394,7 @@ export default function MobileShell() {
   return (
     <div className="m-shell" data-file="MobileShell.jsx">
       {/* HEADER STICKY HAUT — brand + radio + nickname */}
-      <header className="m-header">
+      <header className="m-header" data-duo-line>
         <div className="m-header-row">
           <h1 className="m-brand">Dinelli's Café</h1>
           <button
@@ -417,7 +437,7 @@ export default function MobileShell() {
               <span className="m-weather-icon" aria-hidden="true">{weather.icon}</span>
               <span className="m-weather-temp">{weather.temp}°F</span>
               {weather.city && (
-                <span className="m-weather-city"> · {weather.city}</span>
+                <span className="m-weather-city"><span className="m-weather-sep"> · </span>{weather.city}</span>
               )}
             </div>
           )}
@@ -436,6 +456,23 @@ export default function MobileShell() {
             </div>
           )}
         </div>
+        {/* Seulement dans l'app iOS, sur l'iPhone Duo fermé : heure, date,
+            Wi-Fi et menu de l'app sur la même ligne que le reste. */}
+        <div className="m-duo-clock m-duo-only" aria-label="Time">
+          <span className="m-duo-time">{clock?.time}</span>
+          <span className="m-duo-date">{clock?.date}</span>
+        </div>
+        <DuoNetworkGlyph />
+        <button
+          type="button"
+          className="m-duo-menu m-duo-only"
+          onClick={() => window.webkit?.messageHandlers?.cafeMenu?.postMessage("open")}
+          aria-label="Café menu"
+        >
+          <svg viewBox="0 0 20 20" aria-hidden="true">
+            <circle cx="5" cy="10" r="1.6" /><circle cx="10" cy="10" r="1.6" /><circle cx="15" cy="10" r="1.6" />
+          </svg>
+        </button>
         <audio ref={audioRef} preload="none" />
       </header>
 
@@ -624,5 +661,36 @@ export default function MobileShell() {
           </div>
       )}
     </div>
+  );
+}
+
+// Le Wi-Fi tel qu'iOS le dessine sur l'iPhone Duo : le signal dans un anneau
+// ouvert, quatre points gris sous l'ouverture. L'app donne le type de réseau
+// (html[data-app-network] : wifi, cellular ou none).
+function DuoNetworkGlyph() {
+  return (
+    <span className="m-duo-network m-duo-only" role="img" aria-label="Network">
+      <svg viewBox="0 0 28 30" aria-hidden="true">
+        <path className="m-duo-ring" d="M 4.99 19.31 A 11 11 0 1 1 23.01 19.31" />
+        <g className="m-duo-wifi">
+          <path d="M 8.34 11.34 A 8 8 0 0 1 19.66 11.34" />
+          <path d="M 10.82 13.82 A 4.5 4.5 0 0 1 17.18 13.82" />
+          <circle cx="14" cy="16.6" r="1.4" />
+        </g>
+        <g className="m-duo-cellular">
+          <rect x="8.4" y="14.2" width="2" height="3.4" rx="0.6" />
+          <rect x="11.6" y="12.4" width="2" height="5.2" rx="0.6" />
+          <rect x="14.8" y="10.6" width="2" height="7" rx="0.6" />
+          <rect x="18" y="8.8" width="2" height="8.8" rx="0.6" />
+        </g>
+        <path className="m-duo-offline" d="M 9 8.5 L 19 18.5" />
+        <g className="m-duo-dots">
+          <circle cx="8.28" cy="23.12" r="1.7" />
+          <circle cx="12.13" cy="24.55" r="1.7" />
+          <circle cx="15.87" cy="24.55" r="1.7" />
+          <circle cx="19.72" cy="23.12" r="1.7" />
+        </g>
+      </svg>
+    </span>
   );
 }

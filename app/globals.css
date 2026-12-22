@@ -315,6 +315,131 @@ button {
   opacity: 0.6;
 }
 
+/* === iPHONE DUO FERMÉ (app iOS) : UNE SEULE LIGNE EN HAUT ===
+   L'app pose html[data-duo-closed] (portrait | landscape), data-duo-camera
+   (top-trailing | top-leading | bottom-trailing), --duo-column (largeur de la
+   colonne caméra) et data-app-network. Elle cache la barre d'état d'iOS :
+   nom, météo, ville, musique, heure + date, ton nom, Wi-Fi et menu tiennent
+   alors sur une ligne, au niveau de la caméra. */
+.m-duo-only { display: none; }
+
+html[data-duo-closed] .m-header {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  height: 72px;
+  padding: 27px 8px 5px 10px;
+}
+html[data-duo-closed][data-duo-camera="top-trailing"] .m-header {
+  padding-right: calc(var(--duo-column, 84px) - 6px);
+}
+html[data-duo-closed][data-duo-camera="top-leading"] .m-header {
+  padding-left: calc(var(--duo-column, 84px) - 6px);
+}
+html[data-duo-closed][data-duo-camera="bottom-trailing"] .m-header {
+  height: 52px;
+  padding-top: 6px;
+  padding-bottom: 6px;
+}
+html[data-duo-closed] .m-header-row,
+html[data-duo-closed] .m-meta-row { display: contents; }
+html[data-duo-closed] .m-duo-only { display: flex; }
+
+html[data-duo-closed] .m-brand { order: 1; flex: 0 0 auto; font-size: 14px; }
+html[data-duo-closed] .m-weather {
+  order: 2;
+  display: grid;
+  grid-template-columns: auto auto;
+  align-items: center;
+  column-gap: 3px;
+  row-gap: 1px;
+  padding: 3px 5px;
+  font-size: 11px;
+}
+html[data-duo-closed] .m-weather-icon { font-size: 11px; }
+html[data-duo-closed] .m-weather-city {
+  grid-column: 1 / -1;
+  font-size: 8.5px;
+  letter-spacing: 0.4px;
+  line-height: 1.1;
+}
+html[data-duo-closed] .m-weather-sep { display: none; }
+html[data-duo-closed] .m-radio-btn,
+html[data-duo-closed] .m-mute-btn { width: 25px; height: 25px; font-size: 11px; }
+html[data-duo-closed] .m-radio-btn { order: 3; }
+html[data-duo-closed] .m-mute-btn { order: 4; }
+html[data-duo-closed] .m-radio-track {
+  order: 5;
+  flex: 1 1 0;
+  padding: 4px 8px;
+  font-size: 10px;
+}
+html[data-duo-closed="portrait"] .m-radio-track { display: none; }
+html[data-duo-closed] .m-duo-clock {
+  order: 6;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1.1;
+}
+.m-duo-time {
+  font-size: 14px;
+  font-weight: 600;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+}
+.m-duo-date {
+  font-size: 8.5px;
+  letter-spacing: 0.4px;
+  text-transform: uppercase;
+  color: rgba(245, 230, 197, 0.55);
+}
+html[data-duo-closed] .m-nick-input {
+  order: 7;
+  flex: 1 1 64px;
+  min-width: 48px;
+  max-width: 150px;
+  width: auto;
+  padding: 5px;
+  font-size: 11px;
+}
+html[data-duo-closed] .m-nick-input::placeholder { font-size: 9.5px; }
+html[data-duo-closed] .m-duo-network { order: 8; flex: 0 0 auto; margin-left: auto; }
+html[data-duo-closed] .m-duo-menu { order: 9; }
+
+.m-duo-network svg { width: 26px; height: 28px; display: block; }
+.m-duo-ring,
+.m-duo-wifi path,
+.m-duo-offline {
+  fill: none;
+  stroke: #ffffff;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+.m-duo-wifi circle,
+.m-duo-cellular rect { fill: #ffffff; stroke: none; }
+.m-duo-dots circle { fill: rgba(255, 255, 255, 0.4); }
+.m-duo-cellular,
+.m-duo-offline { display: none; }
+html[data-app-network="cellular"] .m-duo-wifi { display: none; }
+html[data-app-network="cellular"] .m-duo-cellular { display: inline; }
+html[data-app-network="none"] .m-duo-offline { display: inline; }
+html[data-app-network="none"] .m-duo-wifi { opacity: 0.45; }
+
+.m-duo-menu {
+  flex: 0 0 auto;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 50%;
+  cursor: pointer;
+}
+.m-duo-menu svg { width: 16px; height: 16px; fill: #f5e6c5; }
+
 /* === CONTENU SCROLLABLE === */
 .m-content {
   /* le scroll appartient à la page, pas au .m-content */
