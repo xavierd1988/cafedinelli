@@ -99,7 +99,7 @@
 
 /* US rules on bill pictures: under 75% or over 150% of the real note's size
    (6.14 in, about 590 CSS px). Small screens stay at 440 px or less; wide
-   ones show it at 1000 px. */
+   ones show it at 900 px, or 1000 px on taller windows. */
 .bill {
   position: relative;
   z-index: 1;
@@ -109,6 +109,12 @@
   margin: 0 0 24px;
   transform: rotate(-3deg);
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
+}
+
+@media (min-width: 1000px) and (min-height: 600px) {
+  .stage {
+    --bill: 900px;
+  }
 }
 
 @media (min-width: 1000px) and (min-height: 760px) {

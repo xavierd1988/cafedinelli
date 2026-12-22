@@ -9,8 +9,10 @@ import styles from "./CoffeePaywall.module.css";
 export default function CoffeePaywall() {
   const [offer, setOffer] = useState(null);
   const [notPaid, setNotPaid] = useState(false);
-  const [shiftX, setShiftX] = useState(0);
+  const [shift, setShift] = useState({ x: 0, y: 0 });
   const stageRef = useRef(null);
+  const cardRef = useRef(null);
+  const shiftRef = useRef({ x: 0, y: 0 });
 
   useEffect(() => {
     let cancelled = false;
@@ -40,18 +42,28 @@ export default function CoffeePaywall() {
   // report): two thirds of the bill on it, the last third reaching the café.
   useLayoutEffect(() => {
     if (!offer) return;
+    const apply = (next) => { shiftRef.current = next; setShift(next); };
     const place = () => {
       const paper = document.getElementById("the-paper");
       const stage = stageRef.current;
-      if (!paper || !stage || window.innerWidth < 1000) { setShiftX(0); return; }
+      const card = cardRef.current;
+      if (!paper || !stage || !card || window.innerWidth < 1000) { apply({ x: 0, y: 0 }); return; }
       const box = paper.getBoundingClientRect();
-      if (box.width < 300 || box.right <= 0) { setShiftX(0); return; }
+      if (box.width < 300 || box.right <= 0) { apply({ x: 0, y: 0 }); return; }
       const billWidth = stage.offsetWidth;
       // Two thirds of the bill over the paper, the last third into the café.
       const centerX = box.right - billWidth / 6;
       const half = billWidth / 2 + 16;
       const clamped = Math.min(Math.max(centerX, half), window.innerWidth - half);
-      setShiftX(Math.round(clamped - window.innerWidth / 2));
+      // Mike's head must sit below the paper's navy masthead, not on it.
+      const cardBox = card.getBoundingClientRect();
+      const naturalTop = stage.getBoundingClientRect().top - shiftRef.current.y;
+      const naturalBottom = cardBox.bottom - shiftRef.current.y;
+      const masthead = paper.querySelector(".paper-masthead");
+      const below = masthead ? masthead.getBoundingClientRect().bottom + 14 : 0;
+      const room = window.innerHeight - 12 - naturalBottom;
+      const y = Math.max(0, Math.min(below - naturalTop, room));
+      apply({ x: Math.round(clamped - window.innerWidth / 2), y: Math.round(y) });
     };
     place();
     window.addEventListener("resize", place);
@@ -62,7 +74,7 @@ export default function CoffeePaywall() {
 
   return (
     <div className={styles.backdrop} role="dialog" aria-modal="true" aria-labelledby="coffee-title">
-      <div className={styles.card} style={shiftX ? { transform: `translateX(${shiftX}px)` } : undefined}>
+      <div className={styles.card} ref={cardRef} style={shift.x || shift.y ? { transform: `translate(${shift.x}px, ${shift.y}px)` } : undefined}>
         {/* Mike stands behind the bill: his head and shoulders rise above it. */}
         <div className={styles.stage} ref={stageRef}>
           {/* Mike speaks: the bubble starts at his mouth, to his right. */}
