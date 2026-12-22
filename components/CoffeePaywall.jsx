@@ -36,8 +36,8 @@ export default function CoffeePaywall() {
     return () => { document.body.style.overflow = previous; };
   }, [offer]);
 
-  // On wide screens the bill sits in front of the paper (the daily report):
-  // two thirds of it over the paper, the last third reaching into the café.
+  // On wide screens the whole set stands in front of the paper (the daily
+  // report), centred on it and reaching a little into the café.
   useLayoutEffect(() => {
     if (!offer) return;
     const place = () => {
@@ -47,7 +47,8 @@ export default function CoffeePaywall() {
       const box = paper.getBoundingClientRect();
       if (box.width < 300 || box.right <= 0) { setShiftX(0); return; }
       const billWidth = stage.offsetWidth;
-      const centerX = box.right - billWidth / 6;
+      // The set sits mostly over the paper, a little toward the café.
+      const centerX = box.left + box.width / 2 + billWidth * 0.08;
       const half = billWidth / 2 + 16;
       const clamped = Math.min(Math.max(centerX, half), window.innerWidth - half);
       setShiftX(Math.round(clamped - window.innerWidth / 2));
@@ -64,8 +65,13 @@ export default function CoffeePaywall() {
       <div className={styles.card} style={shiftX ? { transform: `translateX(${shiftX}px)` } : undefined}>
         {/* Mike, the barman, says it in a café speech bubble. */}
         <div className={styles.bubble}>
-          <CoffeeCup />
-          <h2 id="coffee-title" className={styles.title}>If you want to read <span className={styles.real}>real</span> news and chat, buy a coffee.</h2>
+          <h2 id="coffee-title" className={styles.title}>
+            If you want to read <span className={styles.real}>REAL</span> news and chat, buy a coffee{" "}
+            <span className={styles.emoji} aria-hidden="true">☕</span>
+          </h2>
+          <svg className={styles.tail} viewBox="0 0 20 22" aria-hidden="true">
+            <path d="M0 0h4c0 9 3 16 16 22-9 1-16-1-20-5z" />
+          </svg>
         </div>
         {/* Mike stands behind the bill: his head and shoulders rise above it. */}
         <div className={styles.stage} ref={stageRef}>
@@ -86,29 +92,25 @@ export default function CoffeePaywall() {
   );
 }
 
-// Same black silhouette as Mike behind the bar: a round head on shoulders.
+// Mike exactly as he stands behind the bar (.inside-silhouette.silhouette-b
+// in globals.css): a 60x80 box with rounded top corners (48%) and 12px at the
+// bottom, a round head at 18% height, solid black below 29px.
 function Barman() {
   return (
-    <svg className={styles.barman} viewBox="0 0 70 78" aria-hidden="true">
-      <circle cx="35" cy="15" r="12" fill="#000" />
-      <path d="M29.5 24h11v8h-11z" fill="#000" />
-      <path d="M16 78V48c0-10 8-17 19-17s19 7 19 17v30z" fill="#000" />
+    <svg className={styles.barman} viewBox="0 0 60 80" aria-hidden="true">
+      <defs>
+        <clipPath id="coffee-mike-shape">
+          <path d="M0 38.4A28.8 38.4 0 0 1 28.8 0H31.2A28.8 38.4 0 0 1 60 38.4V68A12 12 0 0 1 48 80H12A12 12 0 0 1 0 68Z" />
+        </clipPath>
+      </defs>
+      <g clipPath="url(#coffee-mike-shape)" fill="#000">
+        <circle cx="30" cy="14.4" r="14.5" />
+        <rect x="0" y="28.5" width="60" height="51.5" />
+      </g>
     </svg>
   );
 }
 
-function CoffeeCup() {
-  return (
-    <svg className={styles.cup} width="44" height="40" viewBox="0 0 44 40" aria-hidden="true">
-      <path d="M14 3c-2 3 2 4 0 7M21 3c-2 3 2 4 0 7M28 3c-2 3 2 4 0 7" fill="none" stroke="#b07a4f" strokeWidth="2" strokeLinecap="round" />
-      <path d="M5 14h30v9a12 12 0 0 1-12 12h-6A12 12 0 0 1 5 23z" fill="#6b3f26" />
-      <path d="M35 17h2.5a5 5 0 0 1 0 10H34" fill="none" stroke="#6b3f26" strokeWidth="3" />
-      <rect x="2" y="36" width="36" height="3" rx="1.5" fill="#d9c3ad" />
-    </svg>
-  );
-}
-
-// The real one-dollar note (public-domain photo, Wikimedia Commons), shown on
 // one side and well under its printed size, as US rules for bill images ask.
 function DollarBill() {
   return (
