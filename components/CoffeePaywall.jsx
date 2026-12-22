@@ -21,6 +21,9 @@ export default function CoffeePaywall() {
   const scrolledRef = useRef(false);
 
   useEffect(() => {
+    // Inside the iOS app the coffee is an In-App Purchase with its own
+    // window (App Store rules), so this Stripe window never shows there.
+    if (insideCafeApp()) return;
     let cancelled = false;
     let timer = null;
     const params = new URLSearchParams(window.location.search);
@@ -132,6 +135,16 @@ export default function CoffeePaywall() {
       </div>
     </div>
   );
+}
+
+// The iOS app marks its web view with window.dinellisCafeApp (from 1.5);
+// earlier builds are known by their Terms of Use bridge, "cafeTerms".
+function insideCafeApp() {
+  try {
+    return Boolean(window.dinellisCafeApp || window.webkit?.messageHandlers?.cafeTerms);
+  } catch {
+    return false;
+  }
 }
 
 // This browser's note of when today's free look started (New York day), kept
