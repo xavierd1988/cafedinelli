@@ -109,7 +109,8 @@ export default function CoffeePaywall() {
             <Barman />
             <div className={styles.bubble}>
               <h2 id="coffee-title" className={styles.title}>
-                If you want to read <span className={styles.real}>REAL</span> news and chat, buy a coffee{" "}
+                A lucky $2 to support an independent initiative. If you want to read{" "}
+                <span className={styles.real}>REAL</span> news and chat, buy us a coffee{" "}
                 <span className={styles.emoji} aria-hidden="true">☕</span>
               </h2>
               <svg className={styles.tail} viewBox="0 0 20 22" aria-hidden="true">
