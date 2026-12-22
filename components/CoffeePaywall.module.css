@@ -25,9 +25,9 @@
    corners and the curled tail at the bottom right, just above his head. */
 .bubble {
   position: relative;
-  max-width: 440px;
-  padding: 9px 16px 10px;
-  border-radius: 20px;
+  max-width: 330px;
+  padding: 7px 13px 8px;
+  border-radius: 18px;
   background: #0b84fe;
   color: #fff;
   text-align: left;
@@ -68,7 +68,7 @@
   display: block;
   width: 6.3%;
   height: auto;
-  margin-bottom: -1%;
+  margin-bottom: -6%;
   transform: translateX(14%);
 }
 
@@ -86,15 +86,15 @@
 .title {
   margin: 0;
   font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
-  font-size: 20px;
-  line-height: 25px;
+  font-size: 16px;
+  line-height: 21px;
   font-weight: 400;
   letter-spacing: -0.4px;
 }
 
 /* US rules on bill pictures: under 75% or over 150% of the real note's size
    (6.14 in, about 590 CSS px). Small screens stay at 440 px or less; wide
-   ones show it at 900 px. */
+   ones show it at 1000 px. */
 .bill {
   position: relative;
   z-index: 1;
@@ -108,7 +108,7 @@
 
 @media (min-width: 1000px) and (min-height: 760px) {
   .stage {
-    --bill: 900px;
+    --bill: 1000px;
   }
 }
 

@@ -37,7 +37,7 @@ export default function CoffeePaywall() {
   }, [offer]);
 
   // On wide screens the whole set stands in front of the paper (the daily
-  // report), centred on it and reaching a little into the café.
+  // report): two thirds of the bill on it, the last third reaching the café.
   useLayoutEffect(() => {
     if (!offer) return;
     const place = () => {
@@ -47,8 +47,8 @@ export default function CoffeePaywall() {
       const box = paper.getBoundingClientRect();
       if (box.width < 300 || box.right <= 0) { setShiftX(0); return; }
       const billWidth = stage.offsetWidth;
-      // The set sits mostly over the paper, a little toward the café.
-      const centerX = box.left + box.width / 2 + billWidth * 0.08;
+      // Two thirds of the bill over the paper, the last third into the café.
+      const centerX = box.right - billWidth / 6;
       const half = billWidth / 2 + 16;
       const clamped = Math.min(Math.max(centerX, half), window.innerWidth - half);
       setShiftX(Math.round(clamped - window.innerWidth / 2));
