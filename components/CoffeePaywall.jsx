@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import styles from "./CoffeePaywall.module.css";
 
 // After a short free look, a white card asks for a $1 coffee to read and
@@ -9,6 +9,8 @@ import styles from "./CoffeePaywall.module.css";
 export default function CoffeePaywall() {
   const [offer, setOffer] = useState(null);
   const [notPaid, setNotPaid] = useState(false);
+  const [shiftX, setShiftX] = useState(0);
+  const stageRef = useRef(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -34,18 +36,39 @@ export default function CoffeePaywall() {
     return () => { document.body.style.overflow = previous; };
   }, [offer]);
 
+  // On wide screens the bill sits in front of the paper (the daily report):
+  // two thirds of it over the paper, the last third reaching into the café.
+  useLayoutEffect(() => {
+    if (!offer) return;
+    const place = () => {
+      const paper = document.getElementById("the-paper");
+      const stage = stageRef.current;
+      if (!paper || !stage || window.innerWidth < 1000) { setShiftX(0); return; }
+      const box = paper.getBoundingClientRect();
+      if (box.width < 300 || box.right <= 0) { setShiftX(0); return; }
+      const billWidth = stage.offsetWidth;
+      const centerX = box.right - billWidth / 6;
+      const half = billWidth / 2 + 16;
+      const clamped = Math.min(Math.max(centerX, half), window.innerWidth - half);
+      setShiftX(Math.round(clamped - window.innerWidth / 2));
+    };
+    place();
+    window.addEventListener("resize", place);
+    return () => window.removeEventListener("resize", place);
+  }, [offer]);
+
   if (!offer) return null;
 
   return (
     <div className={styles.backdrop} role="dialog" aria-modal="true" aria-labelledby="coffee-title">
-      <div className={styles.card}>
+      <div className={styles.card} style={shiftX ? { transform: `translateX(${shiftX}px)` } : undefined}>
         {/* Mike, the barman, says it in a café speech bubble. */}
         <div className={styles.bubble}>
           <CoffeeCup />
           <h2 id="coffee-title" className={styles.title}>If you want to read <span className={styles.real}>real</span> news and chat, buy a coffee.</h2>
         </div>
         {/* Mike stands behind the bill: his head and shoulders rise above it. */}
-        <div className={styles.stage}>
+        <div className={styles.stage} ref={stageRef}>
           <Barman />
           <DollarBill />
         </div>
@@ -67,8 +90,9 @@ export default function CoffeePaywall() {
 function Barman() {
   return (
     <svg className={styles.barman} viewBox="0 0 70 78" aria-hidden="true">
-      <circle cx="35" cy="17" r="15" fill="#000" />
-      <path d="M4 78V56c0-14 12-22 31-22s31 8 31 22v22z" fill="#000" />
+      <circle cx="35" cy="15" r="12" fill="#000" />
+      <path d="M29.5 24h11v8h-11z" fill="#000" />
+      <path d="M16 78V48c0-10 8-17 19-17s19 7 19 17v30z" fill="#000" />
     </svg>
   );
 }
