@@ -218,12 +218,12 @@ function Barman() {
   );
 }
 
-// The real one-dollar note (public-domain photo, Wikimedia Commons), shown on
+// The real two-dollar note (public-domain photo, Wikimedia Commons), shown on
 // one side only; its size follows the US rules for bill pictures (see .bill).
 function DollarBill() {
   return (
     // eslint-disable-next-line @next/next/no-img-element
-    <img className={styles.bill} src="/coffee/one-dollar-bill.jpg" width="720" height="307" alt="One dollar bill" />
+    <img className={styles.bill} src="/coffee/two-dollar-bill.jpg" width="720" height="305" alt="Two dollar bill" />
   );
 }
 
