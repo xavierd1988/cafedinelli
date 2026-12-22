@@ -38,6 +38,9 @@ assert.equal(isPaidCoffeeSession({ ...paid, payment_status: "unpaid" }, noon), f
 assert.equal(isPaidCoffeeSession({ ...paid, status: "open" }, noon), false);
 assert.equal(isPaidCoffeeSession({ ...paid, amount_total: 199 }, noon), false);
 assert.equal(isPaidCoffeeSession({ ...paid, currency: "eur" }, noon), false);
+assert.ok(isPaidCoffeeSession({ ...paid, currency: "eur", amount_total: 185, currency_conversion: { source_currency: "usd", amount_total: 200 } }, noon), "a reader paying in euros still gets the coffee");
+assert.equal(isPaidCoffeeSession({ ...paid, currency: "eur", amount_total: 185, currency_conversion: { source_currency: "usd", amount_total: 150 } }, noon), false);
+assert.equal(isPaidCoffeeSession({ ...paid, currency: "eur", currency_conversion: { source_currency: "eur", amount_total: 200 } }, noon), false);
 assert.equal(isPaidCoffeeSession(paid, nextDay), false, "yesterday's coffee does not open today");
 assert.equal(isPaidCoffeeSession(null, noon), false);
 
