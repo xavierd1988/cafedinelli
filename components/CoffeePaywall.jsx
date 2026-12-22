@@ -76,8 +76,7 @@ export default function CoffeePaywall() {
       const cardBox = card.getBoundingClientRect();
       const naturalTop = stage.getBoundingClientRect().top - shiftRef.current.y;
       const naturalBottom = cardBox.bottom - shiftRef.current.y;
-      const masthead = paper.querySelector(".paper-masthead");
-      const below = masthead ? masthead.getBoundingClientRect().bottom + 14 : 0;
+      const below = darkBandsBottom(paper, naturalTop) + 14;
       const room = window.innerHeight - 12 - naturalBottom;
       const y = Math.max(0, Math.min(below - naturalTop, room));
       apply({ x: Math.round(clamped - window.innerWidth / 2), y: Math.round(y) });
@@ -121,6 +120,30 @@ export default function CoffeePaywall() {
       </div>
     </div>
   );
+}
+
+// The bottom of the dark bands at the top of the paper (the navy masthead,
+// then the edition's own dark title block): Mike's black head would vanish on
+// them. Only wide bands that start near the top of the set are counted.
+function darkBandsBottom(paper, setTop) {
+  const paperBox = paper.getBoundingClientRect();
+  let bottom = paperBox.top;
+  for (const el of paper.querySelectorAll("*")) {
+    const box = el.getBoundingClientRect();
+    if (box.width < paperBox.width * 0.5 || box.height < 20) continue;
+    if (box.top > Math.max(setTop, bottom) + 60 || box.bottom > paperBox.top + paperBox.height * 0.6) continue;
+    if (isDarkBackground(getComputedStyle(el))) bottom = Math.max(bottom, box.bottom);
+  }
+  return bottom;
+}
+
+function isDarkBackground(style) {
+  const source = /gradient/.test(style.backgroundImage) ? style.backgroundImage : style.backgroundColor;
+  const match = source.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?/);
+  if (!match) return false;
+  const alpha = match[4] === undefined ? 1 : Number(match[4]);
+  const light = Number(match[1]) * 0.3 + Number(match[2]) * 0.59 + Number(match[3]) * 0.11;
+  return alpha > 0.5 && light < 90;
 }
 
 // Mike as a bar silhouette (.inside-silhouette in globals.css): a slim 42x80

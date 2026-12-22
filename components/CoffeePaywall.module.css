@@ -71,10 +71,12 @@
   transform: translateX(14%);
 }
 
+/* A thin light rim keeps Mike readable if he still stands on a dark band. */
 .barman {
   display: block;
   width: 100%;
   height: auto;
+  filter: drop-shadow(0 0 1px rgba(255, 255, 255, 0.85)) drop-shadow(0 0 6px rgba(255, 255, 255, 0.35));
 }
 
 .buttons {
