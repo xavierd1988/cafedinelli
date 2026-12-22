@@ -40,7 +40,7 @@ export default function CoffeePaywall() {
     <div className={styles.backdrop} role="dialog" aria-modal="true" aria-labelledby="coffee-title">
       <div className={styles.card}>
         <CoffeeCup />
-        <h2 id="coffee-title" className={styles.title}>If you want to read and chat today, buy a coffee.</h2>
+        <h2 id="coffee-title" className={styles.title}>If you want to read <span className={styles.real}>real</span> news and chat, buy a coffee.</h2>
         <DollarBill />
         <a className={`${styles.pay} ${styles.apple}`} href={offer} aria-label="Pay $1 with Apple Pay">
           <AppleMark /> Pay
