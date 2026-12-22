@@ -189,8 +189,12 @@ export default function CoffeePaywall() {
             I already have a pass key
           </button>
         )}
-        {keyBox && (
-          <form className={styles.keyBox} onSubmit={openWithKey}>
+      </div>
+      {/* Its own window in the middle of the screen, outside the moving card,
+          so the box, the message and the button are always in view. */}
+      {keyBox && (
+        <div className={styles.keyVeil}>
+          <form className={`${styles.keyCard} ${styles.keyBox}`} onSubmit={openWithKey}>
             <label htmlFor="coffee-key">Type the pass key you got when you paid</label>
             <input id="coffee-key" className={styles.keyInput} value={keyBox.value} autoFocus
               autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={12}
@@ -203,8 +207,8 @@ export default function CoffeePaywall() {
               <button type="button" className={styles.elsewhere} onClick={() => setKeyBox(null)}>Cancel</button>
             </div>
           </form>
-        )}
-      </div>
+        </div>
+      )}
     </div>
   );
 }

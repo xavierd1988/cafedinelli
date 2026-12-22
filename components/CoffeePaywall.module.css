@@ -193,7 +193,7 @@
   background: rgba(0, 0, 0, 0.55);
   color: rgba(255, 255, 255, 0.72);
   font: inherit;
-  font-size: 13px;
+  font-size: 15px;
   text-decoration: underline;
   text-underline-offset: 3px;
   cursor: pointer;
@@ -201,18 +201,7 @@
 .elsewhere:hover { color: #fff; }
 
 /* "I already have a pass key": a box to type it, big and plain. */
-.keyBox {
-  margin: 12px auto 0;
-  width: min(320px, 100%);
-  padding: 16px;
-  border-radius: 14px;
-  background: rgba(20, 14, 10, 0.92);
-  color: #f6ead8;
-  font-size: 16px;
-  line-height: 1.4;
-  text-align: center;
-}
-.keyBox label { display: block; margin-bottom: 10px; }
+.keyBox label { display: block; margin-bottom: 12px; font-size: 20px; }
 .keyInput {
   width: 100%;
   box-sizing: border-box;
