@@ -319,8 +319,8 @@ button {
    L'app pose html[data-duo-closed] (portrait | landscape), data-duo-camera
    (top-trailing | top-leading | bottom-trailing), --duo-column (largeur de la
    colonne caméra) et data-app-network. Elle cache la barre d'état d'iOS :
-   nom, météo, ville, musique, heure + date, ton nom, Wi-Fi et menu tiennent
-   alors sur une ligne, au niveau de la caméra. */
+   nom, météo, ville, musique, ton nom et menu tiennent alors sur une ligne,
+   au niveau de la caméra, l'heure + date et le Wi-Fi tout à droite. */
 .m-duo-only { display: none; }
 
 html[data-duo-closed] .m-header {
@@ -376,7 +376,8 @@ html[data-duo-closed] .m-radio-track {
 }
 html[data-duo-closed="portrait"] .m-radio-track { display: none; }
 html[data-duo-closed] .m-duo-clock {
-  order: 6;
+  order: 8;
+  margin-left: auto;
   flex: 0 0 auto;
   flex-direction: column;
   align-items: center;
@@ -395,7 +396,7 @@ html[data-duo-closed] .m-duo-clock {
   color: rgba(245, 230, 197, 0.55);
 }
 html[data-duo-closed] .m-nick-input {
-  order: 7;
+  order: 6;
   flex: 1 1 64px;
   min-width: 48px;
   max-width: 150px;
@@ -404,8 +405,8 @@ html[data-duo-closed] .m-nick-input {
   font-size: 11px;
 }
 html[data-duo-closed] .m-nick-input::placeholder { font-size: 9.5px; }
-html[data-duo-closed] .m-duo-network { order: 8; flex: 0 0 auto; margin-left: auto; }
-html[data-duo-closed] .m-duo-menu { order: 9; }
+html[data-duo-closed] .m-duo-network { order: 9; flex: 0 0 auto; }
+html[data-duo-closed] .m-duo-menu { order: 7; }
 
 .m-duo-network svg { width: 26px; height: 28px; display: block; }
 .m-duo-ring,
