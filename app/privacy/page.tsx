@@ -14,6 +14,7 @@ export default function PrivacyPage() {
     <h2>Information used by the Café</h2>
     <ul>
       <li><strong>Chat and presence:</strong> your chosen nickname, messages, session identifiers, IP address and activity times are processed to display conversations and presence, remember your nickname and limit abuse. You do not need to create an account.</li>
+      <li><strong>Buying a coffee:</strong> payment is handled by Stripe; the Café only checks with Stripe that the $2 coffee was paid and keeps no card details. So the coffee also opens in your other browsers, the Café keeps a coded fingerprint of the internet connection that paid (not the IP address itself) for the 12 hours of the coffee, then deletes it.</li>
       <li><strong>Local preferences:</strong> the website and app remember settings such as your selected area and category, sound preferences and blocked chat authors. The native app can save an edition and article bookmarks on your device.</li>
       <li><strong>Usage and diagnostics:</strong> hosting services process technical request information. In a regular web browser, analytics and performance services also process page views, interactions and performance measurements. Campaign parameters may be included when you arrive through a campaign link.</li>
     </ul>

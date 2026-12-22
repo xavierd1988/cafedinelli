@@ -182,3 +182,41 @@
   font-weight: 700;
   font-style: italic;
 }
+
+/* "Already paid on another device?": small and quiet under the buttons. */
+.elsewhere {
+  display: block;
+  margin: 10px auto 0;
+  padding: 5px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.55);
+  color: rgba(255, 255, 255, 0.72);
+  font: inherit;
+  font-size: 13px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.elsewhere:hover { color: #fff; }
+
+.claim {
+  margin: 12px auto 0;
+  max-width: 260px;
+  padding: 14px;
+  border-radius: 14px;
+  background: rgba(20, 14, 10, 0.88);
+  color: #f6ead8;
+  font-size: 14px;
+  line-height: 1.4;
+  text-align: center;
+}
+.claim p { margin: 8px 0 0; }
+.qr {
+  display: block;
+  width: 180px;
+  height: 180px;
+  margin: 0 auto;
+  border-radius: 8px;
+  background: #fff;
+}

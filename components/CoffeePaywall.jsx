@@ -14,6 +14,8 @@ const FREE_LOOK_MS = 20000;
 export default function CoffeePaywall() {
   const [offer, setOffer] = useState(null);
   const [notPaid, setNotPaid] = useState(false);
+  // "Already paid on another device?": a QR code to scan with that device.
+  const [claim, setClaim] = useState(null);
   const [shift, setShift] = useState({ x: 0, y: 0 });
   const stageRef = useRef(null);
   const cardRef = useRef(null);
@@ -54,6 +56,42 @@ export default function CoffeePaywall() {
     check();
     return () => { cancelled = true; if (timer) clearTimeout(timer); };
   }, []);
+
+  // While the window blocks a reader, look again now and then: if the coffee
+  // was just paid from another browser on the same connection, it opens here.
+  useEffect(() => {
+    if (!offer || offer === PREVIEW_LINK) return;
+    const timer = setInterval(() => {
+      fetch("/api/coffee/status", { cache: "no-store" })
+        .then((response) => (response.ok ? response.json() : null))
+        .then((status) => { if (status?.unlocked) setOffer(null); })
+        .catch(() => {});
+    }, 15000);
+    return () => clearInterval(timer);
+  }, [offer]);
+
+  // While the QR code shows, ask every 2 s whether the paying device scanned it.
+  useEffect(() => {
+    if (!claim?.code) return;
+    const started = Date.now();
+    const timer = setInterval(() => {
+      if (Date.now() - started > 10 * 60 * 1000) { setClaim(null); return; }
+      fetch(`/api/coffee/claim?c=${claim.code}`, { cache: "no-store" })
+        .then((response) => (response.ok ? response.json() : null))
+        .then((result) => { if (result?.unlocked) { setClaim(null); setOffer(null); } })
+        .catch(() => {});
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [claim]);
+
+  const askForCode = () => {
+    if (offer === PREVIEW_LINK) { setClaim({ code: null, qr: null, preview: true }); return; }
+    setClaim({ code: null, qr: null });
+    fetch("/api/coffee/claim", { method: "POST", cache: "no-store" })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((result) => setClaim(result?.code && result?.qr ? { code: result.code, qr: result.qr } : { failed: true }))
+      .catch(() => setClaim({ failed: true }));
+  };
 
   // The preview can be closed with Escape; the real window cannot.
   useEffect(() => {
@@ -139,6 +177,26 @@ export default function CoffeePaywall() {
         </a>
         </div>
         {notPaid && <p className={styles.error} role="alert">The payment did not go through. Try again?</p>}
+        {!claim && (
+          <button type="button" className={styles.elsewhere} onClick={askForCode}>
+            Already paid on another device?
+          </button>
+        )}
+        {claim && (
+          <div className={styles.claim} role="status">
+            {claim.qr && (
+              <img className={styles.qr} alt="QR code to open your coffee here"
+                src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(claim.qr)}`} />
+            )}
+            <p>
+              {claim.failed ? "Could not make a code just now. Try again in a moment."
+                : claim.preview ? "Preview: a QR code shows here."
+                : claim.qr ? "Scan this with the phone where you paid. Your coffee opens here."
+                : "One moment…"}
+            </p>
+            <button type="button" className={styles.elsewhere} onClick={() => setClaim(null)}>Close</button>
+          </div>
+        )}
       </div>
     </div>
   );
