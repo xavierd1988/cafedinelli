@@ -27,8 +27,8 @@ assert.equal(await noteConnection(store, "203.0.113.7", secret, "coffee"), "mont
 assert.equal(await noteConnection(store, "203.0.113.8", secret, today), today);
 assert.ok([...data.keys()].every((key) => !key.includes("203.0.113")), "the address itself is never stored");
 
-// Mike: only "tuff day".
-for (const yes of ["Tuff day", "tuff day.", "TUFF DAY", "I had a tuff day", "tuffday"]) assert.ok(isTuffDay(yes), yes);
-for (const no of ["", null, "Tough day", "fine", "good day", "tuff", "how are you?", "tuffest daylight"]) assert.equal(isTuffDay(no), false, String(no));
+// Mike: only "tuff day" or "tough day".
+for (const yes of ["Tuff day", "Tough day", "tough day!", "tuff day.", "TUFF DAY", "I had a tuff day", "tuffday"]) assert.ok(isTuffDay(yes), yes);
+for (const no of ["", null, "fine", "good day", "tuff", "tough", "how are you?", "tuffest daylight"]) assert.equal(isTuffDay(no), false, String(no));
 
 console.log("coffee regular tests ok");

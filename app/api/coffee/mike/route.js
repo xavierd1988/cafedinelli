@@ -4,7 +4,7 @@ import { MIKE_GIFT_REPLY, isTuffDay } from "../../../../lib/coffeeMike.js";
 export const dynamic = "force-dynamic";
 const noStore = { "Cache-Control": "no-store" };
 
-// The chat with Mike on the paywall. "Tuff day" opens the café for 12 hours
+// The chat with Mike on the paywall. "Tuff day" or "tough day" opens the café for 12 hours
 // in this browser, for free; he does not answer anything else.
 export async function POST(request) {
   const config = coffeeConfig();
