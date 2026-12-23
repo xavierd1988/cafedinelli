@@ -5,6 +5,7 @@ import {
 import { paidConnectionEndsAt, rememberPaidConnection } from "../../../../lib/coffeeConnection.js";
 import { passKeyFor, showPassKey } from "../../../../lib/coffeeKey.js";
 import { REGULAR_COOKIE, REGULAR_COOKIE_SECONDS, noteConnection, offerFor, readNote, strongerNote } from "../../../../lib/coffeeRegular.js";
+import { CREATOR_COOKIE, withCreator } from "../../../../lib/creatorLinks.js";
 import { extractIp } from "../../../../lib/presenceStore.js";
 import { getRedis } from "../../../../lib/redis.js";
 
@@ -64,16 +65,18 @@ export async function GET(request) {
       headers.append("Set-Cookie", `${FREE_LOOK_COOKIE}=${state.cookie}; Path=/; Max-Age=${secondsUntilNextCafeDay()}; HttpOnly; SameSite=Lax${secure}`);
     }
   }
+  // Sent by a creator: their name goes along with the payment.
+  const creator = readCookie(cookies, CREATOR_COOKIE);
   return Response.json({
     enabled: config.enabled,
     unlocked,
     coffeeSeconds: unlocked ? Math.ceil((endsAt - Date.now()) / 1000) : 0,
     coffeeEndsAt: unlocked ? endsAt : null,
     passKey: passKey ? showPassKey(passKey) : null,
-    paymentLink: config.enabled ? config.paymentLink : null,
+    paymentLink: config.enabled ? withCreator(config.paymentLink, creator) : null,
     offer: config.enabled ? offerFor(note, { month: config.monthLink, year: config.yearLink }) : null,
-    monthLink: config.enabled ? config.monthLink : null,
-    yearLink: config.enabled ? config.yearLink : null,
+    monthLink: config.enabled ? withCreator(config.monthLink, creator) : null,
+    yearLink: config.enabled ? withCreator(config.yearLink, creator) : null,
     freeSeconds
   }, { headers });
 }

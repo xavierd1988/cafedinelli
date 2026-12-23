@@ -8,8 +8,11 @@ import {
 } from "../../../../lib/coffeePass.js";
 import { rememberPaidConnection } from "../../../../lib/coffeeConnection.js";
 import { passKeyFor } from "../../../../lib/coffeeKey.js";
+import { noteCreatorSale } from "../../../../lib/creatorLinks.js";
 import { extractIp } from "../../../../lib/presenceStore.js";
 import { getRedis } from "../../../../lib/redis.js";
+import { ntfyPush } from "../../../../lib/ntfyPush.js";
+import { telegramPush } from "../../../../lib/telegramPush.js";
 
 export const dynamic = "force-dynamic";
 
@@ -39,6 +42,11 @@ export async function GET(request) {
   try { await passKeyFor(getRedis(), pass, paid.endsAt, config.stripeKey); } catch {}
   // Other browsers on the same connection get the coffee on their own.
   try { await rememberPaidConnection(getRedis(), extractIp(request), config.stripeKey, paid.endsAt); } catch {}
+  // A sale brought by a creator's link: tell the owner, once.
+  try {
+    await noteCreatorSale(getRedis(), session, paid.plan, (message) =>
+      Promise.allSettled([telegramPush({ ...message, icon: "☕" }), ntfyPush({ ...message, tags: ["coffee"] })]));
+  } catch {}
   headers.append("Set-Cookie", `${COFFEE_COOKIE}=${pass}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${coffeePassSecondsLeft(pass, config.stripeKey)}`);
   return new Response(null, { status: 303, headers });
 }
