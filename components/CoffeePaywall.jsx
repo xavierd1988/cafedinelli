@@ -126,7 +126,7 @@ export default function CoffeePaywall() {
       .catch(() => setKeyBox((box) => ({ ...box, busy: false, error: "Something went wrong. Try again in a moment." })));
   };
 
-  // Mike answers "tough day" with a free coffee, and nothing else.
+  // Mike answers "tuff day" with a free coffee, and nothing else.
   const tellMike = (event) => {
     event.preventDefault();
     const text = chat?.value.trim();

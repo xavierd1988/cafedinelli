@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { noteConnection, offerFor, readNote, strongerNote } from "../lib/coffeeRegular.js";
-import { isToughDay } from "../lib/coffeeMike.js";
+import { isTuffDay } from "../lib/coffeeMike.js";
 
 const links = { month: "m", year: "y" };
 const today = "2026-12-23";
@@ -27,8 +27,8 @@ assert.equal(await noteConnection(store, "203.0.113.7", secret, "coffee"), "mont
 assert.equal(await noteConnection(store, "203.0.113.8", secret, today), today);
 assert.ok([...data.keys()].every((key) => !key.includes("203.0.113")), "the address itself is never stored");
 
-// Mike: only a tough day.
-for (const yes of ["Tough day", "tough day.", "TUFF DAY", "I had a tough day", "toughday"]) assert.ok(isToughDay(yes), yes);
-for (const no of ["", null, "fine", "good day", "tough", "how are you?", "toughest daylight"]) assert.equal(isToughDay(no), false, String(no));
+// Mike: only "tuff day".
+for (const yes of ["Tuff day", "tuff day.", "TUFF DAY", "I had a tuff day", "tuffday"]) assert.ok(isTuffDay(yes), yes);
+for (const no of ["", null, "Tough day", "fine", "good day", "tuff", "how are you?", "tuffest daylight"]) assert.equal(isTuffDay(no), false, String(no));
 
 console.log("coffee regular tests ok");
