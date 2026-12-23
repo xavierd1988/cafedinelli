@@ -3,28 +3,29 @@ import { noteConnection, offerFor, readNote, strongerNote } from "../lib/coffeeR
 import { isTuffDay } from "../lib/coffeeMike.js";
 
 const links = { month: "m", year: "y" };
-const today = "2026-12-23";
-assert.equal(offerFor(null, today, links), "coffee");
-assert.equal(offerFor(today, today, links), "coffee", "first day: only the $2 coffee");
-assert.equal(offerFor("2026-12-22", today, links), "coffee-month", "back another day");
-assert.equal(offerFor("coffee", today, links), "coffee-month", "back after a coffee");
-assert.equal(offerFor("month", today, links), "month-year", "back after a month");
-assert.equal(offerFor("month", today, { month: "m", year: null }), "coffee-month");
-assert.equal(offerFor("month", today, { month: null, year: null }), "coffee");
+assert.equal(offerFor(null, links), "coffee", "nothing yet: only the $2 coffee");
+assert.equal(offerFor("coffee", links), "coffee-month", "after a coffee");
+assert.equal(offerFor("month", links), "coffee-month-year", "after a month: all three");
+assert.equal(offerFor("month", { month: "m", year: null }), "coffee-month");
+assert.equal(offerFor("month", { month: null, year: null }), "coffee");
 
-assert.equal(strongerNote("2026-12-20", "2026-12-23"), "2026-12-20");
 assert.equal(strongerNote("month", "coffee"), "month");
-assert.equal(strongerNote(null, today), today);
+assert.equal(strongerNote("coffee", "month"), "month");
+assert.equal(strongerNote(null, "coffee"), "coffee");
+assert.equal(strongerNote(null, null), null);
 assert.equal(readNote("month; x"), null);
+assert.equal(readNote("2026-12-23"), null, "an older note, a visit without a coffee, no longer counts");
 
 const data = new Map();
 const store = { get: async (k) => data.get(k) ?? null, set: async (k, v, o) => { assert.ok(o.ex > 0); data.set(k, v); return "OK"; } };
 const secret = "sk_test_" + "x".repeat(40);
-assert.equal(await noteConnection(store, "203.0.113.7", secret, "2026-12-22"), "2026-12-22");
-assert.equal(await noteConnection(store, "203.0.113.7", secret, today), "2026-12-22", "the same connection, a day later");
+assert.equal(await noteConnection(store, "203.0.113.7", secret, null), null);
+assert.equal(data.size, 0, "a visit alone is not kept");
+assert.equal(await noteConnection(store, "203.0.113.7", secret, "coffee"), "coffee");
+assert.equal(await noteConnection(store, "203.0.113.7", secret, null), "coffee", "another browser, same connection");
 assert.equal(await noteConnection(store, "203.0.113.7", secret, "month"), "month");
 assert.equal(await noteConnection(store, "203.0.113.7", secret, "coffee"), "month");
-assert.equal(await noteConnection(store, "203.0.113.8", secret, today), today);
+assert.equal(await noteConnection(store, "203.0.113.8", secret, null), null);
 assert.ok([...data.keys()].every((key) => !key.includes("203.0.113")), "the address itself is never stored");
 
 // Mike: only "tuff day" or "tough day".

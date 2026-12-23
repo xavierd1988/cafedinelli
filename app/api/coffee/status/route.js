@@ -1,5 +1,5 @@
 import {
-  COFFEE_COOKIE, COFFEE_PASS_MS, FREE_LOOK_COOKIE, cafeDay, coffeeConfig, coffeePassEndingAt, coffeePassEndsAt, freeLookState, readCookie,
+  COFFEE_COOKIE, COFFEE_PASS_MS, FREE_LOOK_COOKIE, coffeeConfig, coffeePassEndingAt, coffeePassEndsAt, freeLookState, readCookie,
   secondsUntilNextCafeDay
 } from "../../../../lib/coffeePass.js";
 import { paidConnectionEndsAt, rememberPaidConnection } from "../../../../lib/coffeeConnection.js";
@@ -14,7 +14,7 @@ export const dynamic = "force-dynamic";
 // same internet connection), with its pass key to open it on
 // another device, and how much of today's free look is left (counted from the
 // first visit, so a reload does not reset it), and what to offer: the coffee,
-// or a month or a year for readers who come back. Never returns a secret.
+// then also a month, then also a year (see coffeeRegular). Never returns a secret.
 export async function GET(request) {
   const config = coffeeConfig();
   const cookies = request.headers.get("cookie");
@@ -38,13 +38,12 @@ export async function GET(request) {
   if (long) {
     try { await rememberPaidConnection(getRedis(), extractIp(request), config.stripeKey, endsAt); } catch {}
   }
-  const today = cafeDay();
   let note = null;
   if (config.enabled) {
     const known = readNote(readCookie(cookies, REGULAR_COOKIE));
-    note = strongerNote(known, long ? "month" : unlocked ? "coffee" : today);
+    note = strongerNote(known, long ? "month" : unlocked ? "coffee" : null);
     try { note = await noteConnection(getRedis(), extractIp(request), config.stripeKey, note); } catch {}
-    if (note !== known) headers.append("Set-Cookie", `${REGULAR_COOKIE}=${note}; Path=/; Max-Age=${REGULAR_COOKIE_SECONDS}; HttpOnly; SameSite=Lax${secure}`);
+    if (note && note !== known) headers.append("Set-Cookie", `${REGULAR_COOKIE}=${note}; Path=/; Max-Age=${REGULAR_COOKIE_SECONDS}; HttpOnly; SameSite=Lax${secure}`);
   }
   let passKey = null;
   if (unlocked) {
@@ -65,7 +64,7 @@ export async function GET(request) {
     coffeeEndsAt: unlocked ? endsAt : null,
     passKey: passKey ? showPassKey(passKey) : null,
     paymentLink: config.enabled ? config.paymentLink : null,
-    offer: config.enabled ? offerFor(note, today, { month: config.monthLink, year: config.yearLink }) : null,
+    offer: config.enabled ? offerFor(note, { month: config.monthLink, year: config.yearLink }) : null,
     monthLink: config.enabled ? config.monthLink : null,
     yearLink: config.enabled ? config.yearLink : null,
     freeSeconds

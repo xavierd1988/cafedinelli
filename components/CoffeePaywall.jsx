@@ -4,14 +4,14 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import styles from "./CoffeePaywall.module.css";
 
 // After a short free look, Mike asks for a $2 coffee to read and chat for 12
-// hours. Readers who come back also see a rolled newspaper, a month at $9.99;
-// once a month is over, the choice is a month or a year (the server says which,
-// see coffeeRegular). Shown only when payments are set up and this visitor has
+// hours. Readers who already had a coffee also see a rolled newspaper, a month
+// at $9.99; once a month is over, a year is offered too (the server says which,
+// see coffeeRegular). The $2 bill is always there. Shown only when payments are set up and this visitor has
 // no coffee running. With ?coffee=preview, preview-month or preview-year the
 // window shows anyway, so the owner can see each offer on the live site; its
 // buttons then go nowhere and it closes with Escape.
 const PREVIEW_LINK = "#coffee-preview";
-const PREVIEWS = { preview: "coffee", "preview-month": "coffee-month", "preview-year": "month-year" };
+const PREVIEWS = { preview: "coffee", "preview-month": "coffee-month", "preview-year": "coffee-month-year" };
 const FREE_LOOK_MS = 20000;
 
 export default function CoffeePaywall() {
@@ -232,29 +232,32 @@ export default function CoffeePaywall() {
             <PayButtons href={offer.coffee} />
           </>
         ) : (
-          <div className={styles.pair} ref={stageRef}>
+          <div className={`${styles.pair} ${offer.kind === "coffee-month-year" ? styles.trio : ""}`} ref={stageRef}>
             <div className={styles.side}>
               <div className={styles.stage}>
                 {mike}
-                {offer.kind === "coffee-month"
-                  ? <DollarBill />
-                  : <Paper href={offer.month} price="$9.99" time="1 month" />}
+                <DollarBill />
               </div>
-              {offer.kind === "coffee-month"
-                ? <PayButtons href={offer.coffee} />
-                : <PaperButton href={offer.month} price="$9.99" time="1 month" />}
+              <PayButtons href={offer.coffee} />
             </div>
             <span className={styles.or}>or</span>
             <div className={styles.side}>
               <div className={styles.stage}>
-                {offer.kind === "coffee-month"
-                  ? <Paper href={offer.month} price="$9.99" time="Monthly" />
-                  : <Paper href={offer.year} price="$39.99" time="1 year" stack />}
+                <Paper href={offer.month} price="$9.99" time={offer.kind === "coffee-month" ? "Monthly" : "1 month"} />
               </div>
-              {offer.kind === "coffee-month"
-                ? <PaperButton href={offer.month} price="$9.99" time="1 month" />
-                : <PaperButton href={offer.year} price="$39.99" time="1 year" />}
+              <PaperButton href={offer.month} price="$9.99" time="1 month" />
             </div>
+            {offer.kind === "coffee-month-year" && (
+              <>
+                <span className={styles.or}>or</span>
+                <div className={styles.side}>
+                  <div className={styles.stage}>
+                    <Paper href={offer.year} price="$39.99" time="1 year" stack />
+                  </div>
+                  <PaperButton href={offer.year} price="$39.99" time="1 year" />
+                </div>
+              </>
+            )}
           </div>
         )}
         {offer.kind !== "coffee" && <p className={styles.once}>One payment. It never renews on its own.</p>}
@@ -323,9 +326,9 @@ const MIKE_LINES = {
       <span className={styles.emoji} aria-hidden="true">🗞️</span>
     </>
   ),
-  "month-year": (
+  "coffee-month-year": (
     <>
-      Welcome back! One more month, or the whole year?{" "}
+      Welcome back! A coffee, a month, or the whole year?{" "}
       <span className={styles.emoji} aria-hidden="true">🗞️</span>
     </>
   )
