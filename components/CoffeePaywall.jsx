@@ -58,7 +58,9 @@ export default function CoffeePaywall() {
       timer = setTimeout(() => setOffer(preview), previewKind === "coffee" ? freeLookLeftHere(FREE_LOOK_MS) : 0);
       return () => clearTimeout(timer);
     }
-    const check = () => fetch("/api/coffee/status", { cache: "no-store" })
+    // Our paid ads carry utm_medium=paid: the server then gives a first coffee.
+    const statusUrl = params.get("utm_medium") === "paid" ? "/api/coffee/status?from=ad" : "/api/coffee/status";
+    const check = () => fetch(statusUrl, { cache: "no-store" })
       .then((response) => (response.ok ? response.json() : null))
       .then((status) => {
         if (cancelled || !status?.enabled || !status.paymentLink) return;

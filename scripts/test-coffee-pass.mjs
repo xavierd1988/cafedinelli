@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {
-  cafeDay, coffeeConfig, coffeePassSecondsLeft, createCoffeePass, fetchCheckoutSession, freeLookState, isPaidCoffeeSession, paidPlan, coffeePassEndingAt,
+  AD_COFFEE_COOKIE, adCoffeeDue, cafeDay, coffeeConfig, coffeePassSecondsLeft, createCoffeePass, fetchCheckoutSession, freeLookState, isPaidCoffeeSession, paidPlan, coffeePassEndingAt,
   isValidCoffeePass, readCookie, secondsUntilNextCafeDay
 } from "../lib/coffeePass.js";
 
@@ -85,5 +85,11 @@ assert.ok(paidPlan({ ...paid, amount_total: 999 }, new Date(at + DAY)));
 assert.equal(paidPlan({ ...paid, amount_total: 999 }, new Date(at + 3 * DAY)), null, "an old return link does not hand out the month again");
 assert.ok(isValidCoffeePass(coffeePassEndingAt(secret, at + 31 * DAY), secret, new Date(at + 30 * DAY)));
 assert.equal(isValidCoffeePass(coffeePassEndingAt(secret, at + 31 * DAY), secret, new Date(at + 31 * DAY)), false);
+
+// A visitor from a paid ad gets one free coffee per browser; others get none.
+const statusUrl = "https://www.dinelliscafe.com/api/coffee/status";
+assert.equal(adCoffeeDue(`${statusUrl}?from=ad`, null), true);
+assert.equal(adCoffeeDue(statusUrl, null), false);
+assert.equal(adCoffeeDue(`${statusUrl}?from=ad`, `${AD_COFFEE_COOKIE}=1`), false);
 
 console.log("coffee pass tests ok");

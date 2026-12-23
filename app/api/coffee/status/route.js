@@ -1,6 +1,6 @@
 import {
-  COFFEE_COOKIE, COFFEE_PASS_MS, FREE_LOOK_COOKIE, coffeeConfig, coffeePassEndingAt, coffeePassEndsAt, freeLookState, readCookie,
-  secondsUntilNextCafeDay
+  AD_COFFEE_COOKIE, AD_COFFEE_COOKIE_SECONDS, COFFEE_COOKIE, COFFEE_PASS_MS, FREE_LOOK_COOKIE, adCoffeeDue, coffeeConfig, coffeePassEndingAt,
+  coffeePassEndsAt, createCoffeePass, freeLookState, readCookie, secondsUntilNextCafeDay
 } from "../../../../lib/coffeePass.js";
 import { paidConnectionEndsAt, rememberPaidConnection } from "../../../../lib/coffeeConnection.js";
 import { passKeyFor, showPassKey } from "../../../../lib/coffeeKey.js";
@@ -31,6 +31,13 @@ export async function GET(request) {
       endsAt = paidHere;
       headers.append("Set-Cookie", `${COFFEE_COOKIE}=${pass}; Path=/; Max-Age=${Math.ceil((endsAt - Date.now()) / 1000)}; HttpOnly; SameSite=Lax${secure}`);
     }
+  }
+  // A visitor sent by one of our paid ads: the first 12 hours are free, once.
+  if (config.enabled && !endsAt && adCoffeeDue(request.url, cookies)) {
+    pass = createCoffeePass(config.stripeKey);
+    endsAt = coffeePassEndsAt(pass, config.stripeKey);
+    headers.append("Set-Cookie", `${COFFEE_COOKIE}=${pass}; Path=/; Max-Age=${Math.ceil((endsAt - Date.now()) / 1000)}; HttpOnly; SameSite=Lax${secure}`);
+    headers.append("Set-Cookie", `${AD_COFFEE_COOKIE}=1; Path=/; Max-Age=${AD_COFFEE_COOKIE_SECONDS}; HttpOnly; SameSite=Lax${secure}`);
   }
   const unlocked = endsAt > 0;
   const long = endsAt - Date.now() > COFFEE_PASS_MS + 60_000;
