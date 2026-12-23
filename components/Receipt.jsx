@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 import { useDraggable } from "./useDraggable.js";
 import { getModulePosition } from "../lib/modulePositions.js";
 import { useSceneScale } from "./useSceneScale.js";
-import { trackNewsletterSubmit } from "../lib/analytics.js";
 
 // Cycle 3 états : AUTO (suit l'heure) → NIGHT (forcé nuit) → DAY (forcé jour) → AUTO
 const MODE_META = {
@@ -33,21 +32,10 @@ export default function Receipt({ forceMode = null, onCycleForceMode }) {
     return () => window.removeEventListener("radio-state", handler);
   }, []);
 
-  function handleNewsletterSubmit(event) {
-    event.preventDefault();
-    const form = event.currentTarget;
-    if (!form.checkValidity()) {
-      form.reportValidity();
-      return;
-    }
-    trackNewsletterSubmit({ source: "receipt" });
-  }
-
   return (
     <section
       className={`receipt is-draggable${dragging ? " is-dragging" : ""}`}
-      id="subscribe"
-      aria-label="Newsletter signup"
+      aria-label="Café controls"
       data-file="Receipt.jsx"
       style={{
         transform: `translate(${offset.x * sceneScale}px, ${offset.y * sceneScale}px) scale(${sceneScale})`,
@@ -81,10 +69,6 @@ export default function Receipt({ forceMode = null, onCycleForceMode }) {
           )}
         </div>
       )}
-      <form onSubmit={handleNewsletterSubmit}>
-        <input aria-label="Email address" placeholder="name@example.com" type="email" />
-        <button type="submit">Get tomorrow’s paper</button>
-      </form>
     </section>
   );
 }
