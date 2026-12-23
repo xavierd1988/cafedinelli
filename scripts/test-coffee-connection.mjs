@@ -40,7 +40,9 @@ for (const bad of ["127.0.0.1", "::1", "unknown", "", null, "not an ip", "1.2.3"
   assert.equal(await paidConnectionEndsAt(store, "203.0.113.7", secret, endsAt), 0, "over after 12 h");
   assert.ok(store.keys().every((key) => !key.includes("203.0.113.7")), "the address itself is never stored");
   assert.equal(await rememberPaidConnection(store, "127.0.0.1", secret, endsAt, now), false);
-  assert.equal(await rememberPaidConnection(store, "203.0.113.9", secret, now + 48 * 3600_000, now), false, "no pass longer than 12 h");
+  // A month is shared 12 hours at a time, not whole.
+  assert.ok(await rememberPaidConnection(store, "203.0.113.9", secret, now + 31 * 24 * 3600_000, now));
+  assert.equal(await paidConnectionEndsAt(store, "203.0.113.9", secret, now), now + 12 * 3600_000);
 }
 
 console.log("coffee connection tests ok");

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {
-  cafeDay, coffeeConfig, coffeePassSecondsLeft, createCoffeePass, fetchCheckoutSession, freeLookState, isPaidCoffeeSession,
+  cafeDay, coffeeConfig, coffeePassSecondsLeft, createCoffeePass, fetchCheckoutSession, freeLookState, isPaidCoffeeSession, paidPlan, coffeePassEndingAt,
   isValidCoffeePass, readCookie, secondsUntilNextCafeDay
 } from "../lib/coffeePass.js";
 
@@ -29,7 +29,7 @@ assert.ok(isValidCoffeePass(pass, secret, nextDay), "a coffee bought at 23:30 in
 assert.equal(coffeePassSecondsLeft(pass, secret, lateNight), 12 * 3600);
 assert.equal(coffeePassSecondsLeft(pass, secret, new Date(lateNight.getTime() + 11 * 3600_000)), 3600);
 assert.equal(isValidCoffeePass(pass, secret, new Date(lateNight.getTime() + 12 * 3600_000)), false);
-assert.equal(isValidCoffeePass(createCoffeePass(secret, new Date(noon.getTime() + 86_400_000)), secret, noon), false, "a pass dated in the future does not count");
+assert.equal(isValidCoffeePass(createCoffeePass(secret, new Date(noon.getTime() + 366 * 86_400_000)), secret, noon), false, "no pass is longer than a year");
 assert.equal(isValidCoffeePass(pass, "sk_test_" + "y".repeat(40), noon), false);
 assert.equal(isValidCoffeePass(pass.replace(/.$/, (c) => (c === "A" ? "B" : "A")), secret, noon), false);
 assert.equal(isValidCoffeePass("2026-12-22.forged", secret, noon), false);
@@ -71,5 +71,19 @@ assert.equal(freeLookState(first.cookie, secret, new Date(noon.getTime() + 60_00
 assert.equal(freeLookState(first.cookie.replace(/^\d+/, String(noon.getTime() + 3_600_000)), secret, new Date(noon.getTime() + 3_600_000)).cookie !== null, true);
 assert.equal(freeLookState(first.cookie, "sk_test_" + "y".repeat(40), noon).cookie !== null, true);
 assert.equal(freeLookState(first.cookie, secret, nextDay).secondsLeft, 20);
+
+// The amount paid says what opens: 12 hours, a month or a year.
+const DAY = 86_400_000;
+const at = noon.getTime();
+assert.deepEqual(paidPlan(paid, noon), { plan: "coffee", endsAt: at + 12 * 3600_000 });
+assert.deepEqual(paidPlan({ ...paid, amount_total: 999 }, noon), { plan: "month", endsAt: at + 31 * DAY });
+assert.deepEqual(paidPlan({ ...paid, amount_total: 3999 }, noon), { plan: "year", endsAt: at + 365 * DAY });
+assert.equal(paidPlan({ ...paid, amount_total: 998 }, noon).plan, "coffee");
+assert.equal(paidPlan({ ...paid, currency: "eur", amount_total: 920, currency_conversion: { source_currency: "usd", amount_total: 999 } }, noon).plan, "month");
+assert.equal(paidPlan({ ...paid, amount_total: 999, payment_status: "unpaid" }, noon), null);
+assert.ok(paidPlan({ ...paid, amount_total: 999 }, new Date(at + DAY)));
+assert.equal(paidPlan({ ...paid, amount_total: 999 }, new Date(at + 3 * DAY)), null, "an old return link does not hand out the month again");
+assert.ok(isValidCoffeePass(coffeePassEndingAt(secret, at + 31 * DAY), secret, new Date(at + 30 * DAY)));
+assert.equal(isValidCoffeePass(coffeePassEndingAt(secret, at + 31 * DAY), secret, new Date(at + 31 * DAY)), false);
 
 console.log("coffee pass tests ok");

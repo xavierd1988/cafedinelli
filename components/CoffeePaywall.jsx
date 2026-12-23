@@ -4,14 +4,18 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import styles from "./CoffeePaywall.module.css";
 
 // After a short free look, Mike asks for a $2 coffee to read and chat for 12
-// hours. Shown only when the server says payments are set up and this visitor
-// has no coffee running. With ?coffee=preview the window shows anyway, so
-// the owner can see it on the live site before payments exist; its buttons
-// then go nowhere and it closes with Escape.
+// hours. Readers who come back also see a rolled newspaper, a month at $9.99;
+// once a month is over, the choice is a month or a year (the server says which,
+// see coffeeRegular). Shown only when payments are set up and this visitor has
+// no coffee running. With ?coffee=preview, preview-month or preview-year the
+// window shows anyway, so the owner can see each offer on the live site; its
+// buttons then go nowhere and it closes with Escape.
 const PREVIEW_LINK = "#coffee-preview";
+const PREVIEWS = { preview: "coffee", "preview-month": "coffee-month", "preview-year": "month-year" };
 const FREE_LOOK_MS = 20000;
 
 export default function CoffeePaywall() {
+  // What is offered: { kind, coffee, month, year, preview }, links included.
   const [offer, setOffer] = useState(null);
   const [notPaid, setNotPaid] = useState(false);
   // The coffee running here: its pass key (CAFE-7K4M) and when it ends.
@@ -19,6 +23,8 @@ export default function CoffeePaywall() {
   const [showKey, setShowKey] = useState(false);
   // "I already have a pass key": the box to type it on another device.
   const [keyBox, setKeyBox] = useState(null);
+  // The chat with Mike, opened by tapping him: the reader's messages so far.
+  const [chat, setChat] = useState(null);
   const [shift, setShift] = useState({ x: 0, y: 0 });
   const stageRef = useRef(null);
   const cardRef = useRef(null);
@@ -46,8 +52,10 @@ export default function CoffeePaywall() {
       setShowKey(true);
       return;
     }
-    if (params.get("coffee") === "preview") {
-      timer = setTimeout(() => setOffer(PREVIEW_LINK), freeLookLeftHere(FREE_LOOK_MS));
+    const previewKind = PREVIEWS[params.get("coffee")];
+    if (previewKind) {
+      const preview = { kind: previewKind, coffee: PREVIEW_LINK, month: PREVIEW_LINK, year: PREVIEW_LINK, preview: true };
+      timer = setTimeout(() => setOffer(preview), previewKind === "coffee" ? freeLookLeftHere(FREE_LOOK_MS) : 0);
       return () => clearTimeout(timer);
     }
     const check = () => fetch("/api/coffee/status", { cache: "no-store" })
@@ -60,7 +68,8 @@ export default function CoffeePaywall() {
           if (justPaid && status.passKey) setShowKey(true);
           // Look again when the 12 hours are over, even if the tab stays open.
           const left = Number(status.coffeeSeconds);
-          if (Number.isFinite(left) && left > 0) timer = setTimeout(check, left * 1000 + 1000);
+          // (A month is longer than a timer can hold, so at most a day at a time.)
+          if (Number.isFinite(left) && left > 0) timer = setTimeout(check, Math.min(left * 1000 + 1000, 24 * 3600 * 1000));
           return;
         }
         const serverLeft = Number(status.freeSeconds);
@@ -68,7 +77,8 @@ export default function CoffeePaywall() {
         // The server's count (a signed cookie) wins; this browser's own note
         // also counts, so neither a reload nor clearing one of them resets it.
         const wait = returnedUnpaid ? 0 : Math.min(left, freeLookLeftHere(FREE_LOOK_MS));
-        timer = setTimeout(() => setOffer(status.paymentLink), wait);
+        const next = { kind: status.offer || "coffee", coffee: status.paymentLink, month: status.monthLink, year: status.yearLink };
+        timer = setTimeout(() => setOffer(next), wait);
       })
       .catch(() => {});
     check();
@@ -78,7 +88,7 @@ export default function CoffeePaywall() {
   // While the window blocks a reader, look again now and then: if the coffee
   // was just paid from another browser on the same connection, it opens here.
   useEffect(() => {
-    if (!offer || offer === PREVIEW_LINK) return;
+    if (!offer || offer.preview) return;
     const timer = setInterval(() => {
       fetch("/api/coffee/status", { cache: "no-store" })
         .then((response) => (response.ok ? response.json() : null))
@@ -86,6 +96,7 @@ export default function CoffeePaywall() {
           if (!status?.unlocked) return;
           setCoffee({ passKey: status.passKey, endsAt: status.coffeeEndsAt });
           setKeyBox(null);
+          setChat(null);
           setOffer(null);
         })
         .catch(() => {});
@@ -96,7 +107,7 @@ export default function CoffeePaywall() {
   const openWithKey = (event) => {
     event.preventDefault();
     if (!keyBox || keyBox.busy) return;
-    if (offer === PREVIEW_LINK) { setKeyBox({ ...keyBox, error: "Preview: nothing to open." }); return; }
+    if (offer.preview) { setKeyBox({ ...keyBox, error: "Preview: nothing to open." }); return; }
     setKeyBox({ ...keyBox, busy: true, error: null });
     fetch("/api/coffee/key", {
       method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" },
@@ -115,9 +126,29 @@ export default function CoffeePaywall() {
       .catch(() => setKeyBox((box) => ({ ...box, busy: false, error: "Something went wrong. Try again in a moment." })));
   };
 
+  // Mike answers "tough day" with a free coffee, and nothing else.
+  const tellMike = (event) => {
+    event.preventDefault();
+    const text = chat?.value.trim();
+    if (!text || chat.reply) return;
+    setChat((now) => ({ ...now, value: "", said: [...now.said, text] }));
+    if (offer.preview) return;
+    fetch("/api/coffee/mike", {
+      method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ message: text })
+    })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((result) => {
+        if (!result?.unlocked) return;
+        setChat((now) => (now ? { ...now, reply: result.reply } : now));
+        setTimeout(() => window.location.reload(), 3500);
+      })
+      .catch(() => {});
+  };
+
   // The preview can be closed with Escape; the real window cannot.
   useEffect(() => {
-    if (offer !== PREVIEW_LINK) return;
+    if (!offer?.preview) return;
     const close = (event) => { if (event.key === "Escape") setOffer(null); };
     window.addEventListener("keydown", close);
     return () => window.removeEventListener("keydown", close);
@@ -172,35 +203,61 @@ export default function CoffeePaywall() {
     return <PassKey passKey={coffee.passKey} endsAt={coffee.endsAt} open={showKey} setOpen={setShowKey} />;
   }
 
+  // Mike speaks: the bubble starts at his mouth, to his right. Tapping him
+  // opens a chat with him.
+  const mike = (
+    <div className={styles.mike}>
+      <button type="button" className={styles.mikeButton} aria-label="Talk to Mike" onClick={() => setChat({ value: "", said: [], reply: null })}>
+        <Barman />
+      </button>
+      <div className={styles.bubble}>
+        <h2 id="coffee-title" className={styles.title}>{MIKE_LINES[offer.kind] || MIKE_LINES.coffee}</h2>
+        <svg className={styles.tail} viewBox="0 0 20 22" aria-hidden="true">
+          <path d="M0 0h4c0 9 3 16 16 22-9 1-16-1-20-5z" />
+        </svg>
+      </div>
+    </div>
+  );
+
   return (
     <div className={styles.backdrop} role="dialog" aria-modal="true" aria-labelledby="coffee-title">
       <div className={styles.card} ref={cardRef} style={shift.x || shift.y ? { transform: `translate(${shift.x}px, ${shift.y}px)` } : undefined}>
-        {/* Mike stands behind the bill: his head and shoulders rise above it. */}
-        <div className={styles.stage} ref={stageRef}>
-          {/* Mike speaks: the bubble starts at his mouth, to his right. */}
-          <div className={styles.mike}>
-            <Barman />
-            <div className={styles.bubble}>
-              <h2 id="coffee-title" className={styles.title}>
-                A lucky $2 to support an independent initiative. If you want to read{" "}
-                <span className={styles.real}>REAL</span> news and chat, buy us a coffee{" "}
-                <span className={styles.emoji} aria-hidden="true">☕</span>
-              </h2>
-              <svg className={styles.tail} viewBox="0 0 20 22" aria-hidden="true">
-                <path d="M0 0h4c0 9 3 16 16 22-9 1-16-1-20-5z" />
-              </svg>
+        {offer.kind === "coffee" ? (
+          <>
+            {/* Mike stands behind the bill: his head and shoulders rise above it. */}
+            <div className={styles.stage} ref={stageRef}>
+              {mike}
+              <DollarBill />
+            </div>
+            <PayButtons href={offer.coffee} />
+          </>
+        ) : (
+          <div className={styles.pair} ref={stageRef}>
+            <div className={styles.side}>
+              <div className={styles.stage}>
+                {mike}
+                {offer.kind === "coffee-month"
+                  ? <DollarBill />
+                  : <Paper href={offer.month} price="$9.99" time="1 month" />}
+              </div>
+              {offer.kind === "coffee-month"
+                ? <PayButtons href={offer.coffee} />
+                : <PaperButton href={offer.month} price="$9.99" time="1 month" />}
+            </div>
+            <span className={styles.or}>or</span>
+            <div className={styles.side}>
+              <div className={styles.stage}>
+                {offer.kind === "coffee-month"
+                  ? <Paper href={offer.month} price="$9.99" time="Monthly" />
+                  : <Paper href={offer.year} price="$39.99" time="1 year" stack />}
+              </div>
+              {offer.kind === "coffee-month"
+                ? <PaperButton href={offer.month} price="$9.99" time="1 month" />
+                : <PaperButton href={offer.year} price="$39.99" time="1 year" />}
             </div>
           </div>
-          <DollarBill />
-        </div>
-        <div className={styles.buttons}>
-        <a className={`${styles.pay} ${styles.apple}`} href={offer} aria-label="Pay $2 with Apple Pay">
-          <AppleMark /> Pay
-        </a>
-        <a className={`${styles.pay} ${styles.stripe}`} href={offer} aria-label="Pay $2 with Stripe">
-          Pay with <StripeWord />
-        </a>
-        </div>
+        )}
+        {offer.kind !== "coffee" && <p className={styles.once}>One payment. It never renews on its own.</p>}
         {notPaid && <p className={styles.error} role="alert">The payment did not go through. Try again?</p>}
         {!keyBox && (
           <button type="button" className={styles.elsewhere} onClick={() => setKeyBox({ value: "", error: null, busy: false })}>
@@ -215,7 +272,7 @@ export default function CoffeePaywall() {
           <form className={`${styles.keyCard} ${styles.keyBox}`} onSubmit={openWithKey}>
             <label htmlFor="coffee-key">Type the pass key you got when you paid</label>
             <input id="coffee-key" className={styles.keyInput} value={keyBox.value} autoFocus
-              autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={12}
+              autoComplete="off" autoCapitalize="characters" spellCheck={false} maxLength={20}
               placeholder="CAFE-7K4M" onChange={(event) => setKeyBox({ ...keyBox, value: event.target.value.toUpperCase(), error: null })} />
             {keyBox.error && <p className={styles.keyError} role="alert">{keyBox.error}</p>}
             <div className={styles.keyActions}>
@@ -227,14 +284,123 @@ export default function CoffeePaywall() {
           </form>
         </div>
       )}
+      {chat && (
+        <div className={styles.keyVeil}>
+          <form className={styles.chat} onSubmit={tellMike} aria-label="Chat with Mike">
+            <div className={styles.chatTop}>
+              <strong>Mike</strong>
+              <button type="button" className={styles.chatClose} onClick={() => setChat(null)} aria-label="Close the chat">✕</button>
+            </div>
+            <div className={styles.chatLines} role="log" aria-live="polite">
+              <p className={styles.fromMike}>How are you?</p>
+              {chat.said.map((text, index) => <p key={index} className={styles.fromMe}>{text}</p>)}
+              {chat.reply && <p className={styles.fromMike}>{chat.reply}</p>}
+            </div>
+            <div className={styles.chatBar}>
+              <input className={styles.chatInput} value={chat.value} autoFocus autoComplete="off" maxLength={200}
+                placeholder="Message" aria-label="Your message to Mike" disabled={Boolean(chat.reply)}
+                onChange={(event) => setChat({ ...chat, value: event.target.value })} />
+              <button type="submit" className={styles.chatSend} disabled={!chat.value.trim() || Boolean(chat.reply)} aria-label="Send">↑</button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
+  );
+}
+
+const MIKE_LINES = {
+  coffee: (
+    <>
+      A lucky $2 to support an independent initiative. If you want to read{" "}
+      <span className={styles.real}>REAL</span> news and chat, buy us a coffee{" "}
+      <span className={styles.emoji} aria-hidden="true">☕</span>
+    </>
+  ),
+  "coffee-month": (
+    <>
+      Good to see you again! $2 or monthly?{" "}
+      <span className={styles.emoji} aria-hidden="true">🗞️</span>
+    </>
+  ),
+  "month-year": (
+    <>
+      Welcome back! One more month, or the whole year?{" "}
+      <span className={styles.emoji} aria-hidden="true">🗞️</span>
+    </>
+  )
+};
+
+function PayButtons({ href }) {
+  return (
+    <div className={styles.buttons}>
+      <a className={`${styles.pay} ${styles.apple}`} href={href} aria-label="Pay $2 with Apple Pay">
+        <AppleMark /> Pay
+      </a>
+      <a className={`${styles.pay} ${styles.stripe}`} href={href} aria-label="Pay $2 with Stripe">
+        Pay with <StripeWord />
+      </a>
+    </div>
+  );
+}
+
+function PaperButton({ href, price, time }) {
+  return (
+    <div className={styles.buttons}>
+      <a className={`${styles.pay} ${styles.paperPay}`} href={href}>{time} · {price}</a>
+    </div>
+  );
+}
+
+// The café's paper, rolled up with a red band: a month. Three of them tied
+// together: a year. The price is written on it, and it opens the payment.
+function Paper({ href, price, time, stack = false }) {
+  return (
+    <a className={styles.paper} href={href} aria-label={`${time} for ${price}`}>
+      <svg viewBox={stack ? "0 -8 440 176" : "0 36 440 116"} aria-hidden="true">
+        <defs>
+          <linearGradient id="coffee-roll" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#cfc6b2" />
+            <stop offset="0.28" stopColor="#fbf7ec" />
+            <stop offset="0.62" stopColor="#efe8d6" />
+            <stop offset="1" stopColor="#a89d86" />
+          </linearGradient>
+          <linearGradient id="coffee-band" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#8e1414" />
+            <stop offset="0.3" stopColor="#e23a32" />
+            <stop offset="1" stopColor="#7c0f0f" />
+          </linearGradient>
+        </defs>
+        {stack && <Roll y={-44} scale={0.94} />}
+        {stack && <Roll y={-22} scale={0.97} />}
+        <Roll y={stack ? 14 : 0} />
+        <text x="196" y={(stack ? 14 : 0) + 86} className={styles.paperName}>DINELLI&apos;S CAFÉ</text>
+        <text x="196" y={(stack ? 14 : 0) + 122} className={styles.paperPrice}>{time} {price}</text>
+        <rect x="336" y={stack ? 6 : 38} width="20" height={stack ? 158 : 112} rx="5" fill="url(#coffee-band)" />
+      </svg>
+    </a>
+  );
+}
+
+function Roll({ y, scale = 1 }) {
+  return (
+    <g transform={`translate(${(1 - scale) * 220} ${y}) scale(${scale} 1)`}>
+      <path d="M26 40H410a18 54 0 0 1 0 108H26a18 54 0 0 1 0-108z" fill="url(#coffee-roll)" stroke="#8f856f" />
+      <path d="M44 52H400M44 136H400" stroke="#6f6753" strokeWidth="1.5" strokeDasharray="38 5 22 5" opacity="0.55" />
+      <ellipse cx="410" cy="94" rx="18" ry="54" fill="#e6dec9" stroke="#8f856f" />
+      <path d="M410 52a13 42 0 1 0 11 42a9 30 0 1 0-11 28a6 20 0 1 0-5-26" fill="none" stroke="#8f856f" strokeWidth="1.6" />
+    </g>
   );
 }
 
 // The coffee's pass key: shown big right after paying, then behind a small
 // "Pass key" button in the corner, so it can be copied down at any time.
 function PassKey({ passKey, endsAt, open, setOpen }) {
-  const until = endsAt ? new Date(endsAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : null;
+  // A coffee ends at an hour; a month or a year, on a day.
+  const long = endsAt && endsAt - Date.now() > 24 * 3600 * 1000;
+  const until = !endsAt ? null : long
+    ? new Date(endsAt).toLocaleDateString([], { year: "numeric", month: "long", day: "numeric" })
+    : new Date(endsAt).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
   if (!open) {
     return (
       <button type="button" className={styles.keyChip} onClick={() => setOpen(true)} aria-label="Show my coffee pass key">
@@ -245,9 +411,9 @@ function PassKey({ passKey, endsAt, open, setOpen }) {
   return (
     <div className={styles.keyVeil} role="dialog" aria-modal="true" aria-labelledby="coffee-key-title">
       <div className={styles.keyCard}>
-        <h2 id="coffee-key-title" className={styles.keyTitle}>Thank you for the coffee ☕</h2>
+        <h2 id="coffee-key-title" className={styles.keyTitle}>{long ? "Welcome, regular ☕" : "Thank you for the coffee ☕"}</h2>
         <p>Your pass key:</p>
-        <p className={styles.keyBig}>{passKey}</p>
+        <p className={`${styles.keyBig} ${passKey.length > 9 ? styles.keyLong : ""}`}>{passKey}</p>
         <p>
           Write it down. On another phone or computer, tap <strong>I already have a pass key</strong> and type it
           {until ? <> — it works until <strong>{until}</strong>.</> : "."}

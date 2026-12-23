@@ -58,6 +58,16 @@ for (const bad of ["", null, "CAFE-7K4", "CAFE-7K4MM", "CAFE-0K4M", "CAFE-IK4M",
   assert.equal((await redeemPassKey(store, "CAFE-3333", "192.0.2.1", secret, now)).error, "wrong");
 }
 
+// A month has a longer key, still easy to copy.
+{
+  const store = fakeStore();
+  const month = now + 31 * 24 * 3600_000;
+  const key = await passKeyFor(store, coffeePassEndingAt(secret, month), month, secret, now);
+  assert.match(showPassKey(key), /^CAFE-[2-9A-HJKMNP-Z]{4}-[2-9A-HJKMNP-Z]{4}$/);
+  assert.deepEqual(await redeemPassKey(store, showPassKey(key).toLowerCase(), "198.51.100.4", secret, now), { endsAt: month });
+  assert.deepEqual(await redeemPassKey(store, key.slice(0, 4), "198.51.100.4", secret, now), { error: "wrong" });
+}
+
 // Two coffees never share a key.
 {
   const store = fakeStore();

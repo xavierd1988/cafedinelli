@@ -272,3 +272,135 @@
   font: 600 13px/1 Inter, system-ui, -apple-system, sans-serif;
   cursor: pointer;
 }
+
+.keyLong { font-size: 28px; letter-spacing: 2px; }
+
+/* Two offers side by side, "or" between them; one above the other on phones.
+   The bill stays under 75% of the real note's size here (see .bill). */
+.pair {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 18px;
+}
+.side { width: min(calc(100vw - 40px), 440px); }
+.pair .stage { --bill: min(calc(100vw - 40px), 440px); }
+.or {
+  align-self: flex-end;
+  margin-bottom: 12px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.7);
+  font-size: 20px;
+  font-weight: 700;
+}
+@media (max-width: 999px) {
+  .pair { flex-direction: column; align-items: center; gap: 10px; }
+  .or { align-self: center; margin: 0; padding: 4px 14px; font-size: 16px; }
+}
+
+.paper {
+  position: relative;
+  z-index: 1;
+  display: block;
+  width: 100%;
+  margin-bottom: 14px;
+  transform: rotate(3deg);
+  filter: drop-shadow(0 16px 22px rgba(0, 0, 0, 0.5));
+  transition: transform 0.18s ease;
+}
+.paper:hover { transform: rotate(1deg) translateY(-4px); }
+.paper svg { display: block; width: 100%; height: auto; overflow: visible; }
+.paperName { font: 700 27px Georgia, "Times New Roman", serif; letter-spacing: 1px; text-anchor: middle; fill: #2a241b; }
+.paperPrice { font: 800 27px Inter, system-ui, -apple-system, sans-serif; text-anchor: middle; fill: #b3201b; }
+.paperPay { background: #f3ecdb; color: #1c1410; border: 1px solid rgba(0, 0, 0, 0.3); }
+.once {
+  margin: 12px 0 0;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.7);
+  font-size: 14px;
+}
+
+.mikeButton {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+}
+/* He is small: a wider area around him takes the tap. */
+.mikeButton::after { content: ""; position: absolute; inset: -14px; }
+
+/* On phones Mike stands to the left, so his bubble fits beside him. */
+@media (max-width: 599px) {
+  .mike { align-self: flex-start; margin-left: 10%; }
+  .bubble { max-width: min(330px, calc(100vw - 112px)); }
+  .pay { font-size: 19px; white-space: nowrap; }
+  .stripeWord { font-size: 22px; }
+}
+
+/* The chat with Mike, like a thread in Messages. */
+.chat {
+  width: min(380px, 100%);
+  overflow: hidden;
+  border-radius: 20px;
+  background: #fff;
+  color: #111;
+  font: 17px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
+}
+.chatTop {
+  position: relative;
+  padding: 13px;
+  border-bottom: 1px solid #e3e3e8;
+  background: #f6f6f8;
+  text-align: center;
+}
+.chatClose {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 46px;
+  height: 100%;
+  border: 0;
+  background: none;
+  color: #555;
+  font-size: 17px;
+  cursor: pointer;
+}
+.chatLines {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-height: 170px;
+  max-height: 40vh;
+  overflow: auto;
+  padding: 14px;
+}
+.chatLines p { max-width: 78%; margin: 0; padding: 8px 13px; border-radius: 18px; overflow-wrap: anywhere; text-align: left; }
+.fromMike { align-self: flex-start; background: #e9e9eb; }
+.fromMe { align-self: flex-end; background: #0b84fe; color: #fff; }
+.chatBar { display: flex; gap: 8px; padding: 10px 12px 14px; }
+.chatInput {
+  flex: 1;
+  min-width: 0;
+  padding: 9px 14px;
+  border: 1px solid #c9c9cf;
+  border-radius: 999px;
+  background: #fff;
+  color: #111;
+  font: inherit;
+}
+.chatSend {
+  width: 40px;
+  border: 0;
+  border-radius: 999px;
+  background: #0b84fe;
+  color: #fff;
+  font-size: 20px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.chatSend:disabled { opacity: 0.4; cursor: default; }
