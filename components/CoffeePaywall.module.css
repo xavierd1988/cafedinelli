@@ -275,73 +275,50 @@
 
 .keyLong { font-size: 28px; letter-spacing: 2px; }
 
-/* Two offers side by side, "or" between them; one above the other on phones.
-   The bill stays under 75% of the real note's size here (see .bill). */
-.pair {
-  display: flex;
-  align-items: flex-end;
-  justify-content: center;
-  gap: 18px;
-}
-.side { width: min(calc(100vw - 40px), 440px); }
-.pair .stage { --bill: min(calc(100vw - 40px), 440px); }
-.or {
-  align-self: flex-end;
-  margin-bottom: 12px;
-  padding: 8px 14px;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.7);
-  font-size: 20px;
-  font-weight: 700;
-}
-@media (max-width: 999px) {
-  .pair { flex-direction: column; align-items: center; gap: 10px; }
-  .or { align-self: center; margin: 0; padding: 4px 14px; font-size: 16px; }
-}
-
-/* All three offers: in a row on wide screens; on smaller ones the bill on top
-   and the two papers next to each other below it. */
-.trio { gap: 12px; }
-.trio .side { width: min(calc((100vw - 200px) / 3), 350px); }
-.trio .stage { --bill: 100%; }
-.trio .buttons { gap: 8px; }
-.trio .pay { font-size: 19px; white-space: nowrap; }
-.trio .stripeWord { font-size: 22px; }
-@media (min-width: 1000px) and (max-width: 1250px) {
-  .trio .pay { gap: 5px; font-size: 16px; }
-  .trio .stripeWord { font-size: 18px; }
-}
-@media (max-width: 999px) {
-  .trio {
-    display: grid;
-    grid-template-columns: 1fr auto 1fr;
-    gap: 10px 6px;
-    width: min(calc(100vw - 40px), 440px);
-  }
-  .trio .side { width: 100%; }
-  .trio .side:first-child, .trio .side:first-child + .or { grid-column: 1 / -1; }
-  .trio .or { justify-self: center; }
-  .trio .side:not(:first-child) { align-self: end; }
-  .trio .side ~ .side .pay { height: 54px; padding: 0 4px; font-size: 16px; }
-  .trio .side ~ .side ~ .or { align-self: end; margin-bottom: 14px; padding: 3px 7px; font-size: 13px; }
-  .trio .paperPrice { font-size: 34px; }
-}
-
+/* Readers who come back: the bill stays in the middle; the pile of papers
+   and the golden card lie on it. 900 px wide on big screens, 440 px or less on others (see .bill). */
+.table { position: relative; z-index: 1; width: 100%; margin-bottom: 12%; }
+.table .bill { margin: 0; }
 .paper {
-  position: relative;
-  z-index: 1;
+  position: absolute;
+  z-index: 2;
   display: block;
-  width: 100%;
-  margin-bottom: 14px;
-  transform: rotate(3deg);
-  filter: drop-shadow(0 16px 22px rgba(0, 0, 0, 0.5));
+  width: 56%;
+  filter: drop-shadow(0 14px 18px rgba(0, 0, 0, 0.5));
+  transform: rotate(var(--lean));
   transition: transform 0.18s ease;
 }
-.paper:hover { transform: rotate(1deg) translateY(-4px); }
+.paper:hover { transform: rotate(var(--lean)) translateY(-5px); }
 .paper svg { display: block; width: 100%; height: auto; overflow: visible; }
-.paperName { font: 700 27px Georgia, "Times New Roman", serif; letter-spacing: 1px; text-anchor: middle; fill: #2a241b; }
-.paperPrice { font: 800 27px Inter, system-ui, -apple-system, sans-serif; text-anchor: middle; fill: #b3201b; }
+.alone { --lean: -4deg; right: -2%; bottom: -14%; width: 52%; }
+.left { --lean: 3deg; left: -2%; bottom: -14%; width: 46%; }
+.right { --lean: -7deg; right: -2%; bottom: -13%; width: 48%; }
+.pileName { font: 700 33px Georgia, "Times New Roman", serif; letter-spacing: 1px; text-anchor: middle; fill: #2a241b; }
+.pilePrice { font: 800 34px Inter, system-ui, -apple-system, sans-serif; text-anchor: middle; fill: #b3201b; }
+.cardName { font: 700 35px Georgia, "Times New Roman", serif; letter-spacing: 1px; text-anchor: middle; fill: #2a241b; }
+.cardRank { font: 700 21px Inter, system-ui, -apple-system, sans-serif; letter-spacing: 7px; text-anchor: middle; fill: #5e3c04; }
+.cardNote { font: 600 17px Inter, system-ui, -apple-system, sans-serif; text-anchor: middle; fill: #5e3c04; }
 .paperPay { background: #f3ecdb; color: #1c1410; border: 1px solid rgba(0, 0, 0, 0.3); }
+
+/* One line of buttons on wide screens, two on others. */
+.row {
+  width: min(calc(100vw - 40px), 440px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.row .buttons { gap: 10px; }
+.row .pay { font-size: 19px; white-space: nowrap; }
+.row .stripeWord { font-size: 23px; }
+
+@media (min-width: 1000px) and (min-height: 600px) {
+  .desk { --bill: 900px; }
+  .table { margin-bottom: 26px; }
+  .alone { right: -6%; bottom: -3%; width: 38%; }
+  .left { left: -4%; bottom: -3%; width: 34%; }
+  .right { right: -5%; bottom: -1%; width: 39%; }
+  .row { width: 900px; flex-direction: row; }
+}
 .once {
   margin: 12px 0 0;
   padding: 5px 12px;

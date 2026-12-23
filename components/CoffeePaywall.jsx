@@ -4,8 +4,8 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import styles from "./CoffeePaywall.module.css";
 
 // After a short free look, Mike asks for a $2 coffee to read and chat for 12
-// hours. Readers who already had a coffee also see a rolled newspaper, a month
-// at $9.99; once a month is over, a year is offered too (the server says which,
+// hours. Readers who already had a coffee also see a pile of papers, a month
+// at $9.99; once a month is over, a golden card, a year, too (the server says which,
 // see coffeeRegular). The $2 bill is always there. Shown only when payments are set up and this visitor has
 // no coffee running. With ?coffee=preview, preview-month or preview-year the
 // window shows anyway, so the owner can see each offer on the live site; its
@@ -232,33 +232,26 @@ export default function CoffeePaywall() {
             <PayButtons href={offer.coffee} />
           </>
         ) : (
-          <div className={`${styles.pair} ${offer.kind === "coffee-month-year" ? styles.trio : ""}`} ref={stageRef}>
-            <div className={styles.side}>
-              <div className={styles.stage}>
-                {mike}
+          <>
+            {/* The bill stays in the middle, as on the first day; a pile of
+                papers, the month, lies on its corner, and a golden card, the
+                year, joins it once a month is over. */}
+            <div className={`${styles.stage} ${styles.desk}`} ref={stageRef}>
+              {mike}
+              <div className={styles.table}>
                 <DollarBill />
+                <Pile href={offer.month} className={offer.kind === "coffee-month" ? styles.alone : styles.left} />
+                {offer.kind === "coffee-month-year" && <GoldCard href={offer.year} />}
               </div>
+            </div>
+            <div className={styles.row}>
               <PayButtons href={offer.coffee} />
-            </div>
-            <span className={styles.or}>or</span>
-            <div className={styles.side}>
-              <div className={styles.stage}>
-                <Paper href={offer.month} price="$9.99" time={offer.kind === "coffee-month" ? "Monthly" : "1 month"} />
+              <div className={styles.buttons}>
+                <PaperButton href={offer.month} price="$9.99" time="1 month" />
+                {offer.kind === "coffee-month-year" && <PaperButton href={offer.year} price="$39.99" time="1 year" />}
               </div>
-              <PaperButton href={offer.month} price="$9.99" time="1 month" />
             </div>
-            {offer.kind === "coffee-month-year" && (
-              <>
-                <span className={styles.or}>or</span>
-                <div className={styles.side}>
-                  <div className={styles.stage}>
-                    <Paper href={offer.year} price="$39.99" time="1 year" stack />
-                  </div>
-                  <PaperButton href={offer.year} price="$39.99" time="1 year" />
-                </div>
-              </>
-            )}
-          </div>
+          </>
         )}
         {offer.kind !== "coffee" && <p className={styles.once}>One payment. It never renews on its own.</p>}
         {notPaid && <p className={styles.error} role="alert">The payment did not go through. Try again?</p>}
@@ -323,13 +316,13 @@ const MIKE_LINES = {
   "coffee-month": (
     <>
       Good to see you again! $2 or monthly?{" "}
-      <span className={styles.emoji} aria-hidden="true">🗞️</span>
+      <span className={styles.emoji} aria-hidden="true">📰</span>
     </>
   ),
   "coffee-month-year": (
     <>
       Welcome back! A coffee, a month, or the whole year?{" "}
-      <span className={styles.emoji} aria-hidden="true">🗞️</span>
+      <span className={styles.emoji} aria-hidden="true">💳</span>
     </>
   )
 };
@@ -348,51 +341,74 @@ function PayButtons({ href }) {
 }
 
 function PaperButton({ href, price, time }) {
-  return (
-    <div className={styles.buttons}>
-      <a className={`${styles.pay} ${styles.paperPay}`} href={href}>{time} · {price}</a>
-    </div>
-  );
+  return <a className={`${styles.pay} ${styles.paperPay}`} href={href}>{time} · {price}</a>;
 }
 
-// The café's paper, rolled up with a red band: a month. Three of them tied
-// together: a year. The price is written on it, and it opens the payment.
-function Paper({ href, price, time, stack = false }) {
+// A pile of folded papers tied with string: a month. Seen from the front and a
+// little from above, with the front page on top and the price on a label.
+const PILE = [[4, 0], [-5, 1], [6, 2], [-2, 3], [3, 4], [-6, 5], [0, 6]];
+
+function Pile({ href, className }) {
   return (
-    <a className={styles.paper} href={href} aria-label={`${time} for ${price}`}>
-      <svg viewBox={stack ? "0 -8 440 176" : "0 36 440 116"} aria-hidden="true">
+    <a className={`${styles.paper} ${className}`} href={href} aria-label="1 month for $9.99">
+      <svg viewBox="0 0 440 262" aria-hidden="true">
         <defs>
-          <linearGradient id="coffee-roll" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#cfc6b2" />
-            <stop offset="0.28" stopColor="#fbf7ec" />
-            <stop offset="0.62" stopColor="#efe8d6" />
-            <stop offset="1" stopColor="#a89d86" />
+          <linearGradient id="coffee-fold" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#fdf9ef" />
+            <stop offset="0.55" stopColor="#e9e1cd" />
+            <stop offset="1" stopColor="#a1957c" />
           </linearGradient>
-          <linearGradient id="coffee-band" x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0" stopColor="#8e1414" />
-            <stop offset="0.3" stopColor="#e23a32" />
-            <stop offset="1" stopColor="#7c0f0f" />
+          <linearGradient id="coffee-page" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stopColor="#ddd4bf" />
+            <stop offset="1" stopColor="#fbf7ec" />
           </linearGradient>
         </defs>
-        {stack && <Roll y={-44} scale={0.94} />}
-        {stack && <Roll y={-22} scale={0.97} />}
-        <Roll y={stack ? 14 : 0} />
-        <text x="196" y={(stack ? 14 : 0) + 86} className={styles.paperName}>DINELLI&apos;S CAFÉ</text>
-        <text x="196" y={(stack ? 14 : 0) + 122} className={styles.paperPrice}>{time} {price}</text>
-        <rect x="336" y={stack ? 6 : 38} width="20" height={stack ? 158 : 112} rx="5" fill="url(#coffee-band)" />
+        {PILE.slice().reverse().map(([x, row]) => (
+          <g key={row} transform={`translate(${x} ${106 + row * 21})`}>
+            <rect x="14" y="0" width="412" height="22" rx="10" fill="url(#coffee-fold)" stroke="#8f856f" strokeWidth="1.2" />
+            <path d="M28 8H414M26 13.5H416" stroke="#8f856f" strokeWidth="0.9" opacity="0.6" />
+          </g>
+        ))}
+        {/* The front page on top. */}
+        <path d="M78 10H370L432 110Q433 117 424 117H24Q15 117 16 110Z" fill="url(#coffee-page)" stroke="#8f856f" strokeWidth="1.2" />
+        <text transform="translate(224 50) scale(1 0.8)" className={styles.pileName}>DINELLI&apos;S CAFÉ</text>
+        <path d="M66 58H382M63 62H385" stroke="#2a241b" strokeWidth="1.4" />
+        <path d="M180 70H268L276 104H172Z" fill="#8d846f" />
+        <path d="M184 98l22-16 16 10 20-14 26 20z" fill="#5d5545" />
+        <path d="M58 72H168M55 79H166M51 86H164M47 93H162M43 100H160M280 72H390M282 79H393M284 86H397M286 93H401M288 100H405" stroke="#6f6753" strokeWidth="2" strokeDasharray="30 4 18 4" opacity="0.7" />
+        {/* String around the pile. */}
+        <path d="M112 10L84 117V254M336 10L364 117V254" fill="none" stroke="#7a5a34" strokeWidth="4" />
+        <path d="M112 10L84 117V254M336 10L364 117V254" fill="none" stroke="#d9b98a" strokeWidth="2" strokeDasharray="5 3" />
+        <rect x="100" y="146" width="248" height="68" rx="4" fill="#fffdf6" stroke="#b3201b" strokeWidth="3" />
+        <text x="224" y="191" className={styles.pilePrice}>1 month $9.99</text>
       </svg>
     </a>
   );
 }
 
-function Roll({ y, scale = 1 }) {
+// A regular's golden card, with the price on it: a year.
+function GoldCard({ href }) {
   return (
-    <g transform={`translate(${(1 - scale) * 220} ${y}) scale(${scale} 1)`}>
-      <path d="M26 40H410a18 54 0 0 1 0 108H26a18 54 0 0 1 0-108z" fill="url(#coffee-roll)" stroke="#8f856f" />
-      <path d="M44 52H400M44 136H400" stroke="#6f6753" strokeWidth="1.5" strokeDasharray="38 5 22 5" opacity="0.55" />
-      <ellipse cx="410" cy="94" rx="18" ry="54" fill="#e6dec9" stroke="#8f856f" />
-      <path d="M410 52a13 42 0 1 0 11 42a9 30 0 1 0-11 28a6 20 0 1 0-5-26" fill="none" stroke="#8f856f" strokeWidth="1.6" />
-    </g>
+    <a className={`${styles.paper} ${styles.right}`} href={href} aria-label="1 year for $39.99">
+      <svg viewBox="0 0 440 278" aria-hidden="true">
+        <defs>
+          <linearGradient id="coffee-gold" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stopColor="#fff0b0" />
+            <stop offset="0.35" stopColor="#eec04a" />
+            <stop offset="0.55" stopColor="#ffe89a" />
+            <stop offset="1" stopColor="#b57a12" />
+          </linearGradient>
+        </defs>
+        <rect x="4" y="4" width="432" height="270" rx="24" fill="url(#coffee-gold)" stroke="#8a5a08" strokeWidth="3" />
+        <rect x="18" y="18" width="404" height="242" rx="14" fill="none" stroke="#8a5a08" strokeWidth="1.5" opacity="0.6" />
+        <text x="220" y="66" className={styles.cardName}>DINELLI&apos;S CAFÉ</text>
+        <text x="223" y="106" className={styles.cardRank}>REGULAR</text>
+        <path d="M60 124H380" stroke="#8a5a08" opacity="0.6" />
+        <rect x="82" y="146" width="276" height="68" rx="4" fill="#fffdf6" stroke="#b3201b" strokeWidth="3" />
+        <text x="220" y="191" className={styles.pilePrice}>1 year $39.99</text>
+        <text x="220" y="246" className={styles.cardNote}>Open every day for a year</text>
+      </svg>
+    </a>
   );
 }
 
