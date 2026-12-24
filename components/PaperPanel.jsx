@@ -1033,7 +1033,7 @@ export default function PaperPanel() {
       <div
         className="paper-resize-handle"
         onPointerDown={handleResizeStart}
-        aria-label="Redimensionner"
+        aria-label="Resize"
         role="button"
       />
 

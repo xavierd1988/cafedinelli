@@ -8,6 +8,7 @@ import {
 } from "../../../lib/mikeThreadStore.js";
 import { getLatestNewsletter } from "../../../lib/newsletterStore.js";
 import { invalidateCafeState } from "../../../lib/stateStore.js";
+import { isOwner } from "../../../lib/ownerAccess.js";
 
 const MIKE_SYSTEM = `You are Mike, the bartender at Dinelli's Café.
 
@@ -147,7 +148,8 @@ async function handlePOST(request) {
     q === "notif on" ||
     q === "on";
 
-  if (isMuteCmd || isUnmuteCmd) {
+  // Only for the owner: from anyone else it is a normal message to Mike.
+  if ((isMuteCmd || isUnmuteCmd) && isOwner(request)) {
     try {
       const { getRedis } = await import("../../../lib/redis.js");
       const redis = getRedis();

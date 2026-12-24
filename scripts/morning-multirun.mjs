@@ -40,7 +40,10 @@ async function fetchJson(url, { timeout = 90_000 } = {}) {
   const ctrl = new AbortController();
   const t = setTimeout(() => ctrl.abort(), timeout);
   try {
-    const res = await fetch(url, { signal: ctrl.signal });
+    const res = await fetch(url, {
+      signal: ctrl.signal,
+      headers: process.env.CRON_SECRET ? { Authorization: `Bearer ${process.env.CRON_SECRET}` } : {}
+    });
     const text = await res.text();
     let body;
     try { body = JSON.parse(text); } catch { body = { _raw: text }; }

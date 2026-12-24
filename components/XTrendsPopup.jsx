@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import TopicFallback from "./TopicFallback.jsx";
 
 // =============================================================================
 // X TRENDS POPUP — affiche 5 tweets scrapés sur "eye" pour un keyword X
@@ -8,8 +9,8 @@ import { useEffect, useState } from "react";
 // Source : /api/x-tweets?q=KEYWORD qui lit le store Redis alimenté par
 // scrape_x.py (Playwright + compte loggué) sur "eye" chaque matin.
 //
-// Si rien dans le cache (premier jour, scrape échoué) → fallback : bouton
-// direct vers x.com/search.
+// Nothing collected → TopicFallback shows Google News stories on the topic,
+// and the button at the bottom opens x.com/search.
 // =============================================================================
 
 function timeAgo(iso) {
@@ -42,13 +43,11 @@ function relGeneratedAt(ts) {
 export default function XTrendsPopup({ trend, onClose }) {
   const [items, setItems] = useState(null);
   const [meta, setMeta] = useState({ generatedAt: null, stale: false });
-  const [err, setErr] = useState(null);
   const directSearchUrl = `https://x.com/search?q=${encodeURIComponent(trend)}&src=typed_query&f=live`;
 
   useEffect(() => {
     let cancelled = false;
     setItems(null);
-    setErr(null);
     fetch(`/api/x-tweets?q=${encodeURIComponent(trend)}`)
       .then((r) => r.json())
       .then((d) => {
@@ -56,9 +55,8 @@ export default function XTrendsPopup({ trend, onClose }) {
         setItems(Array.isArray(d?.items) ? d.items : []);
         setMeta({ generatedAt: d?.generatedAt || null, stale: !!d?.stale });
       })
-      .catch((e) => {
+      .catch(() => {
         if (cancelled) return;
-        setErr(e?.message || "network");
         setItems([]);
       });
     return () => { cancelled = true; };
@@ -87,7 +85,7 @@ export default function XTrendsPopup({ trend, onClose }) {
           <div className="xtp-logo" aria-hidden="true">𝕏</div>
           <div className="xtp-trend-info">
             <div className="xtp-trend-label">
-              Latest posts
+              {items?.length === 0 ? "Trending on X" : "Latest posts"}
               {meta.generatedAt && (
                 <span className="xtp-freshness">
                   · scraped {relGeneratedAt(meta.generatedAt)}
@@ -106,29 +104,11 @@ export default function XTrendsPopup({ trend, onClose }) {
 
         <div className="xtp-body">
           {items === null && (
-            <div className="xtp-state">Loading tweets…</div>
+            <div className="xtp-state">Loading posts…</div>
           )}
 
           {items !== null && items.length === 0 && (
-            <div className="xtp-state">
-              <p>
-                No tweets cached yet for this trend.
-                <br/>
-                <span style={{ opacity: 0.6, fontSize: 12 }}>
-                  {err
-                    ? "(network error)"
-                    : "Today's scrape may not have run yet — try the live link below."}
-                </span>
-              </p>
-              <a
-                className="xtp-open-x"
-                href={directSearchUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Open recent tweets on X →
-              </a>
-            </div>
+            <div style={{ padding: "14px 16px" }}><TopicFallback topic={trend} kind="news" /></div>
           )}
 
           {items && items.length > 0 && items.map((t, i) => (

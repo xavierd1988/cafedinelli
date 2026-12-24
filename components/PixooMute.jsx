@@ -23,8 +23,8 @@ export default function PixooMute() {
     e.stopPropagation();
     setCatSide(SIDES[Math.floor(Math.random() * SIDES.length)]);
     fetch("/api/pixoo", { method: "POST" })
-      .then((r) => r.json())
-      .then((d) => setMuted(!!d.muted))
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (d) setMuted(!!d.muted); })
       .catch(() => {});
   }
 

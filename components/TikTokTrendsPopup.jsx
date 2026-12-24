@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import TopicFallback from "./TopicFallback.jsx";
 
 // =============================================================================
 // TIKTOK TRENDS POPUP — 3 dernières vidéos scrapées par eye pour un keyword
@@ -16,13 +17,11 @@ import { useEffect, useState } from "react";
 export default function TikTokTrendsPopup({ trend, onClose }) {
   const [items, setItems] = useState(null);
   const [stale, setStale] = useState(false);
-  const [err, setErr] = useState(null);
   const directSearchUrl = `https://www.tiktok.com/search?q=${encodeURIComponent(trend)}`;
 
   useEffect(() => {
     let cancelled = false;
     setItems(null);
-    setErr(null);
     fetch(`/api/tiktok-videos?q=${encodeURIComponent(trend)}`)
       .then((r) => r.json())
       .then((d) => {
@@ -30,9 +29,8 @@ export default function TikTokTrendsPopup({ trend, onClose }) {
         setItems(Array.isArray(d?.items) ? d.items : []);
         setStale(!!d?.stale);
       })
-      .catch((e) => {
+      .catch(() => {
         if (cancelled) return;
-        setErr(e?.message || "network");
         setItems([]);
       });
     return () => { cancelled = true; };
@@ -65,7 +63,7 @@ export default function TikTokTrendsPopup({ trend, onClose }) {
           </div>
           <div className="ttp-trend-info">
             <div className="ttp-trend-label">
-              Latest videos {stale && <span style={{ color: "#f4b942" }}>· stale</span>}
+              {items?.length === 0 ? "Trending on TikTok" : "Latest videos"} {stale && <span style={{ color: "#f4b942" }}>· stale</span>}
             </div>
             <div className="ttp-trend-name">{trend}</div>
           </div>
@@ -82,19 +80,7 @@ export default function TikTokTrendsPopup({ trend, onClose }) {
             <div className="ttp-state">Loading TikTok…</div>
           )}
           {items !== null && items.length === 0 && (
-            <div className="ttp-state">
-              <p>No videos cached yet.<br/><span style={{ opacity: 0.6, fontSize: 12 }}>
-                ({err ? "fetch failed" : "scrape might not have run today"})
-              </span></p>
-              <a
-                className="ttp-open-tt"
-                href={directSearchUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                Open on TikTok →
-              </a>
-            </div>
+            <TopicFallback topic={trend} kind="video" />
           )}
           {items && items.length > 0 && (
             <div className="ttp-grid">

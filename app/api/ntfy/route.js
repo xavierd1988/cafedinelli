@@ -1,6 +1,7 @@
 import { withStorageErrors, throwIfPersistentStorage } from "../../../lib/storagePolicy.js";
 import { getRedis } from "../../../lib/redis.js";
 import { invalidateCafeState } from "../../../lib/stateStore.js";
+import { ownerRejection } from "../../../lib/ownerAccess.js";
 
 // Mute des notifications ntfy.sh (push iPhone) pour les messages et
 // nouveaux online. Stocké en Redis, lu par le dashboard pixoo-dashboard
@@ -26,6 +27,8 @@ async function handleGET() {
 }
 
 async function handlePOST(request) {
+  const rejected = ownerRejection(request);
+  if (rejected) return rejected;
   try {
     const url = new URL(request.url);
     // ?set=1 → force mute ON, ?set=0 → force mute OFF.

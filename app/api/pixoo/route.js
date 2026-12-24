@@ -1,6 +1,7 @@
 import { withStorageErrors, throwIfPersistentStorage } from "../../../lib/storagePolicy.js";
 import { getRedis } from "../../../lib/redis.js";
 import { invalidateCafeState } from "../../../lib/stateStore.js";
+import { ownerRejection } from "../../../lib/ownerAccess.js";
 
 const KEY = "cafe:pixoo:muted";
 
@@ -17,7 +18,9 @@ async function handleGET() {
   return Response.json({ muted: isMuted(val) });
 }
 
-async function handlePOST() {
+async function handlePOST(request) {
+  const rejected = ownerRejection(request);
+  if (rejected) return rejected;
   const redis = getRedis();
   const val = await redis.get(KEY);
   const nextMuted = !isMuted(val);

@@ -23,6 +23,7 @@ import { withStorageErrors } from "../../../../lib/storagePolicy.js";
 // =============================================================================
 
 import { getCachedDailyProducts, saveDailyProducts } from "../../../../lib/dailyProductsStore.js";
+import { cronRejection } from "../../../../lib/ownerAccess.js";
 
 // 5min = beaucoup pour un scrape Amazon respectueux du quota. La logique
 // passe en séquentiel + 5s entre les requêtes (cf. SCRAPE_DELAY_MS) →
@@ -132,6 +133,8 @@ async function scrapeAmazonForImage(product) {
 }
 
 async function handleGET(request) {
+  const rejected = cronRejection(request);
+  if (rejected) return rejected;
   const url = new URL(request.url);
   const dry = url.searchParams.get("dry") === "1";
   const all = url.searchParams.get("all") === "1";

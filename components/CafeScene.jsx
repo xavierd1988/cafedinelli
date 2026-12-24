@@ -828,6 +828,10 @@ function CashRegister() {
   const [keypadOpen, setKeypadOpen] = useState(false);
   const [keypadValue, setKeypadValue] = useState("");
   const [feedback, setFeedback] = useState(null); // null | "ok" | "reject"
+  // Owner check: the till asks for the six digits sent to the owner's Telegram,
+  // then does what was typed first.
+  const [askCode, setAskCode] = useState(false);
+  const waitingRef = useRef(null);
   const downRef = useRef(null);
   const inputRef = useRef(null);
   const closeTimerRef = useRef(null);
@@ -863,15 +867,62 @@ function CashRegister() {
         setKeypadOpen(false);
         setFeedback(null);
         setKeypadValue("");
-      }, 6000);
+        setAskCode(false);
+        waitingRef.current = null;
+      }, askCode ? 180000 : 6000);
     }
     return () => clearTimeout(closeTimerRef.current);
-  }, [keypadOpen]);
+  }, [keypadOpen, askCode]);
+
+  const postJson = (url, body) => fetch(url, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body || {})
+  });
+
+  function finishKeypad(result) {
+    setFeedback(result);
+    setAskCode(false);
+    waitingRef.current = null;
+    setKeypadOpen(false);
+    clearTimeout(closeTimerRef.current);
+    closeTimerRef.current = setTimeout(() => setFeedback(null), 1500);
+  }
+
+  async function runCommand(command) {
+    try {
+      const response = await postJson(command.url, command.body);
+      if (response.status !== 403) return finishKeypad(response.ok ? "ok" : "reject");
+      const sent = await postJson("/api/owner");
+      if (!sent.ok) return finishKeypad("reject");
+      waitingRef.current = command;
+      setAskCode(true);
+    } catch {
+      finishKeypad("reject");
+    }
+  }
+
+  async function submitCode(code) {
+    try {
+      const response = await postJson("/api/owner", { code });
+      if (!response.ok) return finishKeypad("reject");
+      const command = waitingRef.current;
+      const done = await postJson(command.url, command.body);
+      finishKeypad(done.ok ? "ok" : "reject");
+    } catch {
+      finishKeypad("reject");
+    }
+  }
 
   function submitKeypad(e) {
     e?.preventDefault();
     e?.stopPropagation();
     const v = keypadValue.trim();
+    if (askCode) {
+      setKeypadValue("");
+      if (v.length === 6) submitCode(v);
+      return;
+    }
     // "7" → toggle edit mode (signature historique).
     if (v === "7") {
       setEditMode(!getEditMode());
@@ -881,11 +932,9 @@ function CashRegister() {
     // "000" → unmute (force OFF). Symétrie volontaire avec Mike.
     else if (v === "00" || v === "000") {
       const setVal = v === "00" ? "1" : "0";
-      fetch(`/api/ntfy?set=${setVal}`, { method: "POST" })
-        .then((r) => r.json())
-        .then((d) => setFeedback(d?.error ? "reject" : "ok"))
-        .catch(() => setFeedback("reject"));
-      setFeedback("ok");
+      setKeypadValue("");
+      runCommand({ url: `/api/ntfy?set=${setVal}` });
+      return;
     }
     // 10, 20, 30, … 100 → set brightness Pixoo. On accepte tout entier
     // 0-100, mais on encourage les multiples de 10 (UX caisse simple).
@@ -893,16 +942,9 @@ function CashRegister() {
     else if (/^\d+$/.test(v)) {
       const num = parseInt(v, 10);
       if (num >= 0 && num <= 100) {
-        fetch("/api/pixoo/brightness", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ level: num })
-        })
-          .then((r) => setFeedback(r.ok ? "ok" : "reject"))
-          .catch(() => setFeedback("reject"));
-        // Optimiste : on affiche "ok" tout de suite. Le fetch corrige
-        // si erreur (~200ms), sinon UX feeling instant.
-        setFeedback("ok");
+        setKeypadValue("");
+        runCommand({ url: "/api/pixoo/brightness", body: { level: num } });
+        return;
       } else {
         setFeedback("reject");
       }
@@ -923,6 +965,8 @@ function CashRegister() {
     setKeypadOpen(false);
     setFeedback(null);
     setKeypadValue("");
+    setAskCode(false);
+    waitingRef.current = null;
   }
 
   return (
@@ -961,14 +1005,15 @@ function CashRegister() {
                 autoCorrect="off"
                 spellCheck={false}
                 value={keypadValue}
-                onChange={(e) => setKeypadValue(e.target.value.replace(/\D/g, "").slice(0, 3))}
+                onChange={(e) => setKeypadValue(e.target.value.replace(/\D/g, "").slice(0, askCode ? 6 : 3))}
                 onKeyDown={(e) => {
                   if (e.key === "Escape") closeKeypad(e);
                   e.stopPropagation();
                 }}
                 onPointerDown={(e) => e.stopPropagation()}
-                placeholder="—"
-                maxLength={3}
+                placeholder={askCode ? "CODE" : "—"}
+                aria-label={askCode ? "Six-digit code sent to Telegram" : "Cash register keypad"}
+                maxLength={askCode ? 6 : 3}
               />
             </form>
           ) : (
@@ -1387,7 +1432,11 @@ function PixooMuteCat() {
     pendingRef.current = true;
     setMuted((prev) => !prev);
     fetch("/api/pixoo", { method: "POST" })
-      .then((r) => r.json())
+      .then((r) => {
+        // Only the owner's browser may switch the screen (see lib/ownerAccess.js).
+        if (!r.ok) throw new Error("not allowed");
+        return r.json();
+      })
       .then((d) => {
         setMuted(!!d.muted);
         setTimeout(() => { pendingRef.current = false; }, 2000);

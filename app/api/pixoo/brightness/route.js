@@ -1,6 +1,7 @@
 import { withStorageErrors, throwIfPersistentStorage } from "../../../../lib/storagePolicy.js";
 import { getRedis } from "../../../../lib/redis.js";
 import { invalidateCafeState } from "../../../../lib/stateStore.js";
+import { ownerRejection } from "../../../../lib/ownerAccess.js";
 
 // Niveau brightness Pixoo (0-100). Stocké dans Redis pour persister entre
 // reload de l'app et lectures par le dashboard Pixoo via SSE.
@@ -29,6 +30,8 @@ async function handleGET() {
 }
 
 async function handlePOST(request) {
+  const rejected = ownerRejection(request);
+  if (rejected) return rejected;
   let body;
   try {
     body = await request.json();

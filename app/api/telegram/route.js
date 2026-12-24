@@ -4,8 +4,11 @@ import { withStorageErrors, throwIfPersistentStorage } from "../../../lib/storag
 import { telegramPush } from "../../../lib/telegramPush.js";
 import { notifyNewOnline } from "../../../lib/onlineNotifier.js";
 import { getRedis } from "../../../lib/redis.js";
+import { cronRejection } from "../../../lib/ownerAccess.js";
 
 async function handleGET(request) {
+  const rejected = cronRejection(request);
+  if (rejected) return rejected;
   const url = new URL(request.url);
   const mode = url.searchParams.get("mode") || "simple";
   const startedAt = Date.now();

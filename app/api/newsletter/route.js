@@ -10,8 +10,14 @@ function extractBody(html) {
   return match ? match[1] : html;
 }
 
+// The daily collection writes this note in both languages; the site is in English.
+function englishOnly(newsletter) {
+  if (typeof newsletter?.html !== "string") return newsletter;
+  return { ...newsletter, html: newsletter.html.replace(/\s*\(Données indisponibles lors de cette collecte\)/g, "") };
+}
+
 async function handleGET() {
-  const newsletter = await getLatestNewsletter();
+  const newsletter = englishOnly(await getLatestNewsletter());
   return Response.json({ newsletter });
 }
 

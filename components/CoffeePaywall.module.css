@@ -260,6 +260,8 @@
   font: 600 13px/1 Inter, system-ui, -apple-system, sans-serif;
   cursor: pointer;
 }
+/* Phones: above the chat bar, level with the "Chat safety" button. */
+@media (max-width: 767px) { .keyChip { bottom: calc(env(safe-area-inset-bottom, 0px) + 66px); } }
 
 .keyLong { font-size: 28px; letter-spacing: 2px; }
 

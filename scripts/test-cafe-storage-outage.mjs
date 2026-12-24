@@ -6,7 +6,8 @@ import {closeSupabaseStore} from '../lib/supabaseStore.js';
 import {isStorageUnavailableError,requiresPersistentStorage} from '../lib/storagePolicy.js';
 
 const keys=['NODE_ENV','CAFE_STORAGE_BACKEND','CAFE_DATABASE_URL','CAFE_DATABASE_CA','NTFY_TOPIC','TELEGRAM_BOT_TOKEN','TELEGRAM_CHAT_ID','NEWSLETTER_SECRET','CRON_SECRET','UPSTASH_REDIS_REST_URL','UPSTASH_REDIS_REST_TOKEN'];
-const request=(path,method='GET',body)=>new Request('https://local.example.invalid'+path,{method,headers:{'Content-Type':'application/json','x-forwarded-for':'198.51.100.'+request.next++,'x-newsletter-secret':'local-outage-auth',Authorization:'Bearer local-outage-auth'},...(body===undefined?{}:{body:JSON.stringify(body)})});request.next=1;
+const {ownerCookieValue}=await import('../lib/ownerAccess.js');
+const request=(path,method='GET',body)=>new Request('https://local.example.invalid'+path,{method,headers:{'Content-Type':'application/json','x-forwarded-for':'198.51.100.'+request.next++,'x-newsletter-secret':'local-outage-auth',Authorization:'Bearer local-outage-auth',cookie:'cafe_owner='+ownerCookieValue('local-outage-auth')},...(body===undefined?{}:{body:JSON.stringify(body)})});request.next=1;
 const route=name=>import('../app/api/'+name+'/route.js');
 
 test('canonical storage outages reject persistent stores and API writes instead of returning fake success',async t=>withLocalPostgres(async({runtimeConnectionString,query})=>{
@@ -48,7 +49,7 @@ test('canonical storage outages reject persistent stores and API writes instead 
    const cases=[
     ['seats','GET','?silent=1'],['seats','POST','',{id:1,sessionId:'outage-session',message:'Must persist'}],['seats','DELETE',''],
     ['secret-room','GET',''],['secret-room','POST','',{seatId:'secret-1',sessionId:'outage-session',message:'Must persist'}],['secret-room','DELETE',''],
-    ['eye-thread','GET',''],['eye-thread','POST','',{question:'the eye'}],['eye-thread','DELETE',''],['mike-thread','GET',''],['mike-thread','POST','',{question:'mute'}],['mike-thread','DELETE',''],
+    ['eye-thread','GET',''],['eye-thread','POST','',{question:'the eye'}],['eye-thread','DELETE',''],['mike-thread','GET',''],['mike-thread','POST','',{question:'mute',aiConsent:'groq-v1'}],['mike-thread','DELETE',''],
     ['nickname','GET',''],['nickname','POST','',{nickname:'Must persist'}],['taxi','GET',''],['taxi','POST',''],['pixoo','GET',''],['pixoo','POST',''],['pixoo/brightness','GET',''],['pixoo/brightness','POST','',{level:50}],['ntfy','GET',''],['ntfy','POST',''],
     ['products','GET',''],['x-tweets','GET','?q=fixture'],['tiktok-videos','GET','?q=fixture'],['youtube-search','GET','?q=fixture'],['google-news','GET','?q=fixture'],['product-image','GET','?q=fixture'],['presence/peers','GET',''],
     ['newsletter','GET',''],['newsletter','POST','',{html:'<p>Must persist</p>'}],['newsletter-widget','GET',''],['news-trial','GET',''],['google-trends','GET','?area=us'],['cafe-news','GET','?area=us&category=tech'],['stream','GET','?silent=1'],['visitor','POST','',{sid:'outage-session'}],['telegram','GET','?mode=online'],['telegram','GET',''],['cron/generate-products','GET','?force=1'],['cron/rescrape-only','GET','']

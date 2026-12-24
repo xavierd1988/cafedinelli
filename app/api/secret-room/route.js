@@ -71,7 +71,7 @@ async function handlePOST(request) {
     if (sessionSeat && sessionSeat.seatId !== seatId) {
       return Response.json({
         error: "already_seated",
-        message: `Tu es déjà au salon (siège ${sessionSeat.seatId}). Ouvre un nouvel onglet pour changer.`,
+        message: `You are already in the lounge (seat ${sessionSeat.seatId}). Open a new tab to change seats.`,
         seatId: sessionSeat.seatId
       }, { status: 409 });
     }
