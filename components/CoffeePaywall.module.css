@@ -144,22 +144,10 @@
   text-decoration: none;
 }
 
-.apple {
+.wallet {
   background: #000;
   color: #fff;
   border: 1px solid rgba(255, 255, 255, 0.35);
-}
-
-.stripe {
-  background: #635bff;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  color: #fff;
-}
-
-.stripeWord {
-  font-size: 27px;
-  font-weight: 800;
-  letter-spacing: -0.5px;
 }
 
 .fine {
@@ -309,7 +297,6 @@
 }
 .row .buttons { gap: 10px; }
 .row .pay { font-size: 19px; white-space: nowrap; }
-.row .stripeWord { font-size: 23px; }
 
 @media (min-width: 1000px) and (min-height: 600px) {
   .desk { --bill: 900px; }
@@ -343,7 +330,6 @@
   .mike { align-self: flex-start; margin-left: 10%; }
   .bubble { max-width: min(330px, calc(100vw - 112px)); }
   .pay { font-size: 19px; white-space: nowrap; }
-  .stripeWord { font-size: 22px; }
 }
 
 /* The chat with Mike, like a thread in Messages. */
