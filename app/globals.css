@@ -8667,18 +8667,30 @@ html[data-app-line="wide"] .m-duo-menu { margin-left: auto; width: 30px; height:
   z-index: -1;
   border-radius: 12px;
   box-shadow:
-    0 0 10px rgba(92, 255, 138, 0.75),
-    0 0 26px rgba(92, 255, 138, 0.45);
+    0 0 12px 1px rgba(92, 255, 138, 0.95),
+    0 0 34px 4px rgba(92, 255, 138, 0.6);
   pointer-events: none;
-  animation: shelf-regulars-neon 2.2s ease-in-out infinite;
+  animation: shelf-regulars-neon 1.5s ease-in-out infinite;
+}
+/* The plate itself lights up with the glow; the word stays steady. */
+.shelf-total-label::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 8px;
+  background: linear-gradient(180deg, rgba(92, 235, 144, 0.26), rgba(38, 190, 96, 0.42));
+  pointer-events: none;
+  animation: shelf-regulars-neon 1.5s ease-in-out infinite;
 }
 
 @keyframes shelf-regulars-neon {
-  0%, 100% { opacity: 0.95; }
-  50%      { opacity: 0.2; }
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.05; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .shelf-total-label::before { animation: none; opacity: 0.6; }
+  .shelf-total-label::before,
+  .shelf-total-label::after { animation: none; opacity: 0.6; }
 }
 
 /* Compteur "online" — visiteurs actifs sur le site dans les 15 dernières
