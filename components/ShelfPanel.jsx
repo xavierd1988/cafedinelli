@@ -9,7 +9,7 @@ import PersonaSettings from "./PersonaSettings.jsx";
 // To Go Counter — bloc principal du visiteur :
 //   - Nickname éditable ("my name is …")
 //   - Engrenage de réglage persona (gender + wardrobe)
-//   - Compteurs : regulars cumulés + online en temps réel
+//   - Compteurs : regulars cumulés + visiteurs des 7 derniers jours
 export default function ShelfPanel() {
   const init = getModulePosition("ShelfPanel");
   const ds = useDragScale({
@@ -49,13 +49,13 @@ export default function ShelfPanel() {
 
   // Compteurs partagés (Redis via /api/seats poll).
   const [total, setTotal] = useState(0);
-  const [online, setOnline] = useState(0);
+  const [recent, setRecent] = useState(null);
 
   useEffect(() => {
     function handler(e) {
       const r = e.detail?.regulars;
       if (r && typeof r.total === "number") setTotal(r.total);
-      if (typeof e.detail?.online === "number") setOnline(e.detail.online);
+      if (typeof e.detail?.recent === "number") setRecent(e.detail.recent);
     }
     window.addEventListener("seats-remote-update", handler);
     return () => window.removeEventListener("seats-remote-update", handler);
@@ -93,10 +93,10 @@ export default function ShelfPanel() {
           <span className="shelf-total-num">{total}</span>
           <span className="shelf-total-label">regulars</span>
         </div>
-        <div className="shelf-online">
+        <div className="shelf-online" title="Visitors over the last 7 days, each counted once a day">
           <span className="shelf-online-dot" aria-hidden="true" />
-          <span className="shelf-online-num">{online}</span>
-          <span className="shelf-online-label">online</span>
+          <span className="shelf-online-num">{recent ?? "–"}</span>
+          <span className="shelf-online-label">online <br />recently</span>
         </div>
       </div>
 

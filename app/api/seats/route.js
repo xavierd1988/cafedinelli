@@ -5,6 +5,7 @@ import { recordRegular, getRegulars } from "../../../lib/regularsStore.js";
 import { getMikeThread } from "../../../lib/mikeThreadStore.js";
 import { getEyeThread } from "../../../lib/eyeThreadStore.js";
 import { recordPresence, getOnlineCount, extractIp } from "../../../lib/presenceStore.js";
+import { getRecentVisitors } from "../../../lib/recentVisitors.js";
 import { getSecretRoomSeats } from "../../../lib/secretRoomStore.js";
 import { invalidateCafeState, refreshCafeState } from "../../../lib/stateStore.js";
 import { getRedis } from "../../../lib/redis.js";
@@ -53,7 +54,7 @@ async function handleGET(request) {
   // d'un getRedis().get() inline (taxi).
   const db = getRedis();
   const safe = (p, fallback = null) => p.then((v) => v).catch((error) => { throwIfPersistentStorage(error); return fallback; });
-  const [seats, regulars, mikeRaw, eyeRaw, taxiRaw, online, secretRoom, pixooMutedRaw] = await Promise.all([
+  const [seats, regulars, mikeRaw, eyeRaw, taxiRaw, online, secretRoom, pixooMutedRaw, recent] = await Promise.all([
     safe(getActiveSeats(), []),
     safe(getRegulars(), { total: 0, recent: [] }),
     safe(getMikeThread(), null),
@@ -61,7 +62,8 @@ async function handleGET(request) {
     safe(db.get("cafe:taxi:summonedAt"), null),
     safe(getOnlineCount(), 1),
     safe(getSecretRoomSeats(), []),
-    safe(db.get("cafe:pixoo:muted"), 0)
+    safe(db.get("cafe:pixoo:muted"), 0),
+    safe(getRecentVisitors(), null)
   ]);
   let mike = null;
   if (mikeRaw) {
@@ -78,7 +80,7 @@ async function handleGET(request) {
   const taxiTs = taxiRaw ? Number(taxiRaw) : null;
   const taxi = Number.isFinite(taxiTs) ? { summonedAt: taxiTs } : null;
   const pixooMuted = pixooMutedRaw === 1 || pixooMutedRaw === true || pixooMutedRaw === "1";
-  return Response.json({ seats, regulars, mike, eye, taxi, online, secretRoom, pixooMuted });
+  return Response.json({ seats, regulars, mike, eye, taxi, online, recent, secretRoom, pixooMuted });
 }
 
 async function handlePOST(request) {

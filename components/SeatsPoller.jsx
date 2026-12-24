@@ -59,6 +59,7 @@ function dispatchPayload(data) {
     eye: data.eye && typeof data.eye === "object" ? data.eye : null,
     taxi: data.taxi && typeof data.taxi === "object" ? data.taxi : null,
     online: typeof data.online === "number" ? data.online : 0,
+    recent: typeof data.recent === "number" ? data.recent : null,
     secretRoom: Array.isArray(data.secretRoom) ? data.secretRoom : [],
     pixooMuted: typeof data.pixooMuted === "boolean" ? data.pixooMuted : false
   };
