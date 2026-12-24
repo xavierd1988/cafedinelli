@@ -107,6 +107,7 @@ export function CommunitySafetyProvider({ children }) {
           <button type="button" aria-label="Close chat safety" onClick={() => { safetyRef.current?.close(); setReporting(null); }}>Close</button>
         </div>
         <p>Report an abusive message to the café team, or block its author to hide their messages on this device.</p>
+        <p className={styles.note}>At the bar, a green dot marks a real visitor. Sal, Dot, Gus, Nina and Leo are café characters.</p>
         <p className={styles.note}>Chat is public. Please avoid sharing personal information. <a href="/support">Support</a> · <a href="/privacy">Privacy</a></p>
         {status && <p role="status" className={styles.status}>{status}</p>}
         {reporting ? (

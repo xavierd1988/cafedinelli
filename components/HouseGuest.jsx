@@ -66,14 +66,13 @@ export default function HouseGuest({ guest, seatRef, bubbleHost, shape }) {
     <>
       {showBubble && createPortal(
         <span ref={bubbleRef} className={`speech-bubble house-bubble bubble-shape-${shape}${isLatest ? " is-latest-bubble" : ""}`}>
-          <em>{name} <small>{HOUSE_LABEL}</small></em>
+          <em>{name}</em>
           <span>{message}</span>
         </span>, bubbleHost)}
       <span
         className={`seat-person is-remote-occupied house-person${leaving ? " is-leaving" : ""}${isLatest ? " is-talking" : ""} persona-${p.gender} wig-${p.gender}-${p.wig} jacket-${p.gender}-${p.jacket} pants-${p.gender}-${p.pants} shoes-${p.gender}-${p.shoes}`}
         role="img"
         aria-label={`${name}, ${HOUSE_LABEL}`}
-        title={`${name}, ${HOUSE_LABEL}`}
       >
         <span className="person-wig" />
         <span className="person-head" />

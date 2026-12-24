@@ -449,7 +449,8 @@ export default function Seat({ seat }) {
         />
       ) : activeMessage ? (
         <>
-          {activeNickname && <em>{activeNickname}</em>}
+          {/* Diode verte : une vraie personne, pas un personnage du café. */}
+          <em><span className="real-visitor-dot" role="img" aria-label="Real visitor" title="Real visitor" />{activeNickname}</em>
           <span>{activeMessage}</span>
         </>
       ) : (

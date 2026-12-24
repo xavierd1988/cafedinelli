@@ -9093,7 +9093,17 @@ html[data-app-line="wide"] .m-duo-menu { margin-left: auto; width: 30px; height:
   70%      { rotate: 2.5deg; }
 }
 .speech-bubble.house-bubble { width: max-content; min-height: 0; pointer-events: none; font-size: 15px; }
-.speech-bubble.house-bubble small { font-size: 9px; font-weight: 500; letter-spacing: 0.2px; text-transform: none; opacity: 0.8; }
+/* Vraie personne : diode verte devant le nom. */
+.real-visitor-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  margin-right: 5px;
+  border-radius: 50%;
+  background: #22c55e;
+  box-shadow: 0 0 6px rgba(34, 197, 94, 0.9);
+  vertical-align: -0.5px;
+}
 @media (prefers-reduced-motion: reduce) {
   .house-person, .house-person.is-talking, .house-person.is-leaving { animation: none; }
 }
