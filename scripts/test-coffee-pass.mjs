@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { CREATOR_COOKIE } from "../lib/creatorLinks.js";
 import {
   AD_COFFEE_COOKIE, adCoffeeDue, cafeDay, coffeeConfig, coffeePassSecondsLeft, createCoffeePass, fetchCheckoutSession, freeLookState, isPaidCoffeeSession, paidPlan, coffeePassEndingAt,
@@ -62,16 +63,18 @@ assert.equal(calls, 1);
 
 // The free look counts from the first visit of the day; a reload does not reset it.
 const first = freeLookState(null, secret, noon);
-assert.equal(first.secondsLeft, 20);
+assert.equal(first.secondsLeft, 120);
+assert.match(readFileSync(new URL("../components/CoffeePaywall.jsx", import.meta.url), "utf8"), /FREE_LOOK_MS = 120_000;/, "the browser counts the same time as the server");
 assert.ok(first.cookie);
 const later = freeLookState(first.cookie, secret, new Date(noon.getTime() + 10_000));
-assert.equal(later.secondsLeft, 10);
+assert.equal(later.secondsLeft, 110);
 assert.equal(later.cookie, null, "the start time is kept, not renewed");
-assert.equal(freeLookState(first.cookie, secret, new Date(noon.getTime() + 60_000)).secondsLeft, 0);
+assert.equal(freeLookState(first.cookie, secret, new Date(noon.getTime() + 60_000)).secondsLeft, 60);
+assert.equal(freeLookState(first.cookie, secret, new Date(noon.getTime() + 120_000)).secondsLeft, 0);
 // A forged or yesterday's cookie starts a fresh count, and is replaced.
 assert.equal(freeLookState(first.cookie.replace(/^\d+/, String(noon.getTime() + 3_600_000)), secret, new Date(noon.getTime() + 3_600_000)).cookie !== null, true);
 assert.equal(freeLookState(first.cookie, "sk_test_" + "y".repeat(40), noon).cookie !== null, true);
-assert.equal(freeLookState(first.cookie, secret, nextDay).secondsLeft, 20);
+assert.equal(freeLookState(first.cookie, secret, nextDay).secondsLeft, 120);
 
 // The amount paid says what opens: 12 hours, a month or a year.
 const DAY = 86_400_000;
