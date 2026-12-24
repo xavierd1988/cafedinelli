@@ -8631,25 +8631,26 @@ html[data-app-line="wide"] .m-duo-menu { margin-left: auto; width: 30px; height:
   border-bottom: none;
 }
 
-/* The regulars count and its word are both green and steady
-   (owner 2026-12-24: no blinking). Same green as the online dot. */
+/* Regulars: the original cream and pink (owner 2026-12-24), with the
+   words in a plain bold font: the pixel font blurs at the panel's small size. */
 .shelf-total-num {
   font-family: "VT323", monospace;
   font-size: 88px;
-  color: #5cff8a;
+  color: #ffe4ad;
   line-height: 1;
   text-shadow:
-    0 0 12px rgba(92, 255, 138, 0.55),
-    0 0 24px rgba(92, 255, 138, 0.3);
+    0 0 10px rgba(255, 184, 74, 0.5),
+    0 0 20px rgba(255, 138, 50, 0.3);
 }
 
 .shelf-total-label {
-  color: #5cff8a;
-  font-family: "VT323", monospace;
-  font-size: 28px;
-  letter-spacing: 3px;
+  color: #ffa3c1;
+  font-family: Inter, "Helvetica Neue", Arial, sans-serif;
+  font-size: 25px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 1.5px;
   text-transform: uppercase;
-  text-shadow: 0 0 8px rgba(92, 255, 138, 0.5);
 }
 
 /* Compteur "online recently" — visiteurs réels des 7 derniers jours
@@ -8690,14 +8691,14 @@ html[data-app-line="wide"] .m-duo-menu { margin-left: auto; width: 30px; height:
 }
 
 .shelf-online-label {
-  color: #ff8db1;
-  font-family: "VT323", monospace;
-  font-size: 24px;
-  line-height: 0.9;
-  letter-spacing: 3px;
+  color: #ffa3c1;
+  font-family: Inter, "Helvetica Neue", Arial, sans-serif;
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1.1;
+  letter-spacing: 1px;
   text-align: center;
   text-transform: uppercase;
-  text-shadow: 0 0 5px rgba(255, 141, 177, 0.4);
 }
 
 /* Resize handle (au hover du panneau) */
