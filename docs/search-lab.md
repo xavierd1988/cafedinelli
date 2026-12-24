@@ -1,4 +1,4 @@
-# Search lab (test)
+# Search lab
 
 Shown only while the latest published collection is less than 48 hours old
 (`isSearchLabFresh`); when collections stop, both boxes leave the page.
@@ -73,16 +73,17 @@ for a new word can itself mean very early).
 
 | Setting | Value |
 | --- | --- |
-| `SEARCH_LAB_MODE` | `off` since 2026-12-09 2:24 PM (owner stopped the test after the 0:27 AM and 7 AM collections; the 4 PM and 7 PM ones did not run). The last data stays on the page. |
-| `SEARCH_LAB_TEST_ENDS` | `2026-12-10`: first New York day without collection (owner asked for a 1-day test: the 4 collections of 2026-12-09) |
+| `SEARCH_LAB_MODE` | `scheduled` since 2026-12-23 (owner restarted it, about $1 a day); it was `off` from 2026-12-09 |
+| `SEARCH_LAB_TEST_ENDS` | used in `test` mode only |
 | Slots | 7, 16, 19 h New York; a slot missed by more than 2 hours is skipped |
-| Cap | 4 collections per New York day (3 slots) |
-| `SEARCH_LAB_EXTRA_RUN` | `2026-12-09-now`: one extra collection outside the slots, on the first cron call after the deployment that carries it (owner's request, 2026-12-09 00:15); once per id, not counted in the cap |
+| Cap | 3 collections per New York day, and $32 over 30 days (then it pauses until older collections leave that window) |
+| `SEARCH_LAB_EXTRA_RUN` | `null`: none. An id allows one extra collection outside the slots, once |
 
 Safeguards: a lock against overlapping calls; one claim per slot; a refused
 attempt (wrong keys, no funds) creates nothing and waits for the next
-deployment; a collection reported above $1, or a total above $15, stops
-everything (`cafe:search-lab:v1:halted`) until the key is removed.
+deployment; a collection reported above $1 stops
+everything (`cafe:search-lab:v1:halted`) until the key is removed. When the previous collection is more than 48 hours
+old, a new baseline starts, so nothing is marked New against old data.
 
 `/api/search-lab?status=1`: mode, current collection, total spent, history.
 `/api/search-lab?view=questions` and `?view=emerging`: what the website shows.
@@ -91,11 +92,9 @@ everything (`cafe:search-lab:v1:halted`) until the key is removed.
 
 Published Standard-queue prices (December 2026): autocomplete $0.0006 per
 request, Google Trends Explore $0.0027 per task. One collection ≈ 486 ×
-$0.0006 + 15 × $0.0027 ≈ **$0.33**. The 1-day test: the extra collection
-at 0:27 AM plus 7 AM, 4 PM and 7 PM ≈ $1.32. The status page records what DataForSEO actually charges.
+$0.0006 + 15 × $0.0027 ≈ **$0.33**. Three a day ≈ $1 a day, $30 a month. The status page records what DataForSEO actually charges.
 
-To stop: set `SEARCH_LAB_MODE = "off"`. To continue after the test: set
-`"scheduled"` (about $40 a month at 4 a day) or move `SEARCH_LAB_TEST_ENDS`.
+To stop: set `SEARCH_LAB_MODE = "off"`.
 
 ## Tests
 

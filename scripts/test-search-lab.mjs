@@ -7,7 +7,7 @@ import {
   validateSearchLabSnapshot, searchLabConfirmCandidates, searchLabStage, SEARCH_LAB_SEEDS, SEARCH_LAB_LETTERS, SEARCH_LAB_BASELINE_SWEEPS
 } from "../lib/searchLab.js";
 import {
-  runSearchLab, getSearchLabStatus, getSearchLabSnapshot, isSearchLabFresh, searchLabSlotInfo, SEARCH_LAB_KEYS, SEARCH_LAB_TEST_ENDS,
+  runSearchLab, getSearchLabStatus, getSearchLabSnapshot, isSearchLabFresh, searchLabSlotInfo, SEARCH_LAB_KEYS, SEARCH_LAB_TEST_ENDS, SEARCH_LAB_MAX_30_DAYS_USD,
   DATAFORSEO_AUTOCOMPLETE_TASK_POST_URL, DATAFORSEO_AUTOCOMPLETE_TASKS_READY_URL, DATAFORSEO_AUTOCOMPLETE_TASK_GET_URL
 } from "../lib/searchLabSchedule.js";
 import { DATAFORSEO_EXPLORE_TASK_POST_URL, DATAFORSEO_EXPLORE_TASK_GET_URL } from "../lib/searchDemandCollector.js";
@@ -249,6 +249,35 @@ await test("test period ends, mode off, cost guards", async () => {
   for (const iso of ["2026-12-09T12:17:00Z", "2026-12-09T12:27:00Z", "2026-12-09T12:37:00Z"]) await runSearchLab({ redis: store, fetch: expensive.fetch, ...keys, now: at(iso), deploymentId: "d1" });
   assert.equal((await runSearchLab({ redis: store, fetch: expensive.fetch, ...keys, now: at("2026-12-09T18:07:00Z"), deploymentId: "d1" })).action, "halted");
   assert.equal(expensive.calls.autocompletePosted, 486);
+});
+
+await test("after a long stop the baseline starts again; a short gap keeps it", async () => {
+  const redis = fakeStore();
+  const api = fakeDataForSeo();
+  const sweepAt = async (iso) => {
+    for (let step = 0; step < 4; step++) {
+      await runSearchLab({ redis, fetch: api.fetch, ...keys, mode: "scheduled", extraRun: null, now: () => Date.parse(iso) + step * 600e3, deploymentId: "d1" });
+    }
+    return getSearchLabSnapshot("questions", { redis });
+  };
+  await sweepAt("2026-12-08T12:07:00Z");
+  assert.equal((await sweepAt("2026-12-09T12:07:00Z")).sweep, 2);
+  const restarted = await sweepAt("2026-12-24T12:07:00Z");
+  assert.equal(restarted.sweep, 1);
+  assert.equal(restarted.baselineReady, false);
+  assert.equal(restarted.newPhrases, 0);
+  assert.equal((await sweepAt("2026-12-24T21:07:00Z")).sweep, 2);
+});
+
+await test("30-day spending limit pauses, then resumes by itself", async () => {
+  const redis = fakeStore();
+  const api = fakeDataForSeo();
+  const run = (iso) => runSearchLab({ redis, fetch: api.fetch, ...keys, mode: "scheduled", extraRun: null, now: () => Date.parse(iso), deploymentId: "d1" });
+  await redis.lpush(SEARCH_LAB_KEYS.history, { slot: "old", posted: 486, costUsd: SEARCH_LAB_MAX_30_DAYS_USD, postedAt: "2026-12-24T12:07:00Z" });
+  assert.equal((await run("2027-01-10T12:07:00Z")).action, "monthly-limit");
+  assert.equal(api.calls.autocompletePosted, 0);
+  assert.equal(await redis.get(SEARCH_LAB_KEYS.halted), null);
+  assert.equal((await run("2027-01-24T12:07:00Z")).action, "posted");
 });
 
 await test("old collections are not offered to readers", async () => {
