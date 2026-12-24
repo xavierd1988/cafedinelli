@@ -8641,13 +8641,44 @@ html[data-app-line="wide"] .m-duo-menu { margin-left: auto; width: 30px; height:
     0 0 24px rgba(255, 138, 50, 0.4);
 }
 
+/* "regulars" on a glossy green glass plate (owner 2026-12-24: like
+   "validated", discreet), with a soft neon behind that blinks slowly. */
 .shelf-total-label {
-  color: #ff8db1;
+  position: relative;
+  isolation: isolate;
+  padding: 1px 11px 2px 14px;
+  border: 1px solid rgba(140, 255, 178, 0.5);
+  border-radius: 9px;
+  background:
+    linear-gradient(180deg, rgba(225, 255, 235, 0.36) 0%, rgba(150, 255, 188, 0.12) 46%, transparent 50%),
+    linear-gradient(180deg, rgba(34, 150, 82, 0.62), rgba(12, 84, 44, 0.72));
+  box-shadow: inset 0 1px 0 rgba(235, 255, 242, 0.45);
+  color: #dcffe6;
   font-family: "VT323", monospace;
   font-size: 28px;
   letter-spacing: 3px;
   text-transform: uppercase;
-  text-shadow: 0 0 6px rgba(255, 141, 177, 0.45);
+  text-shadow: 0 0 6px rgba(92, 255, 138, 0.55);
+}
+.shelf-total-label::before {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  z-index: -1;
+  border-radius: 12px;
+  box-shadow:
+    0 0 10px rgba(92, 255, 138, 0.75),
+    0 0 26px rgba(92, 255, 138, 0.45);
+  pointer-events: none;
+  animation: shelf-regulars-neon 2.2s ease-in-out infinite;
+}
+
+@keyframes shelf-regulars-neon {
+  0%, 100% { opacity: 0.95; }
+  50%      { opacity: 0.2; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shelf-total-label::before { animation: none; opacity: 0.6; }
 }
 
 /* Compteur "online" — visiteurs actifs sur le site dans les 15 dernières
