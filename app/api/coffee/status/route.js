@@ -4,7 +4,7 @@ import {
 } from "../../../../lib/coffeePass.js";
 import { freeLookStartHere, paidConnectionEndsAt, rememberPaidConnection } from "../../../../lib/coffeeConnection.js";
 import { passKeyFor, showPassKey } from "../../../../lib/coffeeKey.js";
-import { REGULAR_COOKIE, REGULAR_COOKIE_SECONDS, noteConnection, offerFor, readNote, strongerNote } from "../../../../lib/coffeeRegular.js";
+import { REGULAR_COOKIE, REGULAR_COOKIE_SECONDS, coffeeNote, offerFor, readNote, strongerNote } from "../../../../lib/coffeeRegular.js";
 import { CREATOR_COOKIE, withCreator } from "../../../../lib/creatorLinks.js";
 import { extractIp } from "../../../../lib/presenceStore.js";
 import { getRedis } from "../../../../lib/redis.js";
@@ -16,7 +16,7 @@ export const dynamic = "force-dynamic";
 // another device, and how much of today's free look is left (counted from the
 // first visit of this browser or connection, so a reload or a private window
 // does not reset it), and what to offer: the coffee,
-// then also a month, then also a year (see coffeeRegular). Never returns a secret.
+// then from another day also a month, then also a year (see coffeeRegular). Never returns a secret.
 export async function GET(request) {
   const config = coffeeConfig();
   const cookies = request.headers.get("cookie");
@@ -50,8 +50,7 @@ export async function GET(request) {
   let note = null;
   if (config.enabled) {
     const known = readNote(readCookie(cookies, REGULAR_COOKIE));
-    note = strongerNote(known, long ? "month" : unlocked ? "coffee" : null);
-    try { note = await noteConnection(getRedis(), extractIp(request), config.stripeKey, note); } catch {}
+    note = strongerNote(known, long ? "month" : unlocked ? coffeeNote(endsAt) : null);
     if (note && note !== known) headers.append("Set-Cookie", `${REGULAR_COOKIE}=${note}; Path=/; Max-Age=${REGULAR_COOKIE_SECONDS}; HttpOnly; SameSite=Lax${secure}`);
   }
   let passKey = null;

@@ -5,7 +5,7 @@ import { trackPriceWindow } from "../lib/analytics.js";
 import styles from "./CoffeePaywall.module.css";
 
 // After a short free look, Mike asks for a $2 coffee to read and chat for 12
-// hours. Readers who already had a coffee also see a pile of papers, a month
+// hours. Readers back on another day after a coffee also see a pile of papers, a month
 // at $9.99; once a month is over, a golden card, a year, too (the server says which,
 // see coffeeRegular). The $2 bill is always there. Shown only when payments are set up and this visitor has
 // no coffee running. With ?coffee=preview, preview-month or preview-year the
