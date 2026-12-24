@@ -2,7 +2,7 @@ import {
   AD_COFFEE_COOKIE, AD_COFFEE_COOKIE_SECONDS, COFFEE_COOKIE, COFFEE_PASS_MS, FREE_LOOK_COOKIE, adCoffeeDue, coffeeConfig, coffeePassEndingAt,
   coffeePassEndsAt, createCoffeePass, freeLookState, readCookie, secondsUntilNextCafeDay
 } from "../../../../lib/coffeePass.js";
-import { paidConnectionEndsAt, rememberPaidConnection } from "../../../../lib/coffeeConnection.js";
+import { freeLookStartHere, paidConnectionEndsAt, rememberPaidConnection } from "../../../../lib/coffeeConnection.js";
 import { passKeyFor, showPassKey } from "../../../../lib/coffeeKey.js";
 import { REGULAR_COOKIE, REGULAR_COOKIE_SECONDS, noteConnection, offerFor, readNote, strongerNote } from "../../../../lib/coffeeRegular.js";
 import { CREATOR_COOKIE, withCreator } from "../../../../lib/creatorLinks.js";
@@ -14,7 +14,8 @@ export const dynamic = "force-dynamic";
 // Whether this visitor has a coffee running (in this browser, or paid from the
 // same internet connection), with its pass key to open it on
 // another device, and how much of today's free look is left (counted from the
-// first visit, so a reload does not reset it), and what to offer: the coffee,
+// first visit of this browser or connection, so a reload or a private window
+// does not reset it), and what to offer: the coffee,
 // then also a month, then also a year (see coffeeRegular). Never returns a secret.
 export async function GET(request) {
   const config = coffeeConfig();
@@ -59,7 +60,9 @@ export async function GET(request) {
   }
   let freeSeconds = 0;
   if (config.enabled && !unlocked) {
-    const state = freeLookState(readCookie(cookies, FREE_LOOK_COOKIE), config.stripeKey);
+    let startedHere = null;
+    try { startedHere = await freeLookStartHere(getRedis(), extractIp(request), config.stripeKey); } catch { startedHere = null; }
+    const state = freeLookState(readCookie(cookies, FREE_LOOK_COOKIE), config.stripeKey, new Date(), startedHere);
     freeSeconds = state.secondsLeft;
     if (state.cookie) {
       headers.append("Set-Cookie", `${FREE_LOOK_COOKIE}=${state.cookie}; Path=/; Max-Age=${secondsUntilNextCafeDay()}; HttpOnly; SameSite=Lax${secure}`);

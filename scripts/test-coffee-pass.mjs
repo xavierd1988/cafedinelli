@@ -69,6 +69,13 @@ assert.ok(first.cookie);
 const later = freeLookState(first.cookie, secret, new Date(noon.getTime() + 10_000));
 assert.equal(later.secondsLeft, 110);
 assert.equal(later.cookie, null, "the start time is kept, not renewed");
+// Cleared cookies: the first visit from the same connection still counts, and the new cookie keeps it.
+const minuteLater = new Date(noon.getTime() + 60_000);
+const cleared = freeLookState(null, secret, minuteLater, noon.getTime());
+assert.equal(cleared.secondsLeft, 60);
+assert.equal(freeLookState(cleared.cookie, secret, minuteLater).secondsLeft, 60);
+// The browser's own earlier start wins over a new connection's.
+assert.deepEqual(freeLookState(first.cookie, secret, minuteLater, minuteLater.getTime()), { secondsLeft: 60, cookie: null });
 assert.equal(freeLookState(first.cookie, secret, new Date(noon.getTime() + 60_000)).secondsLeft, 60);
 assert.equal(freeLookState(first.cookie, secret, new Date(noon.getTime() + 120_000)).secondsLeft, 0);
 // A forged or yesterday's cookie starts a fresh count, and is replaced.

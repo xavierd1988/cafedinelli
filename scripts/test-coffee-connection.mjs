@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { connectionOf, paidConnectionEndsAt, rememberPaidConnection } from "../lib/coffeeConnection.js";
+import { connectionOf, freeLookStartHere, paidConnectionEndsAt, rememberPaidConnection } from "../lib/coffeeConnection.js";
 
 // A store with the café storage's get / set (ex, nx) / del behaviour.
 function fakeStore() {
@@ -44,5 +44,22 @@ for (const bad of ["127.0.0.1", "::1", "unknown", "", null, "not an ip", "1.2.3"
   assert.ok(await rememberPaidConnection(store, "203.0.113.9", secret, now + 31 * 24 * 3600_000, now));
   assert.equal(await paidConnectionEndsAt(store, "203.0.113.9", secret, now), now + 12 * 3600_000);
 }
+
+// The free look starts once a day per connection, whatever the browser.
+{
+  const store = fakeStore();
+  assert.equal(await freeLookStartHere(store, "203.0.113.7", secret, now), now);
+  store.tick(90_000);
+  assert.equal(await freeLookStartHere(store, "203.0.113.7", secret, now + 90_000), now, "a second visit does not restart it");
+  assert.equal(await freeLookStartHere(store, "203.0.113.8", secret, now + 90_000), now + 90_000, "another connection has its own");
+  assert.equal(await freeLookStartHere(store, "127.0.0.1", secret, now), null);
+  assert.ok(store.keys().every((key) => !key.includes("203.0.113")), "the address itself is never stored");
+  const tomorrow = now + 24 * 3600_000;
+  store.tick(24 * 3600_000);
+  assert.equal(await freeLookStartHere(store, "203.0.113.7", secret, tomorrow), tomorrow, "a new day gives a new free look");
+}
+// A visitor cannot pick an address with a header of their own.
+const { extractIp } = await import("../lib/presenceStore.js");
+assert.equal(extractIp(new Request("https://cafe.test", { headers: { "cf-connecting-ip": "198.51.100.1", "true-client-ip": "198.51.100.2", "x-real-ip": "203.0.113.7" } })), "203.0.113.7");
 
 console.log("coffee connection tests ok");
