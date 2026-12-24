@@ -66,6 +66,7 @@ export default function CoffeePaywall() {
         if (cancelled || !status?.enabled || !status.paymentLink) return;
         setCoffee(status.unlocked ? { passKey: status.passKey, endsAt: status.coffeeEndsAt } : null);
         if (status.unlocked) {
+          if (status.adCoffee && params.get("utm_medium") === "paid") window.dispatchEvent(new Event("cafe-ad-welcome"));
           // Right after paying, the pass key shows big, to copy down.
           if (justPaid && status.passKey) setShowKey(true);
           // Look again when the 12 hours are over, even if the tab stays open.

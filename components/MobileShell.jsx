@@ -40,6 +40,14 @@ export default function MobileShell() {
   const [mikeQ, setMikeQ] = useState("");
   const [mikeBusy, setMikeBusy] = useState(false);
   const [mikeOpen, setMikeOpen] = useState(false);
+  // Visitors sent by an ad or a creator: says what the café is and opens Mike.
+  // CoffeePaywall announces it once the server has confirmed the free hours.
+  const [adWelcome, setAdWelcome] = useState(false);
+  useEffect(() => {
+    const welcome = () => setAdWelcome(true);
+    window.addEventListener("cafe-ad-welcome", welcome);
+    return () => window.removeEventListener("cafe-ad-welcome", welcome);
+  }, []);
   const [mikeThread, setMikeThread] = useState(null);
   // Si l'utilisateur ferme une sheet d'un thread dont il n'est pas le starter,
   // on retient l'id pour ne pas rouvrir auto à chaque poll. Reset quand un
@@ -478,6 +486,13 @@ export default function MobileShell() {
 
       {/* CONTENU SCROLLABLE — newsletter + mike */}
       <main className="m-content">
+        {adWelcome && (
+          <section className="m-ad-welcome" aria-label="Welcome">
+            <p><strong>Your first 12 hours are free.</strong> Tell Mike about your day.</p>
+            <button type="button" onClick={() => { setAdWelcome(false); setMikeOpen(true); }}>Talk to Mike</button>
+            <button type="button" className="m-ad-welcome-close" onClick={() => setAdWelcome(false)} aria-label="Close welcome">×</button>
+          </section>
+        )}
         <FullscreenPanel title={newsletter?.subject || "Trend digest"}>
         {({ isFullscreen, toggleFullscreen }) => (
         <section data-cafe-newsletter className={`m-section m-newsletter${isFullscreen ? " is-fullscreen" : ""}`}>

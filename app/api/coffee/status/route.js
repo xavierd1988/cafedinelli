@@ -34,7 +34,9 @@ export async function GET(request) {
     }
   }
   // A visitor sent by one of our paid ads: the first 12 hours are free, once.
+  let adCoffee = Boolean(readCookie(cookies, AD_COFFEE_COOKIE));
   if (config.enabled && !endsAt && adCoffeeDue(request.url, cookies)) {
+    adCoffee = true;
     pass = createCoffeePass(config.stripeKey);
     endsAt = coffeePassEndsAt(pass, config.stripeKey);
     headers.append("Set-Cookie", `${COFFEE_COOKIE}=${pass}; Path=/; Max-Age=${Math.ceil((endsAt - Date.now()) / 1000)}; HttpOnly; SameSite=Lax${secure}`);
@@ -70,6 +72,8 @@ export async function GET(request) {
   return Response.json({
     enabled: config.enabled,
     unlocked,
+    // Still on an ad's free hours: phones then show a short welcome.
+    adCoffee: adCoffee && unlocked && !long,
     coffeeSeconds: unlocked ? Math.ceil((endsAt - Date.now()) / 1000) : 0,
     coffeeEndsAt: unlocked ? endsAt : null,
     passKey: passKey ? showPassKey(passKey) : null,
