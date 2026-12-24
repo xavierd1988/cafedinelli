@@ -1,0 +1,77 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { HOUSE_CAST, buildHouseDay, houseScene } from "../lib/houseRegulars.js";
+import { GOODBYES, HELLOS, MORNING_TALK, NIGHT_TALK, TALK, parseTalk } from "../lib/houseTalk.js";
+
+const HOUR = 3600_000;
+const start = Date.parse("2026-12-24T09:00:00Z");
+
+test("a whole day at the bar: always one or two characters, never more, on different seats", () => {
+  let two = 0, steps = 0;
+  const seats = new Set(), names = new Set();
+  for (let now = start - HOUR; now < start + 25 * HOUR; now += 1000) {
+    const scene = houseScene(now);
+    assert.ok(scene.length === 1 || scene.length === 2, `${scene.length} at ${new Date(now).toISOString()}`);
+    assert.equal(new Set(scene.map((guest) => guest.seat)).size, scene.length);
+    assert.equal(new Set(scene.map((guest) => guest.name)).size, scene.length);
+    scene.forEach((guest) => { seats.add(guest.seat); names.add(guest.name); });
+    steps += 1; two += scene.length === 2 ? 1 : 0;
+  }
+  assert.ok(two / steps > 0.97, `two characters ${Math.round((100 * two) / steps)}% of the time`);
+  assert.equal(seats.size, 6);
+  assert.equal(names.size, HOUSE_CAST.length);
+});
+
+test("they take turns: the one who has been there longest leaves, and someone else comes", () => {
+  const turns = buildHouseDay(20000);
+  assert.ok(turns.length > 350, String(turns.length));
+  assert.ok(turns.every((turn) => turn.end - turn.start >= 100_000 && turn.end - turn.start <= 345_000));
+  turns.slice(1).forEach((turn, i) => {
+    assert.equal(turn.start, turns[i].end);
+    assert.deepEqual(turn.staying, turns[i].coming);
+    assert.notEqual(turn.coming.who, turns[i].staying.who, "nobody comes straight back");
+  });
+});
+
+test("everyone sees the same scene, and two days differ", () => {
+  assert.deepEqual(buildHouseDay(20000), buildHouseDay(20000));
+  assert.notDeepEqual(buildHouseDay(20000)[3].lines.map((l) => l.text), buildHouseDay(20001)[3].lines.map((l) => l.text));
+});
+
+test("lines come in order, inside their turn, from the two who are seated, without repeating soon", () => {
+  const seen = new Map();
+  for (const turn of [20000, 20811, 20812, 20900].flatMap((day) => buildHouseDay(day))) {
+    assert.ok(turn.lines.length >= 4);
+    turn.lines.forEach((line, i) => {
+      assert.ok(line.at > turn.start && line.at < turn.end);
+      if (i) assert.ok(line.at > turn.lines[i - 1].at);
+      assert.ok([turn.staying.who, turn.coming.who].includes(line.who));
+    });
+    assert.ok(parseTalk(GOODBYES).some((talk) => talk[talk.length - 1].text === turn.lines.at(-1).text), "a goodbye ends every turn");
+    const opening = turn.lines.map((l) => l.text).join("|");
+    assert.ok(!seen.has(opening)); seen.set(opening, true);
+  }
+});
+
+test("a real visitor always comes first: the character moves, or leaves when the bar is full", () => {
+  const now = start + 5 * HOUR + 60_000;
+  const [first] = houseScene(now);
+  const moved = houseScene(now, new Set([first.seat]));
+  assert.equal(moved.length, 2);
+  assert.ok(moved.every((guest) => guest.seat !== first.seat));
+  assert.equal(houseScene(now, new Set([1, 2, 3, 4, 5])).length, 1);
+  assert.equal(houseScene(now, new Set([1, 2, 3, 4, 5, 6])).length, 0);
+});
+
+test("the lines are short, plain and between two people", () => {
+  const talks = [TALK, MORNING_TALK, NIGHT_TALK, HELLOS, GOODBYES].flatMap(parseTalk);
+  assert.ok(parseTalk(TALK).length >= 150, String(parseTalk(TALK).length));
+  assert.equal(new Set(parseTalk(TALK).map((t) => JSON.stringify(t))).size, parseTalk(TALK).length);
+  for (const talk of talks) {
+    assert.ok(talk[0].first && talk.some((line) => !line.first));
+    for (const { text } of talk) {
+      assert.ok(text.length > 0 && text.length <= 40, text);
+      assert.ok(!/https?:|\$|[/+]/.test(text), text);
+    }
+  }
+});

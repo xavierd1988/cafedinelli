@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Seat from "./Seat.jsx";
+import { useHouseScene } from "./HouseGuest.jsx";
 import { trackCounterHover, trackEvent } from "../lib/analytics.js";
 
 export default function Counter({ seats, onDragStart, onResizeStart, transform, isDragging }) {
@@ -22,9 +23,11 @@ export default function Counter({ seats, onDragStart, onResizeStart, transform, 
     return () => window.removeEventListener("seat-state", handler);
   }, []);
 
-  const count = occupiedIds.size;
+  // Seats taken on screen: visitors, and the café's own characters. "Full" only
+  // looks at visitors, since a character always gives up the seat.
+  const count = Math.min(seats.length, occupiedIds.size + useHouseScene().length);
   const total = seats.length;
-  const isFull = count === total;
+  const isFull = occupiedIds.size === total;
 
   useEffect(() => {
     trackEvent("counter_view", {

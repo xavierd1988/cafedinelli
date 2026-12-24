@@ -42,6 +42,9 @@ async function ui(file) {
   const modules = {
     react, "react-dom": { createPortal: (node) => node },
     "./bubbleManager.js": { registerBubble() {}, unregisterBubble() {} },
+    "./HouseGuest.jsx": { default() { return null; }, useHouseScene: () => [] },
+    "./CommunitySafety.jsx": { useCommunitySafety: () => ({ requestMikeConsent: async () => true }) },
+    "../lib/communityClient.js": { filterCommunityPayload: (payload) => payload, readBlockedAuthors: () => [], MIKE_CONSENT_VERSION: "groq-v1" },
     "./NicknameContext.jsx": { useNickname: () => ({ nickname: "local", setNickname() {} }) },
     "../lib/personaStore.js": { getPersona: () => ({ gender: "f" }), subscribePersona: () => () => {} },
     "../lib/mySeat.js": { getMySeat: () => mySeat, setMySeat: (id) => { mySeat = id; } },

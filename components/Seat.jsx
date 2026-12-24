@@ -7,6 +7,7 @@ import { useNickname } from "./NicknameContext.jsx";
 import { getPersona, subscribePersona } from "../lib/personaStore.js";
 import { getMySeat, setMySeat } from "../lib/mySeat.js";
 import { trackEvent, trackSeatTaken } from "../lib/analytics.js";
+import HouseGuest, { useHouseScene } from "./HouseGuest.jsx";
 
 // Le seat est verrouillé 2 minutes (côté serveur ET client). Pendant tout
 // ce temps la bulle reste visible — elle ne disparaît qu'au départ de la
@@ -383,6 +384,10 @@ export default function Seat({ seat }) {
   // l'ordre est inversé → ReferenceError au render → Seat crash.
   const showPerson = !!activeNickname;
   const showBubble = editing || !!activeMessage || !!sendError || (isMyLocalSeat && showPerson);
+  // Un personnage du café occupe le tabouret seulement si aucun vrai visiteur
+  // n'y est : un clic sur le tabouret prend sa place, et il se déplace.
+  const houseScene = useHouseScene();
+  const guest = showPerson || showBubble ? null : houseScene.find((item) => item.seat === id);
 
   useEffect(() => {
     window.dispatchEvent(
@@ -460,7 +465,7 @@ export default function Seat({ seat }) {
     <div
       ref={seatRef}
       data-file="Seat.jsx"
-      className={`seat-cell ${showPerson ? "is-occupied" : "is-empty"}${isLatest ? " is-latest" : ""}`}
+      className={`seat-cell ${showPerson || guest ? "is-occupied" : "is-empty"}${isLatest ? " is-latest" : ""}`}
       style={{
         left: `${x - 58}px`,
         top: `${seatY - 132}px`,
@@ -468,6 +473,7 @@ export default function Seat({ seat }) {
       }}
     >
       {bubbleHost && bubbleNode && createPortal(bubbleNode, bubbleHost)}
+      {guest && <HouseGuest key={guest.name} guest={guest} seatRef={seatRef} bubbleHost={bubbleHost} shape={(id % 5) + 1} />}
       {showPerson && (() => {
         // Persona réellement utilisé pour rendre la silhouette assise :
         // - seatPersona si on a une donnée serveur (le persona DE LA PERSONNE
@@ -506,7 +512,7 @@ export default function Seat({ seat }) {
           activeMessage ? `Seat ${id}: ${activeMessage}` : `Take seat ${id}`
         }
       >
-        {!showBubble && <span className="take-seat-label">Take a seat</span>}
+        {!showBubble && !guest && <span className="take-seat-label">Take a seat</span>}
       </button>
     </div>
   );
