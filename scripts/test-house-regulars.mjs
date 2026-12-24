@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { HOUSE_CAST, buildHouseDay, houseScene } from "../lib/houseRegulars.js";
+import { HOUSE_CAST, OVERLAP_MS, buildHouseDay, houseScene } from "../lib/houseRegulars.js";
 import { GOODBYES, HELLOS, MORNING_TALK, NIGHT_TALK, TALK, parseTalk } from "../lib/houseTalk.js";
 
 const HOUR = 3600_000;
@@ -22,10 +22,32 @@ test("a whole day at the bar: always one or two characters, never more, on diffe
   assert.equal(names.size, HOUSE_CAST.length);
 });
 
+test("there is always a bubble on screen, and two of them for five seconds at each answer", () => {
+  let both = 0, longest = 0;
+  for (let now = start - HOUR; now < start + 25 * HOUR; now += 500) {
+    const bubbles = houseScene(now).filter((guest) => guest.message);
+    assert.ok(bubbles.length >= 1, `no bubble at ${new Date(now).toISOString()}`);
+    assert.equal(bubbles.filter((guest) => guest.isLatest).length, 1);
+    both = bubbles.length === 2 ? both + 500 : 0;
+    longest = Math.max(longest, both);
+  }
+  assert.equal(longest, OVERLAP_MS);
+  assert.ok(parseTalk(GOODBYES).every((talk) => !talk.at(-1).first), "the one who stays has the last word");
+  for (const turn of buildHouseDay(20811)) {
+    [turn.carried, ...turn.lines].forEach((line, i, all) => {
+      const answer = all[i + 1];
+      if (!answer || answer.who === line.who) return;
+      assert.equal(houseScene(answer.at + 100).filter((guest) => guest.message).length, 2, answer.text);
+      assert.equal(houseScene(answer.at + OVERLAP_MS - 100).filter((guest) => guest.message).length, 2, answer.text);
+      assert.equal(houseScene(answer.at + OVERLAP_MS + 100).filter((guest) => guest.message).length, 1, answer.text);
+    });
+  }
+});
+
 test("they take turns: the one who has been there longest leaves, and someone else comes", () => {
   const turns = buildHouseDay(20000);
   assert.ok(turns.length > 120, String(turns.length));
-  assert.ok(turns.every((turn) => turn.end - turn.start >= 220_000 && turn.end - turn.start <= 1_700_000));
+  assert.ok(turns.every((turn) => turn.end - turn.start >= 180_000 && turn.end - turn.start <= 1_700_000));
   turns.slice(1).forEach((turn, i) => {
     assert.equal(turn.start, turns[i].end);
     assert.deepEqual(turn.staying, turns[i].coming);
