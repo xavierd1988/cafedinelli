@@ -2,17 +2,16 @@
 
 // DataForSEO column of the Trends desk: what people search in this rubric and
 // zone (Rising and Everyday), with each phrase linked to the Trending now
-// spikes it matches. Reads the static snapshot once per page; see
+// spikes it matches. Reads the latest collection once per page; see
 // docs/search-demand.md and docs/trends-desk.md.
 import { useEffect, useState } from "react";
 import { validateSearchDemandSnapshot } from "../lib/searchDemand.js";
 import { demandForRubric, spikingTrends } from "../lib/trendSignals.js";
 import styles from "./GoogleTrendsCategories.module.css";
 
-// The scheduled collection (twice a day); before the first one, the static
-// 2026-12-05 test file.
+// The scheduled collection (twice a day). When it cannot be read the page says
+// so: an old file is never shown in its place.
 export const SEARCH_DEMAND_URL = "/api/search-demand";
-export const SEARCH_DEMAND_FALLBACK_URL = "/data/search-demand-snapshot.json";
 const numberFormat = new Intl.NumberFormat("en-US");
 const dateFormat = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
 const requests = new Map();
@@ -28,8 +27,7 @@ async function readJson(fetchImpl, url) {
 // One request per area and page: only that area's datasets are downloaded.
 export function loadSearchDemand(area, fetchImpl = globalThis.fetch) {
   if (!requests.has(area)) {
-    requests.set(area, (async () => valid((await readJson(fetchImpl, `${SEARCH_DEMAND_URL}?area=${encodeURIComponent(area)}`))?.snapshot)
-      || valid(await readJson(fetchImpl, SEARCH_DEMAND_FALLBACK_URL)))()
+    requests.set(area, (async () => valid((await readJson(fetchImpl, `${SEARCH_DEMAND_URL}?area=${encodeURIComponent(area)}`))?.snapshot))()
       .then((snapshot) => { if (!snapshot) requests.delete(area); return snapshot; }));
   }
   return requests.get(area);

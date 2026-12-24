@@ -187,7 +187,7 @@ await test("New comparison labels retain New York time without implying early or
   assert.equal(label(undefined, "2026-12-07T00:50:00.000Z"), null);
 });
 
-await test("the demand loader reads the scheduled collection for its area, else the 2026-12-05 file", async () => {
+await test("the demand loader reads the scheduled collection for its area, never an old file", async () => {
   const ui = await loadUi();
   const file = JSON.parse(await readFile(new URL("../public/data/search-demand-snapshot.json", import.meta.url), "utf8"));
   const scheduled = { ...file, id: "scheduled", datasets: file.datasets.filter(({ area }) => area === "new-york") };
@@ -197,9 +197,9 @@ await test("the demand loader reads the scheduled collection for its area, else 
   assert.equal((await ui.demandPanel.loadSearchDemand("new-york", fetchFrom({ "/api/search-demand": { snapshot: scheduled } }))).id, "scheduled");
   assert.deepEqual(urls, ["/api/search-demand?area=new-york"]);
   urls.length = 0;
-  assert.equal((await ui.demandPanel.loadSearchDemand("california", fetchFrom({ "/api/search-demand": { snapshot: null },
-    "/data/search-demand-snapshot.json": file }))).id, file.id, "Before the first collection: the static file");
-  assert.deepEqual(urls, ["/api/search-demand?area=california", "/data/search-demand-snapshot.json"]);
+  assert.equal(await ui.demandPanel.loadSearchDemand("california", fetchFrom({ "/api/search-demand": { snapshot: null },
+    "/data/search-demand-snapshot.json": file })), null, "Nothing to read: unavailable, not the 2026-12-05 file");
+  assert.deepEqual(urls, ["/api/search-demand?area=california"]);
   assert.equal(await ui.demandPanel.loadSearchDemand("us", fetchFrom({})), null);
   urls.length = 0;
   assert.equal((await ui.demandPanel.loadSearchDemand("us", fetchFrom({ "/api/search-demand": { snapshot: scheduled } }))).id, "scheduled",

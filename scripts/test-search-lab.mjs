@@ -7,7 +7,7 @@ import {
   validateSearchLabSnapshot, searchLabConfirmCandidates, searchLabStage, SEARCH_LAB_SEEDS, SEARCH_LAB_LETTERS, SEARCH_LAB_BASELINE_SWEEPS
 } from "../lib/searchLab.js";
 import {
-  runSearchLab, getSearchLabStatus, getSearchLabSnapshot, searchLabSlotInfo, SEARCH_LAB_KEYS, SEARCH_LAB_TEST_ENDS,
+  runSearchLab, getSearchLabStatus, getSearchLabSnapshot, isSearchLabFresh, searchLabSlotInfo, SEARCH_LAB_KEYS, SEARCH_LAB_TEST_ENDS,
   DATAFORSEO_AUTOCOMPLETE_TASK_POST_URL, DATAFORSEO_AUTOCOMPLETE_TASKS_READY_URL, DATAFORSEO_AUTOCOMPLETE_TASK_GET_URL
 } from "../lib/searchLabSchedule.js";
 import { DATAFORSEO_EXPLORE_TASK_POST_URL, DATAFORSEO_EXPLORE_TASK_GET_URL } from "../lib/searchDemandCollector.js";
@@ -249,6 +249,18 @@ await test("test period ends, mode off, cost guards", async () => {
   for (const iso of ["2026-12-09T12:17:00Z", "2026-12-09T12:27:00Z", "2026-12-09T12:37:00Z"]) await runSearchLab({ redis: store, fetch: expensive.fetch, ...keys, now: at(iso), deploymentId: "d1" });
   assert.equal((await runSearchLab({ redis: store, fetch: expensive.fetch, ...keys, now: at("2026-12-09T18:07:00Z"), deploymentId: "d1" })).action, "halted");
   assert.equal(expensive.calls.autocompletePosted, 486);
+});
+
+await test("old collections are not offered to readers", async () => {
+  const redis = fakeStore();
+  const now = Date.parse("2026-12-24T05:00:00Z");
+  assert.equal(await isSearchLabFresh({ redis, now }), false);
+  await redis.lpush(SEARCH_LAB_KEYS.history, { slot: "a", published: true, completedAt: "2026-12-09T12:27:37Z" });
+  assert.equal(await isSearchLabFresh({ redis, now }), false);
+  await redis.lpush(SEARCH_LAB_KEYS.history, { slot: "b", published: false, completedAt: "2026-12-24T01:00:00Z" });
+  assert.equal(await isSearchLabFresh({ redis, now }), false);
+  await redis.lpush(SEARCH_LAB_KEYS.history, { slot: "c", published: true, completedAt: "2026-12-23T12:30:00Z" });
+  assert.equal(await isSearchLabFresh({ redis, now }), true);
 });
 
 await test("one extra collection outside the slots, once per id, then the normal slots", async () => {

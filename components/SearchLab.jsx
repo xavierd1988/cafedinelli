@@ -156,7 +156,18 @@ export function EmergingLab() {
   </LabBox>;
 }
 
+// Left out of the page until the server confirms a recent collection.
 export default function SearchLab() {
+  const [fresh, setFresh] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/search-lab?view=fresh", { cache: "no-store" })
+      .then((response) => response.ok ? response.json() : null)
+      .then((json) => { if (!cancelled) setFresh(json?.fresh === true); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
+  if (!fresh) return null;
   return <div className={styles.lab} data-search-lab="">
     <QuestionsLab />
     <EmergingLab />

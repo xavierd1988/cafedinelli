@@ -27,9 +27,8 @@ the free task GET). The 2026-12-05 file (past 7 days) had 927 phrases.
 
 `/api/search-demand?area=<area>`: the latest scheduled collection
 (`cafe:search-demand:v1:latest` in Supabase), keeping only that area's datasets.
-Before the first scheduled collection it returns `{ snapshot: null }` and the
-page shows the static `public/data/search-demand-snapshot.json` (the
-2026-12-05 test, past 7 days, 10 phrases per rubric). The workspace
+When there is nothing to read the page says the data is unavailable; it never
+shows an old file in its place. The workspace
 (`components/SearchDemandWorkspace.jsx`, `docs/trends-desk.md`) shows the date
 and period of what it displays. Its display controls use saved data and do
 not trigger a paid request. `components/TrendsDemandPanel.jsx` retains the
@@ -169,4 +168,4 @@ The loading hook rejects any other `schemaVersion`. `validateSearchDemandSnapsho
 | `components/SearchDemandWorkspace.jsx` | Compact DataForSEO and Top keywords tables, topic context and Show more |
 | `components/TrendsDemandPanel.jsx` | Shared data-loading hook and retained older panel implementation |
 | `lib/trendSignals.js` | Rubric → topics mapping, question heuristic and retained signal helpers |
-| `public/data/search-demand-snapshot.json` | 2026-12-05 test file, shown until the first scheduled collection |
+| `public/data/search-demand-snapshot.json` | 2026-12-05 test file, used by the offline tests only |
