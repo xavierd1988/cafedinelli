@@ -24,8 +24,8 @@ test("a whole day at the bar: always one or two characters, never more, on diffe
 
 test("they take turns: the one who has been there longest leaves, and someone else comes", () => {
   const turns = buildHouseDay(20000);
-  assert.ok(turns.length > 350, String(turns.length));
-  assert.ok(turns.every((turn) => turn.end - turn.start >= 100_000 && turn.end - turn.start <= 345_000));
+  assert.ok(turns.length > 230, String(turns.length));
+  assert.ok(turns.every((turn) => turn.end - turn.start >= 190_000 && turn.end - turn.start <= 600_000));
   turns.slice(1).forEach((turn, i) => {
     assert.equal(turn.start, turns[i].end);
     assert.deepEqual(turn.staying, turns[i].coming);
@@ -44,7 +44,10 @@ test("lines come in order, inside their turn, from the two who are seated, witho
     assert.ok(turn.lines.length >= 4);
     turn.lines.forEach((line, i) => {
       assert.ok(line.at > turn.start && line.at < turn.end);
-      if (i) assert.ok(line.at > turn.lines[i - 1].at);
+      if (i) {
+        const gap = line.at - turn.lines[i - 1].at;
+        assert.ok(gap >= (line.who === turn.lines[i - 1].who ? 2200 : 4500), `${gap} ms before "${line.text}"`);
+      }
       assert.ok([turn.staying.who, turn.coming.who].includes(line.who));
     });
     assert.ok(parseTalk(GOODBYES).some((talk) => talk[talk.length - 1].text === turn.lines.at(-1).text), "a goodbye ends every turn");
@@ -72,6 +75,7 @@ test("the lines are short, plain and between two people", () => {
     for (const { text } of talk) {
       assert.ok(text.length > 0 && text.length <= 40, text);
       assert.ok(!/https?:|\$|[/+]/.test(text), text);
+      assert.ok(!/[.,!;:'…]/.test(text), `typed too neatly: ${text}`);
     }
   }
 });
