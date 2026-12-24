@@ -156,10 +156,11 @@ export default function CoffeePaywall() {
   }, [offer]);
 
   const notePayClick = (event) => {
-    const link = event.target.closest?.("a[href]")?.getAttribute("href");
+    const link = event.target.closest?.("a[href]");
     if (!link || offer.preview) return;
-    const plan = ["coffee", "month", "year"].find((name) => offer[name] === link);
-    if (plan) trackPriceWindow("pay_click", { offer: plan });
+    const plan = ["coffee", "month", "year"].find((name) => offer[name] === link.getAttribute("href"));
+    // Where they tapped: the bill, Mike's words, or else a button.
+    if (plan) trackPriceWindow("pay_click", { offer: plan, payTarget: link.dataset.pay || "button" });
   };
 
   // The preview can be closed with Escape; the real window cannot.
@@ -220,14 +221,14 @@ export default function CoffeePaywall() {
   }
 
   // Mike speaks: the bubble starts at his mouth, to his right. Tapping him
-  // opens a chat with him.
+  // opens a chat with him; tapping his words about the $2 opens the payment.
   const mike = (
     <div className={styles.mike}>
       <button type="button" className={styles.mikeButton} aria-label="Talk to Mike" onClick={() => setChat({ value: "", said: [], reply: null })}>
         <Barman />
       </button>
       <div className={styles.bubble}>
-        <h2 id="coffee-title" className={styles.title}>{MIKE_LINES[offer.kind] || MIKE_LINES.coffee}</h2>
+        <h2 id="coffee-title" className={styles.title}><MikeLine offer={offer} /></h2>
         <svg className={styles.tail} viewBox="0 0 20 22" aria-hidden="true">
           <path d="M0 0h4c0 9 3 16 16 22-9 1-16-1-20-5z" />
         </svg>
@@ -243,7 +244,7 @@ export default function CoffeePaywall() {
             {/* Mike stands behind the bill: his head and shoulders rise above it. */}
             <div className={styles.stage} ref={stageRef}>
               {mike}
-              <DollarBill />
+              <DollarBill href={offer.coffee} />
             </div>
             <PayButtons href={offer.coffee} />
           </>
@@ -255,7 +256,7 @@ export default function CoffeePaywall() {
             <div className={`${styles.stage} ${styles.desk}`} ref={stageRef}>
               {mike}
               <div className={styles.table}>
-                <DollarBill />
+                <DollarBill href={offer.coffee} />
                 <Pile href={offer.month} className={offer.kind === "coffee-month" ? styles.alone : styles.left} />
                 {offer.kind === "coffee-month-year" && <GoldCard href={offer.year} />}
               </div>
@@ -321,27 +322,40 @@ export default function CoffeePaywall() {
   );
 }
 
-const MIKE_LINES = {
-  coffee: (
-    <>
+// Readers tap Mike's words as much as the buttons, so they lead to the payment
+// too. On the first day the whole bubble does; later each offer he names opens
+// its own, so nobody who taps "the whole year" lands on the $2 page.
+function MikeLine({ offer }) {
+  const { kind, coffee, month, year } = offer;
+  if (kind === "coffee-month") {
+    return (
+      <>
+        Good to see you again! <Words href={coffee}>$2</Words> or <Words href={month}>monthly</Words>?{" "}
+        <span className={styles.emoji} aria-hidden="true">📰</span>
+      </>
+    );
+  }
+  if (kind === "coffee-month-year") {
+    return (
+      <>
+        Welcome back! <Words href={coffee}>A coffee</Words>, <Words href={month}>a month</Words>, or{" "}
+        <Words href={year}>the whole year</Words>?{" "}
+        <span className={styles.emoji} aria-hidden="true">💳</span>
+      </>
+    );
+  }
+  return (
+    <Words href={coffee} whole>
       A lucky $2 to support an independent initiative. If you want to read{" "}
       <span className={styles.real}>REAL</span> news and chat, buy us a coffee{" "}
       <span className={styles.emoji} aria-hidden="true">☕</span>
-    </>
-  ),
-  "coffee-month": (
-    <>
-      Good to see you again! $2 or monthly?{" "}
-      <span className={styles.emoji} aria-hidden="true">📰</span>
-    </>
-  ),
-  "coffee-month-year": (
-    <>
-      Welcome back! A coffee, a month, or the whole year?{" "}
-      <span className={styles.emoji} aria-hidden="true">💳</span>
-    </>
-  )
-};
+    </Words>
+  );
+}
+
+function Words({ href, whole = false, children }) {
+  return <a className={`${styles.words} ${whole ? styles.wholeBubble : ""}`} href={href} data-pay="words">{children}</a>;
+}
 
 // Both open the same Stripe page: it shows the wallet this browser has, and
 // takes any card from readers who have neither.
@@ -558,10 +572,13 @@ function Barman() {
 
 // The real two-dollar note (public-domain photo, Wikimedia Commons), shown on
 // one side only; its size follows the US rules for bill pictures (see .bill).
-function DollarBill() {
+// Tapping it opens the $2 payment, like the buttons.
+function DollarBill({ href }) {
   return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img className={styles.bill} src="/coffee/two-dollar-bill.jpg" width="720" height="305" alt="Two dollar bill" />
+    <a className={styles.bill} href={href} data-pay="bill" aria-label="Pay $2 with the two dollar bill">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/coffee/two-dollar-bill.jpg" width="720" height="305" alt="" />
+    </a>
   );
 }
 

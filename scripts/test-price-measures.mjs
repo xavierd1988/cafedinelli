@@ -15,12 +15,13 @@ const { trackPriceWindow } = await import("../lib/analytics.js");
 trackPriceWindow("price_window_view", { offer: "coffee" });
 trackPriceWindow("price_window_view", { offer: "coffee" });
 window.location.search = ""; // the ad's name is kept for the visit
-trackPriceWindow("pay_click", { offer: "coffee" });
+trackPriceWindow("pay_click", { offer: "coffee", payTarget: "bill" });
 window.clarity = undefined; // no Clarity: the page goes on
 trackPriceWindow("mike_message", { offer: "coffee" });
 trackPriceWindow("something_else");
 
-assert.deepEqual(clarityCalls, [["set", "ad", "calm"], ["event", "price_window_view"], ["set", "ad", "calm"], ["event", "pay_click"]]);
+assert.deepEqual(clarityCalls, [["set", "ad", "calm"], ["event", "price_window_view"], ["set", "ad", "calm"], ["set", "pay_target", "bill"], ["event", "pay_click"]]);
 assert.deepEqual(window.dataLayer.map((entry) => entry.event), ["price_window_view", "pay_click", "mike_message"]);
 assert.ok(window.dataLayer.every((entry) => entry.content === "calm" && entry.offer === "coffee"));
+assert.deepEqual(window.dataLayer.map((entry) => entry.pay_target), [undefined, "bill", undefined]);
 console.log("price measures: ok");

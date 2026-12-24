@@ -112,6 +112,15 @@
   transform: rotate(-3deg);
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.55);
 }
+.bill img { display: block; width: 100%; height: auto; }
+
+/* Mike's words lead to the payment too, and look like plain text. */
+.words { color: inherit; text-decoration: none; }
+/* On the first day the whole bubble takes the tap, not only the letters. */
+.wholeBubble::after { content: ""; position: absolute; inset: 0; border-radius: 18px; }
+.bill:focus-visible, .words:focus-visible { outline: 3px solid #e8b86b; outline-offset: 3px; }
+.wholeBubble:focus-visible { outline: none; }
+.wholeBubble:focus-visible::after { outline: 3px solid #e8b86b; outline-offset: 3px; }
 
 @media (min-width: 1000px) and (min-height: 600px) {
   .stage {
