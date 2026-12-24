@@ -80,14 +80,19 @@ export default function Homepage() {
         <SecretRoom />
         {/* "Buy a coffee": $2 to read and chat for 12 hours, after a short free look. */}
         <CoffeePaywall />
+        {/* Who runs the café: folded behind a small "+". The privacy link stays
+            in sight, as California asks of a home page. */}
         <footer className="site-legal-footer" aria-label="Site operator and contact">
-          <p>
-            Dinelli’s Café is operated by ITHAC LLC ·{" "}
-            <a href="mailto:hello@dinelliscafe.com">hello@dinelliscafe.com</a>
-            {" · "}<a href="/dinellis-cafe">About</a>
-            {" · "}<a href="/support">Support</a>
-            {" · "}<a href="/privacy">Privacy</a>
-          </p>
+          <details>
+            <summary aria-label="About this site" title="About this site"><span aria-hidden="true">+</span></summary>
+            <p>
+              Dinelli’s Café is operated by ITHAC LLC ·{" "}
+              <a href="mailto:hello@dinelliscafe.com">hello@dinelliscafe.com</a>
+              {" · "}<a href="/dinellis-cafe">About</a>
+              {" · "}<a href="/support">Support</a>
+            </p>
+          </details>
+          <a href="/privacy">Privacy</a>
         </footer>
         {editMode && <ModuleNameBadge />}
         {/* Bouton save : caché en mode figé, visible uniquement en edit mode. */}
