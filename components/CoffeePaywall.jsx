@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { trackPriceWindow } from "../lib/analytics.js";
 import styles from "./CoffeePaywall.module.css";
 
 // After a short free look, Mike asks for a $2 coffee to read and chat for 12
@@ -135,6 +136,7 @@ export default function CoffeePaywall() {
     if (!text || chat.reply) return;
     setChat((now) => ({ ...now, value: "", said: [...now.said, text] }));
     if (offer.preview) return;
+    trackPriceWindow("mike_message", { offer: offer.kind });
     fetch("/api/coffee/mike", {
       method: "POST", cache: "no-store", headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ message: text })
@@ -146,6 +148,18 @@ export default function CoffeePaywall() {
         setTimeout(() => window.location.reload(), 3500);
       })
       .catch(() => {});
+  };
+
+  // Measured for the real window only, never for the owner's previews.
+  useEffect(() => {
+    if (offer && !offer.preview) trackPriceWindow("price_window_view", { offer: offer.kind });
+  }, [offer]);
+
+  const notePayClick = (event) => {
+    const link = event.target.closest?.("a[href]")?.getAttribute("href");
+    if (!link || offer.preview) return;
+    const plan = ["coffee", "month", "year"].find((name) => offer[name] === link);
+    if (plan) trackPriceWindow("pay_click", { offer: plan });
   };
 
   // The preview can be closed with Escape; the real window cannot.
@@ -222,7 +236,7 @@ export default function CoffeePaywall() {
   );
 
   return (
-    <div className={styles.backdrop} role="dialog" aria-modal="true" aria-labelledby="coffee-title">
+    <div className={styles.backdrop} role="dialog" aria-modal="true" aria-labelledby="coffee-title" onClickCapture={notePayClick}>
       <div className={styles.card} ref={cardRef} style={shift.x || shift.y ? { transform: `translate(${shift.x}px, ${shift.y}px)` } : undefined}>
         {offer.kind === "coffee" ? (
           <>
