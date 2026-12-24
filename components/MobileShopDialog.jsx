@@ -14,7 +14,7 @@ export default function MobileShopDialog({ html, selectedName, onClose }) {
     // Never assign another product's image or price through an approximate
     // match. Newsletter-only entries retain their real title and search link.
     const match = data?.products?.find((item) => item.name?.toLowerCase() === name.toLowerCase());
-    return { ...match, id: name, name, amazonUrl: `https://www.amazon.com/s?k=${encodeURIComponent(name)}` };
+    return { ...match, id: name, name, amazonUrl: match?.amazonUrl || `https://www.amazon.com/s?k=${encodeURIComponent(name)}` };
   }) : (data?.products || []);
   useEffect(() => {
     const abort = new AbortController();
@@ -51,9 +51,12 @@ export default function MobileShopDialog({ html, selectedName, onClose }) {
         return <a key={product.id || product.name} href={href} target="_blank" rel="noopener noreferrer"
           className={`m-shop-product${product.name === selectedName ? " is-selected" : ""}`}>
           <div className="m-shop-photo">{product.image ? <img src={product.image} alt="" loading="lazy" /> : <span aria-hidden="true">{product.emoji || "🛍"}</span>}</div>
-          <strong>{product.name}</strong><span>{product.price || "View on Amazon ↗"}</span>
+          <strong>{product.title || product.name}</strong><span>{product.price || "View on Amazon ↗"}</span>
         </a>;
       })}</div>
+      {data?.collectedAt && products.some(({ price }) => price) && <p className="m-shop-note">Photos and prices seen on Amazon on {
+        new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }).format(new Date(data.collectedAt))
+      } (New York). Prices can change.</p>}
       {data && !products.length && <p>No products are available in this edition.</p>}
     </div>
   </dialog>, document.body);

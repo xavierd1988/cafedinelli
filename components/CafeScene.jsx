@@ -294,7 +294,10 @@ function LeftBuilding() {
         setProducts((previous) => {
           const imageSource = apiProducts.length > 0 ? apiProducts : previous;
           const enriched = fromNewsletter.map((item) => {
-            const match = fuzzyMatchImage(item.name, imageSource);
+            // Searched by this exact name: never give a product another one's photo or price.
+            const exact = imageSource.find((p) => p.asin && p.name === item.name);
+            if (exact) return { ...item, title: exact.title, image: exact.image, asin: exact.asin, price: exact.price, amazonUrl: exact.amazonUrl };
+            const match = apiData?.source === "amazon-search" ? null : fuzzyMatchImage(item.name, imageSource);
             return match
               ? { ...item, image: match.image, asin: match.asin, price: match.price }
               : item;
@@ -506,7 +509,7 @@ function LeftBuilding() {
               target="_blank"
               rel="noopener noreferrer"
               className={`lb-shop-product${p.id === highlightedId ? " is-highlighted" : ""}${img ? " has-image" : ""}`}
-              title={p.name}
+              title={`${p.title || p.name}${p.price ? " · price on Amazon when last checked, it can change" : ""}`}
               onClick={() => trackClick(p, position)}
               onPointerEnter={() => startProductHover(p, position)}
               onPointerLeave={() => cancelProductHover(p, position)}
@@ -538,7 +541,7 @@ function LeftBuilding() {
                 <span className="lb-shop-product-price-badge">{price}</span>
               )}
               {/* Overlay nom + prix au hover (tooltip floating) */}
-              <span className="lb-shop-product-name">{p.name}</span>
+              <span className="lb-shop-product-name">{p.title || p.name}</span>
               <span className="lb-shop-product-price">{price || "see price"}</span>
             </a>
           );

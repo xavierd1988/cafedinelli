@@ -14,9 +14,33 @@ import { withStorageErrors } from "../../../lib/storagePolicy.js";
 
 import { getDailyProducts as getStaticDailyProducts, getProductsDateKey } from "../../../lib/productsStore.js";
 import { getCachedDailyProducts } from "../../../lib/dailyProductsStore.js";
+import { getShopProducts } from "../../../lib/shopProducts.js";
 
 async function handleGET() {
   const today = getProductsDateKey();
+
+  // 0. Real Amazon products collected once a day through DataForSEO.
+  const shop = await getShopProducts();
+  if (shop) {
+    return Response.json({
+      date: shop.day,
+      collectedAt: shop.collectedAt,
+      source: "amazon-search",
+      products: shop.products.map((p, i) => ({
+        id: `${shop.day}-${p.asin || i}`,
+        emoji: p.emoji,
+        name: p.name,
+        title: p.title || null,
+        search: p.search,
+        image: p.image || null,
+        asin: p.asin || null,
+        price: p.price || null,
+        amazonUrl: p.asin
+          ? `https://www.amazon.com/dp/${p.asin}`
+          : `https://www.amazon.com/s?k=${encodeURIComponent(p.search)}`
+      }))
+    });
+  }
 
   // 1. Tente le cache "live" généré par le cron
   const cached = await getCachedDailyProducts();
