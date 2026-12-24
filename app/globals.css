@@ -487,30 +487,6 @@ html[data-app-line="wide"] .m-duo-menu { margin-left: auto; width: 30px; height:
 .m-newsletter.is-fullscreen { box-sizing: border-box; min-height: 100%; }
 .m-newsletter.is-fullscreen .m-newsletter-heading > button { display: none; }
 
-.m-ad-welcome {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 14px;
-  color: #f5e6c5;
-  background: #291b13;
-  font-size: 15px;
-  line-height: 1.35;
-}
-.m-ad-welcome p { flex: 1; min-width: 0; margin: 0; }
-.m-ad-welcome strong { display: block; color: #e3a656; }
-.m-ad-welcome button {
-  flex: 0 0 auto;
-  min-height: 44px;
-  padding: 0 14px;
-  border: 0;
-  border-radius: 8px;
-  color: #291b13;
-  background: #e3a656;
-  font-weight: 600;
-}
-.m-ad-welcome .m-ad-welcome-close { padding: 0 8px; color: #f5e6c5; background: transparent; font-size: 20px; }
-
 .m-newsletter-html {
   flex: 1 0 auto;
   /* A wide table scrolls inside the paper; it must not widen the page, which

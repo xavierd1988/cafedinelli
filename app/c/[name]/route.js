@@ -3,7 +3,7 @@ import { CREATOR_COOKIE, CREATOR_COOKIE_SECONDS, creatorName } from "../../../li
 export const dynamic = "force-dynamic";
 
 // A creator's link: remembers who sent this visitor for 30 days, then opens
-// the café like one of our paid ads (first 12 hours free).
+// the café with the first 12 hours free, as these links were sent out saying.
 export async function GET(request, { params }) {
   const name = creatorName((await params).name);
   const home = new URL("/", request.url);

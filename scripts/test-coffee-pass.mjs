@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { CREATOR_COOKIE } from "../lib/creatorLinks.js";
 import {
   AD_COFFEE_COOKIE, adCoffeeDue, cafeDay, coffeeConfig, coffeePassSecondsLeft, createCoffeePass, fetchCheckoutSession, freeLookState, isPaidCoffeeSession, paidPlan, coffeePassEndingAt,
   isValidCoffeePass, readCookie, secondsUntilNextCafeDay
@@ -86,10 +87,12 @@ assert.equal(paidPlan({ ...paid, amount_total: 999 }, new Date(at + 3 * DAY)), n
 assert.ok(isValidCoffeePass(coffeePassEndingAt(secret, at + 31 * DAY), secret, new Date(at + 30 * DAY)));
 assert.equal(isValidCoffeePass(coffeePassEndingAt(secret, at + 31 * DAY), secret, new Date(at + 31 * DAY)), false);
 
-// A visitor from a paid ad gets one free coffee per browser; others get none.
+// Only a visitor from a /c/<name> link gets one free coffee per browser; an ad gives none.
 const statusUrl = "https://www.dinelliscafe.com/api/coffee/status";
-assert.equal(adCoffeeDue(`${statusUrl}?from=ad`, null), true);
+assert.equal(adCoffeeDue(`${statusUrl}?from=ad`, null), false, "a paid ad alone gives nothing");
+assert.equal(adCoffeeDue(`${statusUrl}?from=ad`, `${CREATOR_COOKIE}=sam`), true);
+assert.equal(adCoffeeDue(statusUrl, `${CREATOR_COOKIE}=sam`), false);
 assert.equal(adCoffeeDue(statusUrl, null), false);
-assert.equal(adCoffeeDue(`${statusUrl}?from=ad`, `${AD_COFFEE_COOKIE}=1`), false);
+assert.equal(adCoffeeDue(`${statusUrl}?from=ad`, `${CREATOR_COOKIE}=sam; ${AD_COFFEE_COOKIE}=1`), false);
 
 console.log("coffee pass tests ok");

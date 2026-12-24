@@ -58,7 +58,7 @@ export default function CoffeePaywall() {
       timer = setTimeout(() => setOffer(preview), previewKind === "coffee" ? freeLookLeftHere(FREE_LOOK_MS) : 0);
       return () => clearTimeout(timer);
     }
-    // Our paid ads carry utm_medium=paid: the server then gives a first coffee.
+    // /c/<name> links land with utm_medium=paid: the server then gives a first coffee.
     const statusUrl = params.get("utm_medium") === "paid" ? "/api/coffee/status?from=ad" : "/api/coffee/status";
     const check = () => fetch(statusUrl, { cache: "no-store" })
       .then((response) => (response.ok ? response.json() : null))
@@ -66,7 +66,6 @@ export default function CoffeePaywall() {
         if (cancelled || !status?.enabled || !status.paymentLink) return;
         setCoffee(status.unlocked ? { passKey: status.passKey, endsAt: status.coffeeEndsAt } : null);
         if (status.unlocked) {
-          if (status.adCoffee && params.get("utm_medium") === "paid") window.dispatchEvent(new Event("cafe-ad-welcome"));
           // Right after paying, the pass key shows big, to copy down.
           if (justPaid && status.passKey) setShowKey(true);
           // Look again when the 12 hours are over, even if the tab stays open.
