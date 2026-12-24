@@ -49,12 +49,18 @@ test("the address is never stored, and its fingerprint changes every day", async
   assert.notEqual(members[0].slice(11), members[1].slice(11));
 });
 
-test("the days measured by Vercel start the count, never add to our own, and are gone in a week", async () => {
+test("the days measured by Vercel start the count, each new visitor adds one, and they are gone in a week", async () => {
   const store = fakeStore();
+  const noon = at("2026-12-24T12:00:00Z");
   assert.equal(Object.keys(MEASURED_BEFORE).length, RECENT_DAYS);
-  assert.equal(await countRecentVisitors({ store, now: at("2026-12-24T12:00:00Z") }), 74);
-  await recordRecentVisitor("203.0.113.7", { store, secret, now: at("2026-12-24T12:00:00Z") });
-  assert.equal(await countRecentVisitors({ store, now: at("2026-12-24T12:00:00Z") }), 74, "the same day is not counted twice");
-  assert.equal(await countRecentVisitors({ store, now: at("2026-12-25T12:00:00Z") }), 72);
+  const before = await countRecentVisitors({ store, now: noon });
+  assert.equal(before, 72);
+  for (const [i, ip] of ["203.0.113.7", "203.0.113.8", "203.0.113.9"].entries()) {
+    await recordRecentVisitor(ip, { store, secret, now: noon });
+    assert.equal(await countRecentVisitors({ store, now: noon }), before + i + 1, "a new visitor shows at once");
+  }
+  await recordRecentVisitor("203.0.113.7", { store, secret, now: noon + 60_000 });
+  assert.equal(await countRecentVisitors({ store, now: noon + 60_000 }), 75, "the same visitor counts once a day");
+  assert.equal(await countRecentVisitors({ store, now: at("2026-12-25T12:00:00Z") }), 73);
   assert.equal(await countRecentVisitors({ store, now: at("2026-12-31T00:00:00Z") }), 0);
 });
