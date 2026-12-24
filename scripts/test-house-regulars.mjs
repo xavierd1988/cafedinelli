@@ -24,8 +24,8 @@ test("a whole day at the bar: always one or two characters, never more, on diffe
 
 test("they take turns: the one who has been there longest leaves, and someone else comes", () => {
   const turns = buildHouseDay(20000);
-  assert.ok(turns.length > 230, String(turns.length));
-  assert.ok(turns.every((turn) => turn.end - turn.start >= 190_000 && turn.end - turn.start <= 600_000));
+  assert.ok(turns.length > 120, String(turns.length));
+  assert.ok(turns.every((turn) => turn.end - turn.start >= 220_000 && turn.end - turn.start <= 1_700_000));
   turns.slice(1).forEach((turn, i) => {
     assert.equal(turn.start, turns[i].end);
     assert.deepEqual(turn.staying, turns[i].coming);
@@ -41,12 +41,12 @@ test("everyone sees the same scene, and two days differ", () => {
 test("lines come in order, inside their turn, from the two who are seated, without repeating soon", () => {
   const seen = new Map();
   for (const turn of [20000, 20811, 20812, 20900].flatMap((day) => buildHouseDay(day))) {
-    assert.ok(turn.lines.length >= 4);
+    assert.ok(turn.lines.length >= 8, `${turn.lines.length} lines`);
     turn.lines.forEach((line, i) => {
       assert.ok(line.at > turn.start && line.at < turn.end);
       if (i) {
         const gap = line.at - turn.lines[i - 1].at;
-        assert.ok(gap >= (line.who === turn.lines[i - 1].who ? 2200 : 4500), `${gap} ms before "${line.text}"`);
+        assert.ok(gap >= (line.who === turn.lines[i - 1].who ? 5000 : 15_000), `${gap} ms before "${line.text}"`);
       }
       assert.ok([turn.staying.who, turn.coming.who].includes(line.who));
     });
