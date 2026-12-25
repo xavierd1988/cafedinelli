@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { trackPriceWindow } from "../lib/analytics.js";
-import { guideIsDone, guideIsDue, shouldGuide } from "../lib/cafeGuide.js";
+import { guideIsDone, guideIsDue } from "../lib/cafeGuide.js";
 import CafeGuide from "./CafeGuide.jsx";
 import styles from "./CoffeePaywall.module.css";
 
@@ -24,7 +24,8 @@ export default function CoffeePaywall() {
   // The coffee running here: its pass key (CAFE-7K4M) and when it ends.
   const [coffee, setCoffee] = useState(null);
   const [showKey, setShowKey] = useState(false);
-  // The short guide, once per device, after the café opens (see cafeGuide).
+  // The short guide: for now only with ?coffee=preview-guide, while a new one
+  // is being made. Openings are still noted (see cafeGuide).
   const [guide, setGuide] = useState(false);
   // "I already have a pass key": the box to type it on another device.
   const [keyBox, setKeyBox] = useState(null);
@@ -76,7 +77,6 @@ export default function CoffeePaywall() {
           // Right after paying, the pass key shows big, to copy down.
           if (justPaid && status.passKey) setShowKey(true);
           if (justPaid) guideIsDue();
-          if (shouldGuide()) setGuide(true);
           // Look again when the 12 hours are over, even if the tab stays open.
           const left = Number(status.coffeeSeconds);
           // (A month is longer than a timer can hold, so at most a day at a time.)
@@ -107,7 +107,6 @@ export default function CoffeePaywall() {
           if (!status?.unlocked) return;
           setCoffee({ passKey: status.passKey, endsAt: status.coffeeEndsAt });
           guideIsDue();
-          if (shouldGuide()) setGuide(true);
           setKeyBox(null);
           setChat(null);
           setOffer(null);

@@ -44,4 +44,6 @@ const paywall = await readFile(new URL("../components/CoffeePaywall.jsx", import
 assert.match(paywall, /guide && !showKey/);
 assert.equal((paywall.match(/guideIsDue\(\)/g) || []).length, 4, "paid, unlocked from elsewhere, pass key, Mike");
 assert.match(paywall, /if \(justPaid\) guideIsDue\(\)/);
+// Off for readers for now: only the owner's preview starts it.
+assert.deepEqual(paywall.match(/setGuide\([^)]*\)/g), ['setGuide("preview")', "setGuide(false)"]);
 console.log("PASS: the guide shows once, after opening the café, and its words stay on screen.");
