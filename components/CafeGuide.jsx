@@ -20,7 +20,7 @@ const STEPS = [
   },
   {
     find: () => shown([".m-chat-mike-btn", ".mike-silhouette"]),
-    title: "Mike, the barman",
+    title: "Mike, the bartender",
     text: "Tap his button to chat with him.",
     sceneText: "Click him at the counter to chat with him."
   },
