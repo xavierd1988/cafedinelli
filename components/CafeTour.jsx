@@ -178,7 +178,7 @@ function Picture({ id, data, onStory, onNext }) {
   if (id === "searches") return <Searches searches={data.trends.searches} updatedAt={data.trends.updatedAt} />;
   if (id === "topics") return <Topics topics={data.trends.topics} />;
   if (id === "tools") {
-    return <div className={`${styles.card} ${styles.dark}`}><p className={styles.kicker}>Rising keywords · 7 days</p><Ranking rows={data.keywords} /></div>;
+    return <div className={`${styles.card} ${styles.rising}`}><p className={styles.kicker}>Rising keywords · 7 days</p><Ranking rows={data.keywords} /></div>;
   }
   if (id === "shop") {
     const items = data.products.length ? data.products : Array.from({ length: 6 }, () => null);
