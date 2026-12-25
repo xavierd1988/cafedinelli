@@ -28,6 +28,9 @@ calls.length = 0;
 trackTour("tour_skip", { screen: "searches", number: 2, seconds: 6 });
 assert.deepEqual(calls, [["set", "ad", "calm"], ["set", "tour_seconds", "6"], ["set", "tour_skipped_at", "2_searches"], ["event", "tour_skip"]]);
 calls.length = 0;
+trackTour("tour_headline", { screen: "news", number: 1, seconds: 4 });
+assert.deepEqual(calls, [["set", "ad", "calm"], ["set", "tour_seconds", "4"], ["event", "tour_headline"]], "neither a skip nor an end");
+calls.length = 0;
 trackTour("tour_off");
 trackTour("tour_off"); // once per visit
 assert.deepEqual(calls, [["set", "ad", "calm"], ["event", "tour_off"]]);

@@ -7,8 +7,9 @@ import styles from "./CafeTour.module.css";
 
 // The opening tour: one idea per screen, a moving picture made of today's own
 // news, searches and products, a few large words and one large button. A quiet
-// Skip under it closes the tour, like the last button; the free reading time
-// starts after either one (see CoffeePaywall).
+// Skip under it closes the tour, like the last button; so does a tap on a headline
+// of the first screen, which opens the paper at that story. The free reading time
+// starts after any of them (see CoffeePaywall).
 const SCREENS = [
   { id: "news", title: "What really happened. Stop missing it.", text: "The whole day, in a few lines.", next: "Show me" },
   { id: "searches", title: "What everyone’s searching on Google.", text: "Real searches. Last 24 hours." },
@@ -30,6 +31,16 @@ function readHeadlines() {
     if (rows.length) return rows.slice(0, 3);
   }
   return [];
+}
+
+// The story behind a headline of the first screen, in the paper on the page.
+function showStory(title) {
+  const story = [...document.querySelectorAll(".m-newsletter-html, .paper-newsletter-html")]
+    .flatMap((paper) => [...paper.querySelectorAll("strong, b")])
+    .find((node) => node.getClientRects().length && node.textContent.trim().replace(/:$/, "") === title)?.parentElement;
+  if (!story) return;
+  story.scrollIntoView({ block: "center" });
+  story.animate?.([{ backgroundColor: "#ffe9a8" }, { backgroundColor: "#ffe9a8", offset: 0.6 }, { backgroundColor: "transparent" }], 2600);
 }
 
 function useTourData() {
@@ -117,17 +128,24 @@ function Topics({ topics }) {
   );
 }
 
-function Picture({ id, data }) {
+function Picture({ id, data, onStory }) {
   if (id === "news") {
     const rows = data.headlines.length ? data.headlines : [null, null, null];
+    // Anywhere on the card: a tap beside the stories opens the first one.
+    const open = (event) => {
+      const row = data.headlines[Number(event.target.closest("button")?.value || 0)];
+      if (row) onStory(row.title);
+    };
     return (
-      <div className={`${styles.card} ${styles.paper}`}>
+      <div className={`${styles.card} ${styles.paper}`} onClick={open}>
         <p className={styles.kicker}>Today’s headlines</p>
-        {rows.map((row, index) => (
-          <div key={row?.title || index} className={styles.story} style={{ "--i": index }}>
-            {row ? <><strong>{row.title}</strong><span>{row.after}</span></> : <><i className={styles.blank} /><i className={styles.blank} /></>}
-          </div>
-        ))}
+        {rows.map((row, index) => (row ? (
+          <button key={row.title} type="button" value={index} className={styles.story} style={{ "--i": index }}>
+            <strong>{row.title}</strong><span>{row.after}</span>
+          </button>
+        ) : (
+          <div key={index} className={styles.story} style={{ "--i": index }}><i className={styles.blank} /><i className={styles.blank} /></div>
+        )))}
       </div>
     );
   }
@@ -180,6 +198,8 @@ export default function CafeTour({ onEnd, measured = false }) {
     if (measured) trackTour(step, { screen: screen.id, number: index + 1, seconds: Math.max(1, Math.round((Date.now() - startedRef.current) / 1000)) });
     onEnd();
   };
+  // Once the tour is gone, and the page scrolls again.
+  const openStory = (title) => { leave("tour_headline"); setTimeout(() => showStory(title), 60); };
 
   // The page waits behind: it does not scroll, and the keyboard stays here.
   useEffect(() => {
@@ -211,8 +231,8 @@ export default function CafeTour({ onEnd, measured = false }) {
     <div className={styles.tour} role="dialog" aria-modal="true" aria-labelledby="cafe-tour-title" aria-describedby="cafe-tour-text"
       onTouchStart={(event) => { touchRef.current = { x: event.touches[0].clientX, y: event.touches[0].clientY }; }} onTouchEnd={onTouchEnd}>
       <div ref={boxRef} className={styles.window}>
-        <div className={`${styles.stage} ${styles[screen.id]}`} aria-hidden="true">
-          <div key={screen.id} className={styles.picture}><Picture id={screen.id} data={data} /></div>
+        <div className={`${styles.stage} ${styles[screen.id]}`} aria-hidden={screen.id !== "news"}>
+          <div key={screen.id} className={styles.picture}><Picture id={screen.id} data={data} onStory={openStory} /></div>
         </div>
         <div className={styles.words}>
           <div key={screen.id} className={styles.text} aria-live="polite">

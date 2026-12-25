@@ -63,4 +63,6 @@ assert.match(paywall, /if \(insideCafeApp\(\)\) return;\s+const step/, "never in
 const tour = await readFile(new URL("../components/CafeTour.jsx", import.meta.url), "utf8");
 assert.match(tour, /disabled=\{isLast\} onClick=\{\(\) => leave\("tour_skip"\)\}>Skip</, "Skip on every screen but the last, which has its own way out");
 assert.match(tour, /const leave = \(step\) => \{\s+if \(measured\) trackTour\(step, [^\n]+\n\s+onEnd\(\);/, "Skip ends the tour like the last button; previews are not counted");
+assert.match(tour, /leave\("tour_headline"\); setTimeout\(\(\) => showStory\(title\)/, "a headline ends the tour, then opens its story");
+assert.match(tour, /aria-hidden=\{screen.id !== "news"\}/, "the headlines are buttons: never hidden from a screen reader");
 console.log("PASS: the opening tour shows once, with the café's own lists, before the free look.");
