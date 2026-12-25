@@ -2,8 +2,8 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { trackPriceWindow } from "../lib/analytics.js";
-import { guideIsDone, guideIsDue } from "../lib/cafeGuide.js";
-import CafeGuide from "./CafeGuide.jsx";
+import { shouldTour, tourIsDone } from "../lib/cafeTour.js";
+import CafeTour from "./CafeTour.jsx";
 import styles from "./CoffeePaywall.module.css";
 
 // After a short free look, Mike asks for a $2 coffee to read and chat for 12
@@ -15,7 +15,7 @@ import styles from "./CoffeePaywall.module.css";
 // buttons then go nowhere and it closes with Escape.
 const PREVIEW_LINK = "#coffee-preview";
 const PREVIEWS = { preview: "coffee", "preview-month": "coffee-month", "preview-year": "coffee-month-year" };
-const FREE_LOOK_MS = 120_000; // same as FREE_LOOK_SECONDS in lib/coffeePass.js
+const FREE_LOOK_MS = 45_000; // same as FREE_LOOK_SECONDS in lib/coffeePass.js
 
 export default function CoffeePaywall() {
   // What is offered: { kind, coffee, month, year, preview }, links included.
@@ -24,9 +24,9 @@ export default function CoffeePaywall() {
   // The coffee running here: its pass key (CAFE-7K4M) and when it ends.
   const [coffee, setCoffee] = useState(null);
   const [showKey, setShowKey] = useState(false);
-  // The short guide: for now only with ?coffee=preview-guide, while a new one
-  // is being made. Openings are still noted (see cafeGuide).
-  const [guide, setGuide] = useState(false);
+  // The opening tour, once per device: null until we know, then "first" or
+  // "preview" while it shows, then "over". The free look starts after it.
+  const [tour, setTour] = useState(null);
   // "I already have a pass key": the box to type it on another device.
   const [keyBox, setKeyBox] = useState(null);
   // The chat with Mike, opened by tapping him: the reader's messages so far.
@@ -38,6 +38,16 @@ export default function CoffeePaywall() {
   const scrolledRef = useRef(false);
 
   useEffect(() => {
+    if (insideCafeApp()) return;
+    const step = new URLSearchParams(window.location.search).get("coffee");
+    // ?coffee=preview-guide shows the tour, without marking it as seen. Back
+    // from paying, or on the owner's other previews, there is no tour.
+    if (step === "preview-guide") setTour("preview");
+    else setTour(!step && shouldTour() ? "first" : "over");
+  }, []);
+
+  useEffect(() => {
+    if (tour !== "over") return;
     // Inside the iOS app the coffee is an In-App Purchase with its own
     // window (App Store rules), so this Stripe window never shows there.
     if (insideCafeApp()) return;
@@ -58,8 +68,7 @@ export default function CoffeePaywall() {
       setShowKey(true);
       return;
     }
-    // ?coffee=preview-guide shows the guide, without marking it as seen.
-    if (params.get("coffee") === "preview-guide") { setGuide("preview"); return; }
+    if (params.get("coffee") === "preview-guide") return;
     const previewKind = PREVIEWS[params.get("coffee")];
     if (previewKind) {
       const preview = { kind: previewKind, coffee: PREVIEW_LINK, month: PREVIEW_LINK, year: PREVIEW_LINK, preview: true };
@@ -76,7 +85,6 @@ export default function CoffeePaywall() {
         if (status.unlocked) {
           // Right after paying, the pass key shows big, to copy down.
           if (justPaid && status.passKey) setShowKey(true);
-          if (justPaid) guideIsDue();
           // Look again when the 12 hours are over, even if the tab stays open.
           const left = Number(status.coffeeSeconds);
           // (A month is longer than a timer can hold, so at most a day at a time.)
@@ -94,7 +102,7 @@ export default function CoffeePaywall() {
       .catch(() => {});
     check();
     return () => { cancelled = true; if (timer) clearTimeout(timer); };
-  }, []);
+  }, [tour]);
 
   // While the window blocks a reader, look again now and then: if the coffee
   // was just paid from another browser on the same connection, it opens here.
@@ -106,7 +114,6 @@ export default function CoffeePaywall() {
         .then((status) => {
           if (!status?.unlocked) return;
           setCoffee({ passKey: status.passKey, endsAt: status.coffeeEndsAt });
-          guideIsDue();
           setKeyBox(null);
           setChat(null);
           setOffer(null);
@@ -127,7 +134,7 @@ export default function CoffeePaywall() {
     })
       .then((response) => response.json().catch(() => ({})))
       .then((result) => {
-        if (result?.unlocked) { guideIsDue(); window.location.reload(); return; }
+        if (result?.unlocked) { window.location.reload(); return; }
         const error = {
           wrong: "That pass key does not work. Check each letter and try again.",
           tries: "Too many tries. Wait ten minutes, then try again.",
@@ -153,7 +160,6 @@ export default function CoffeePaywall() {
       .then((response) => (response.ok ? response.json() : null))
       .then((result) => {
         if (!result?.unlocked) return;
-        guideIsDue();
         setChat((now) => (now ? { ...now, reply: result.reply } : now));
         setTimeout(() => window.location.reload(), 3500);
       })
@@ -226,12 +232,11 @@ export default function CoffeePaywall() {
   }, [offer]);
 
   if (!offer) {
-    const endGuide = () => { if (guide !== "preview") guideIsDone(); setGuide(false); };
+    const endTour = () => { if (tour === "first") tourIsDone(); setTour("over"); };
     return (
       <>
         {coffee?.passKey && <PassKey passKey={coffee.passKey} endsAt={coffee.endsAt} open={showKey} setOpen={setShowKey} />}
-        {/* After the pass key has been written down, never over it. */}
-        {guide && !showKey && <CafeGuide onEnd={endGuide} />}
+        {(tour === "first" || tour === "preview") && <CafeTour onEnd={endTour} />}
       </>
     );
   }
