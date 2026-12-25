@@ -5,13 +5,14 @@ import { trackTour } from "../lib/analytics.js";
 import { keywordsForTour, productsForTour, trendsForTour } from "../lib/cafeTour.js";
 import styles from "./CafeTour.module.css";
 
-// The opening tour: one idea per screen, a moving picture made of today's own
+// The opening tour: the café itself, then one idea per screen, a moving picture made of today's own
 // news, searches and products, a few large words and one large button. A quiet
 // Skip under it closes the tour, like the last button; so does a tap on a headline
-// of the first screen, which opens the paper at that story. The free reading time
+// of the news screen, which opens the paper at that story. The free reading time
 // starts after any of them (see CoffeePaywall).
 const SCREENS = [
-  { id: "news", title: "What really happened. Stop missing it.", text: "The whole day, in a few lines.", next: "Show me" },
+  { id: "cafe", title: "The café that serves what people Google, every morning.", text: "News, searches, trends. Fresh today.", next: "Show me" },
+  { id: "news", title: "What really happened. Stop missing it.", text: "The whole day, in a few lines." },
   { id: "searches", title: "What everyone’s searching on Google.", text: "Real searches. Last 24 hours." },
   { id: "topics", title: "Look by category.", text: "News, finance, tech, sports." },
   { id: "tools", title: "What the pros pay for.", text: "The fastest-rising keywords." },
@@ -33,7 +34,7 @@ function readHeadlines() {
   return [];
 }
 
-// The story behind a headline of the first screen, in the paper on the page.
+// The story behind a headline of the news screen, in the paper on the page.
 function showStory(title) {
   const story = [...document.querySelectorAll(".m-newsletter-html, .paper-newsletter-html")]
     .flatMap((paper) => [...paper.querySelectorAll("strong, b")])
@@ -128,7 +129,9 @@ function Topics({ topics }) {
   );
 }
 
-function Picture({ id, data, onStory }) {
+function Picture({ id, data, onStory, onNext }) {
+  // A tap on the café goes in, like the button below it.
+  if (id === "cafe") return <div className={styles.front} onClick={onNext} />;
   if (id === "news") {
     const rows = data.headlines.length ? data.headlines : [null, null, null];
     // Anywhere on the card: a tap beside the stories opens the first one.
@@ -232,7 +235,7 @@ export default function CafeTour({ onEnd, measured = false }) {
       onTouchStart={(event) => { touchRef.current = { x: event.touches[0].clientX, y: event.touches[0].clientY }; }} onTouchEnd={onTouchEnd}>
       <div ref={boxRef} className={styles.window}>
         <div className={`${styles.stage} ${styles[screen.id]}`} aria-hidden={screen.id !== "news"}>
-          <div key={screen.id} className={styles.picture}><Picture id={screen.id} data={data} onStory={openStory} /></div>
+          <div key={screen.id} className={styles.picture}><Picture id={screen.id} data={data} onStory={openStory} onNext={() => go(1)} /></div>
         </div>
         <div className={styles.words}>
           <div key={screen.id} className={styles.text} aria-live="polite">
