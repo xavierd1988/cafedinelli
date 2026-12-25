@@ -37,8 +37,8 @@ for (const empty of [null, {}, { categories: "x", products: 3, snapshot: {} }]) 
 
 // The words people type are Google's own, about that search only, and never cut or invented.
 const queries = ["cvs", "is walgreens open on christmas", "cvs holiday hours", "is cvs open on christmas", "cvs near me"];
-assert.deepEqual(searchesForTour([{ title: "christmas", volume: 9, queries: ["weather"] }, { title: "cvs", volume: 200000, queries }]),
-  [{ title: "cvs", rank: 2, count: "200K+", typed: ["is cvs open on christmas", "cvs holiday hours", "cvs near me"] }]);
+assert.deepEqual(searchesForTour([{ title: "christmas", volume: 9, queries: ["weather"] }, { title: "cvs", volume: 200000, queries }, { title: "cvs again", queries }]),
+  ["is cvs open on christmas"]);
 
 // First the tour, with no way to skip it, then the free look starts counting.
 const paywall = await readFile(new URL("../components/CoffeePaywall.jsx", import.meta.url), "utf8");

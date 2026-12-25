@@ -8,33 +8,13 @@ import styles from "./CafeTour.module.css";
 // news, searches and products, a few large words and one button. There is no
 // way to skip it; the free reading time starts after it (see CoffeePaywall).
 const SCREENS = [
-  { id: "news", title: "What really happened.", text: "The day’s headlines, in a few clear lines, each with its source." },
-  { id: "searches", title: "What people are looking for.", text: "Understand what’s going on now, by what they search on Google." },
-  { id: "topics", title: "Look by category.", text: "News, finance, tech, sports and more. Pick what you like." },
-  { id: "tools", title: "What the pros pay for.", text: "The fastest-rising keywords, from paid professional tools." },
-  { id: "shop", title: "What they buy.", text: "The products people are buying, all in the Shop." },
-  { id: "bar", title: "Your friends are at the bar.", text: "Take a seat, say hello and chat. Mike, the bartender, is there too." }
-];
-// Two drafts for the owner to compare. Both go straight to the point: one idea
-// a screen, read at a glance. ?tour=simple states it, ?tour=emotion adds the feeling.
-const PRICE = "Look around for free. Then $2 for 12 hours.";
-const SCREENS_SIMPLE = [
-  { id: "news", title: "What really happened.", text: "The whole day, in a few lines." },
-  { id: "searches", logo: true, title: "What everyone’s searching on Google.", text: "Real searches. Last 24 hours." },
+  { id: "news", title: "What really happened. Stop missing it.", text: "The whole day, in a few lines.", next: "Show me" },
+  { id: "searches", title: "What everyone’s searching on Google.", text: "Real searches. Last 24 hours." },
   { id: "topics", title: "Look by category.", text: "News, finance, tech, sports." },
   { id: "tools", title: "What the pros pay for.", text: "The fastest-rising keywords." },
   { id: "shop", title: "What they buy.", text: "All in the Shop." },
-  { id: "bar", title: "Your friends are at the bar.", text: "Sit down. Say hello.", note: PRICE }
+  { id: "bar", title: "Your friends are at the bar.", text: "Sit down. Say hello.", note: "Look around for free. Then $2 for 12 hours." }
 ];
-const SCREENS_EMOTION = [
-  { id: "news", noise: true, next: "Show me", title: "What really happened. Stop missing it.", text: "The whole day, in a few lines." },
-  { id: "searches", logo: true, next: "What else?", title: "It’s on everyone’s mind. Right now.", text: "What people search on Google." },
-  { id: "topics", next: "Keep going", title: "Look by category. Get hooked.", text: "News, finance, tech, sports." },
-  { id: "tools", next: "I want to see", title: "What the pros pay for. Now you know too.", text: "The fastest-rising keywords." },
-  { id: "shop", next: "One last thing", title: "What they buy. You’ll want it too.", text: "All in the Shop." },
-  { id: "bar", next: "Come on in", title: "Don’t sit alone. Your friends are here.", text: "Mike saved you a seat at the bar.", note: PRICE }
-];
-const DRAFTS = { simple: SCREENS_SIMPLE, emotion: SCREENS_EMOTION };
 const TOPIC_MS = 1900;
 
 function readHeadlines() {
@@ -75,40 +55,13 @@ function useTourData() {
   return data;
 }
 
-// A search box where today's searches type themselves. Under it, the very
-// words people type about it, then how many searches that makes.
-function Searches({ searches, logo }) {
-  const [at, setAt] = useState({ index: 0, letters: 0 });
-  const search = searches[at.index % (searches.length || 1)];
-  const typing = Boolean(search) && at.letters < search.title.length;
-  useEffect(() => {
-    if (!search) return;
-    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const timer = setTimeout(() => setAt((now) => (typing
-      ? { ...now, letters: still ? search.title.length : now.letters + 1 }
-      : { index: now.index + 1, letters: 0 })), typing ? (at.letters ? 55 : 450) : 3400);
-    return () => clearTimeout(timer);
-  }, [search, typing, at.letters]);
+// One search box per line, already filled in, as people typed them.
+function Searches({ searches }) {
+  const lines = searches.length ? searches : Array.from({ length: 6 }, () => null);
   return (
-    <div className={`${styles.google}${logo ? ` ${styles.withLogo}` : ""}`}>
-      {logo && <div className={styles.logo}><GoogleLogo /><svg className={styles.arrow} viewBox="0 0 70 60"><path d="M4 12C34 4 56 18 54 50M42 38l12 13 12-14" /></svg></div>}
-      <div className={`${styles.box}${search?.title.length > 22 ? ` ${styles.long}` : ""}`}>
-        <Lens />
-        <span>{search?.title.slice(0, at.letters)}<i className={styles.caret} /></span>
-      </div>
-      <div className={styles.typed}>
-        <p className={styles.kicker}>What people type</p>
-        <ul key={search?.title || "blank"}>
-          {(search?.typed || [null, null, null]).map((words, index) => (
-            <li key={words || index} style={{ "--i": index, visibility: words && typing ? "hidden" : undefined }}>
-              <Lens />{words ? <span>{words}</span> : <span className={styles.blank} />}
-            </li>
-          ))}
-        </ul>
-      </div>
-      <p className={styles.total} style={{ visibility: !search || typing ? "hidden" : undefined }}>
-        <strong>{search?.count || "–"}</strong> searches in 24 hours<small>No. {search?.rank || 1} in the United States</small>
-      </p>
+    <div className={styles.google}>
+      <p><GoogleLogo />Typed on Google</p>
+      <ul>{lines.map((words, index) => <li key={words || index}><Lens />{words ? <span>{words}</span> : <span className={styles.blank} />}</li>)}</ul>
     </div>
   );
 }
@@ -162,16 +115,7 @@ function Topics({ topics }) {
   );
 }
 
-// Too much at once: the day's searches everywhere, before the news falls into place.
-function Noise({ topics }) {
-  const words = topics.flatMap((topic) => topic.rows.map((row) => row.title)).filter((word, index, all) => all.indexOf(word) === index).slice(0, 12);
-  return <div className={styles.noise}>{words.map((word, index) => <span key={word} style={{ "--i": index }}>{word}</span>)}</div>;
-}
-
-function Picture({ id, data, noise, logo }) {
-  if (id === "news" && noise) {
-    return <div className={styles.calm}><Noise topics={data.trends.topics} /><Picture id="news" data={data} /></div>;
-  }
+function Picture({ id, data }) {
   if (id === "news") {
     const rows = data.headlines.length ? data.headlines : [null, null, null];
     return (
@@ -185,9 +129,7 @@ function Picture({ id, data, noise, logo }) {
       </div>
     );
   }
-  if (id === "searches") {
-    return <Searches searches={data.trends.searches} logo={logo} />;
-  }
+  if (id === "searches") return <Searches searches={data.trends.searches} />;
   if (id === "topics") return <Topics topics={data.trends.topics} />;
   if (id === "tools") {
     return <div className={`${styles.card} ${styles.dark}`}><p className={styles.kicker}>Rising keywords · 7 days</p><Ranking rows={data.keywords} /></div>;
@@ -216,14 +158,13 @@ function Picture({ id, data, noise, logo }) {
 
 export default function CafeTour({ onEnd }) {
   const [index, setIndex] = useState(0);
-  const [screens] = useState(() => DRAFTS[new URLSearchParams(window.location.search).get("tour")] || SCREENS);
   const data = useTourData();
   const boxRef = useRef(null);
   const nextRef = useRef(null);
   const touchRef = useRef(null);
-  const screen = screens[index];
-  const isLast = index === screens.length - 1;
-  const go = (step) => setIndex((now) => Math.max(0, Math.min(screens.length - 1, now + step)));
+  const screen = SCREENS[index];
+  const isLast = index === SCREENS.length - 1;
+  const go = (step) => setIndex((now) => Math.max(0, Math.min(SCREENS.length - 1, now + step)));
 
   // The page waits behind: it does not scroll, and the keyboard stays here.
   useEffect(() => {
@@ -256,7 +197,7 @@ export default function CafeTour({ onEnd }) {
       onTouchStart={(event) => { touchRef.current = { x: event.touches[0].clientX, y: event.touches[0].clientY }; }} onTouchEnd={onTouchEnd}>
       <div ref={boxRef} className={styles.window}>
         <div className={`${styles.stage} ${styles[screen.id]}`} aria-hidden="true">
-          <div key={screen.id} className={styles.picture}><Picture id={screen.id} data={data} noise={screen.noise} logo={screen.logo} /></div>
+          <div key={screen.id} className={styles.picture}><Picture id={screen.id} data={data} /></div>
         </div>
         <div className={styles.words}>
           <div key={screen.id} className={styles.text} aria-live="polite">
@@ -264,8 +205,8 @@ export default function CafeTour({ onEnd }) {
             <p id="cafe-tour-text">{screen.text}</p>
             {screen.note && <p className={styles.note}>{screen.note}</p>}
           </div>
-          <div className={styles.dots} role="img" aria-label={`${index + 1} of ${screens.length}`}>
-            {screens.map((item, at) => <i key={item.id} className={at === index ? styles.dotOn : undefined} />)}
+          <div className={styles.dots} role="img" aria-label={`${index + 1} of ${SCREENS.length}`}>
+            {SCREENS.map((item, at) => <i key={item.id} className={at === index ? styles.dotOn : undefined} />)}
           </div>
           <button ref={nextRef} type="button" className={styles.next} onClick={() => (isLast ? onEnd() : go(1))}>
             {screen.next || (isLast ? "Enter the café" : "Continue")}
