@@ -253,3 +253,14 @@ launchctl load   ~/Library/LaunchAgents/com.dinellis.<name>.plist
 - `CRON_SECRET` — Bearer used by eye → Vercel POSTs. Stored in `~/pixoo-dashboard/.env` on eye and as an env var on Vercel.
 - `NEWSLETTER_SECRET` — used by whatever forwards the daily email to `/api/newsletter` POST. **Check this if the newsletter date is stale.**
 - `X_USER`, `X_PASS`, `X_HANDLE` — used by `scrape_x.py --login-auto` if you want to relog. Currently the script uses cookies in `x_storage_state.json` (Playwright session).
+
+## The paper's Amazon lists (since 25 December 2026)
+
+Amazon refuses its Best Sellers and Movers & Shakers pages to robots, so the
+morning task leaves both sections empty. `/api/cron/shop-products` collects 30
+everyday searches through DataForSEO from 8 AM New York (`lib/shopProducts.js`,
+about $0.045 a day) and builds two lists: products with Amazon's Best Seller
+badge, and the most bought products of the past month. `lib/amazonSections.js`
+prints them in the empty sections when the paper arrives, or as soon as the
+lists are ready; the second one is titled "Most Bought", because Movers &
+Shakers is Amazon's own chart. The Shop shows the same products.

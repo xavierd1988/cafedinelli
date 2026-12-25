@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { SHOP_KEYS, SHOP_MAX_SEARCHES, SHOP_TASK_POST_URL, getShopProducts, pickShopProduct, runShopProducts, shopDay, shopSearches } from "../lib/shopProducts.js";
+import { SHOP_KEYS, SHOP_MAX_SEARCHES, SHOP_AISLES, SHOP_TASK_POST_URL, buildAmazonLists, getShopProducts, readAisle, runShopProducts, shopDay } from "../lib/shopProducts.js";
 
 function fakeStore() {
   const data = new Map();
@@ -20,30 +20,40 @@ const item = (title, extra = {}) => ({ type: "amazon_serp", title, data_asin: `B
   image_url: "https://m.media-amazon.com/images/I/a.jpg", price_from: 12.5, price_to: null, currency: "USD",
   rating: { value: "4.6", votes_count: 300, rating_max: "5" }, ...extra });
 
-// Choosing the product.
-const good = item("Acme Glass Teapot, 32 oz Borosilicate with Infuser");
-assert.deepEqual(pickShopProduct([
-  item("Glass Teapot sponsored", { type: "amazon_paid" }), item("Garden Hose 50 ft"), item("Glass teapot borosilicate", { image_url: "http://evil.example/x.jpg" }),
-  item("Glass teapot borosilicate", { currency: "EUR" }), item("Glass teapot borosilicate", { price_from: null }),
-  item("Glass teapot, unrated", { rating: null }), good], "glass teapot borosilicate"),
-{ asin: good.data_asin, title: "Acme Glass Teapot", image: good.image_url, price: "$12.50" });
-assert.equal(pickShopProduct([good], "glass teapot", new Set([good.data_asin])), null);
-assert.equal(pickShopProduct(null, "glass teapot"), null);
-assert.equal(pickShopProduct([item("Brass Trays", { price_to: 20 })], "brass tray").price, "From $12.50");
+// Reading one aisle: ads, other currencies, foreign photos and names the paper
+// could not find again are left out.
+const badge = item("Acme Trash Bags, 13 Gallon, 100 Count", { is_best_seller: true, bought_past_month: 5000 });
+const top = item("Bravo Trash Bags — Drawstring", { bought_past_month: 100000 });
+const aisle = readAisle([item("Ad", { type: "amazon_paid", is_best_seller: true, bought_past_month: 9e6 }), badge, top, item("Never bought"),
+  item("Euro bags", { currency: "EUR", bought_past_month: 9e6 }), item("No price", { price_from: null, bought_past_month: 9e6 }),
+  item("Bad photo", { image_url: "http://evil.example/x.jpg", bought_past_month: 9e6 }),
+  item("Quoted photo", { image_url: 'https://m.media-amazon.com/a.jpg" onload="x', bought_past_month: 9e6 }),
+  item("5 Player Card Game", { bought_past_month: 9e6 })]);
+assert.deepEqual(aisle.best.map(({ asin }) => asin), [badge.data_asin]);
+assert.deepEqual(aisle.bought.map(({ asin }) => asin), [top.data_asin, badge.data_asin]);
+assert.deepEqual(aisle.best[0], { asin: badge.data_asin, name: "Acme Trash Bags", title: "Acme Trash Bags", image: badge.image_url, price: "$12.50", bought: 5000, badge: true });
+assert.ok(!aisle.bought[0].name.includes("—"));
+assert.equal(readAisle([item("Brass Trays", { price_to: 20, bought_past_month: 50 })]).bought[0].price, "From $12.50");
+assert.deepEqual(readAisle(null), { best: [], bought: [] });
 
-// The shop day starts at 10 AM in New York.
-assert.equal(shopDay(Date.parse("2026-12-24T14:59:00Z")), "2026-12-23");
-assert.equal(shopDay(Date.parse("2026-12-24T15:00:00Z")), "2026-12-24");
-const pool = shopSearches(null, "2026-12-24");
-assert.equal(pool.length, SHOP_MAX_SEARCHES);
-assert.ok(pool.every(({ search }) => search && !search.includes("+")));
-const paper = { date: "2026-12-24", html: "<h2>AMAZON BEST SELLERS</h2><table><tr><td>1.</td><td>Stanley Quencher Tumbler 40 oz</td><td>x</td></tr></table>" };
-assert.equal(shopSearches(paper, "2026-12-24")[0].name, "Stanley Quencher Tumbler 40 oz");
-assert.equal(shopSearches(paper, "2026-12-25").length, SHOP_MAX_SEARCHES);
+// The lists: most bought first, one per aisle, never the same product twice.
+{
+  const one = readAisle([item("Alpha one", { is_best_seller: true, bought_past_month: 10 }), item("Alpha two", { is_best_seller: true, bought_past_month: 900 })]);
+  const { best, bought } = buildAmazonLists([one, aisle, null, one]);
+  assert.deepEqual(best.map(({ name }) => name), ["Acme Trash Bags", "Alpha two", "Alpha one"]);
+  assert.deepEqual(bought.map(({ name }) => name), ["Bravo Trash Bags"]);
+  const many = buildAmazonLists(Array.from({ length: 30 }, (_, i) => readAisle([item(`Badge ${"x".repeat(i + 1)}`, { is_best_seller: true, bought_past_month: i + 1 }), item(`Plain ${"x".repeat(i + 1)}`, { bought_past_month: 1000 + i })])));
+  assert.deepEqual([many.best.length, many.bought.length], [15, 15]);
+}
+
+// The shop day starts at 8 AM in New York, in time for the morning paper.
+assert.equal(shopDay(Date.parse("2026-12-24T12:59:00Z")), "2026-12-23");
+assert.equal(shopDay(Date.parse("2026-12-24T13:00:00Z")), "2026-12-24");
+assert.equal(new Set(SHOP_AISLES).size, SHOP_MAX_SEARCHES);
 
 // One day: one paid call, then free reads, then the list.
 const env = { DATAFORSEO_LOGIN: "a", DATAFORSEO_PASSWORD: "b" };
-function api({ cost = 0.045, pendingReads = 0, answer = (keyword) => [item(`${keyword} real`)] } = {}) {
+function api({ cost = 0.045, pendingReads = 0, answer = (keyword) => [item(`${keyword} real`, { is_best_seller: true, bought_past_month: 500 }), item(`${keyword} other`, { bought_past_month: 400 })] } = {}) {
   const calls = { posts: 0, gets: 0 }, tasks = new Map();
   let pending = pendingReads;
   const fetchImpl = async (url, options) => {
@@ -62,8 +72,8 @@ function api({ cost = 0.045, pendingReads = 0, answer = (keyword) => [item(`${ke
 }
 {
   const redis = fakeStore(), { calls, fetchImpl } = api({ pendingReads: 5 });
-  let at = Date.parse("2026-12-24T12:12:00Z");
-  const run = async () => { redis.tick(600_000); at += 600_000; return runShopProducts({ redis, fetchImpl, env, at, newsletter: async () => null }); };
+  let at = Date.parse("2026-12-24T12:12:00Z"); // 7:12 AM in New York: still the 23rd's day
+  const run = async () => { redis.tick(600_000); at += 600_000; return runShopProducts({ redis, fetchImpl, env, at }); };
   assert.equal((await run()).action, "posted");
   assert.equal(await getShopProducts(redis, at), null);
   assert.equal((await run()).action, "collecting");
@@ -74,17 +84,18 @@ function api({ cost = 0.045, pendingReads = 0, answer = (keyword) => [item(`${ke
   assert.equal(calls.gets, 35);
   const shelf = await getShopProducts(redis, at);
   assert.equal(shelf.products.length, 30);
+  assert.deepEqual([shelf.lists.best.length, shelf.lists.bought.length], [15, 15]);
   assert.ok(shelf.products.every(({ asin, title, price, image }) => asin && title && price && image));
   assert.equal(await getShopProducts(redis, at + 49 * 3600e3), null);
   // The next shop day pays once more.
-  at = Date.parse("2026-12-24T15:02:00Z");
+  at = Date.parse("2026-12-24T13:02:00Z");
   assert.equal((await run()).action, "posted");
   assert.equal(calls.posts, 2);
 }
 // Mostly empty answers: the shelf in place is kept.
 {
   const redis = fakeStore(), { fetchImpl } = api({ answer: () => null });
-  const at = Date.parse("2026-12-24T16:00:00Z"), base = { redis, fetchImpl, env, newsletter: async () => null };
+  const at = Date.parse("2026-12-24T16:00:00Z"), base = { redis, fetchImpl, env };
   await runShopProducts({ ...base, at });
   redis.tick(600_000);
   assert.equal((await runShopProducts({ ...base, at: at + 600_000 })).status, "failed");
@@ -94,7 +105,7 @@ function api({ cost = 0.045, pendingReads = 0, answer = (keyword) => [item(`${ke
 {
   const redis = fakeStore();
   let posts = 0;
-  const base = { redis, env, newsletter: async () => null, fetchImpl: async () => { posts++; throw new Error("offline"); } };
+  const base = { redis, env, fetchImpl: async () => { posts++; throw new Error("offline"); } };
   const at = Date.parse("2026-12-24T16:00:00Z");
   assert.equal((await runShopProducts({ ...base, at })).status, "failed");
   redis.tick(600_000);
@@ -104,7 +115,7 @@ function api({ cost = 0.045, pendingReads = 0, answer = (keyword) => [item(`${ke
 {
   const redis = fakeStore(), { calls, fetchImpl } = api({ cost: 5 });
   let at = Date.parse("2026-12-24T16:00:00Z");
-  for (let i = 0; i < 4; i++) { await runShopProducts({ redis, fetchImpl, env, at, newsletter: async () => null }); redis.tick(24 * 3600e3); at += 24 * 3600e3; }
+  for (let i = 0; i < 4; i++) { await runShopProducts({ redis, fetchImpl, env, at }); redis.tick(24 * 3600e3); at += 24 * 3600e3; }
   assert.equal(calls.posts, 1);
 }
 assert.equal((await runShopProducts({ redis: fakeStore(), env: {}, fetchImpl: () => assert.fail() })).action, "off");

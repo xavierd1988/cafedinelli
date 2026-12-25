@@ -24,6 +24,7 @@ import { withStorageErrors, throwIfPersistentStorage } from "../../../../lib/sto
 import { getLatestNewsletter } from "../../../../lib/newsletterStore.js";
 import { saveDailyProducts, getCachedDailyProducts } from "../../../../lib/dailyProductsStore.js";
 import { getAmazonNewsletterNames } from "../../../../lib/newsletterParse.js";
+import { getShopProducts } from "../../../../lib/shopProducts.js";
 
 // On limite la durée totale à ~50s : Vercel cron timeout généreux mais
 // garde de la marge. 30 produits × 1.5s scraping = 45s.
@@ -208,6 +209,11 @@ async function handleGET(request) {
   // ignorer l'autre heure sans toucher aux déclenchements manuels.
   if (!force && scheduled && hour !== 10) {
     return Response.json({ skipped: true, reason: "outside 10 AM America/New_York", date: today });
+  }
+
+  // The daily lists already bring their photos and prices: nothing to ask Amazon.
+  if (await getShopProducts()) {
+    return Response.json({ skipped: true, reason: "the Shop already has today's Amazon lists", date: today });
   }
 
   const newsletter = await getLatestNewsletter().catch((error) => { throwIfPersistentStorage(error); return null; });

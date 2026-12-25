@@ -27,7 +27,7 @@ async function load(relative, method, mocks = {}, at = instant) {
   let source = await fs.readFile(path.join(routes, relative), 'utf8');
   source = source.replace(/^import [^\n]+;\r?\n/gm, '').replace(/\bexport /g, '');
   const globals = {
-    ...storagePolicy,
+    ...storagePolicy, withAmazonLists: async (entry) => entry,
     Date: clock(at),
     fetch: () => { throw new Error('Unexpected network access in offline API test'); },
     ...mocks,
@@ -134,10 +134,10 @@ function amazonHtml(count) {
     `<tr><td>${i + 1}</td><td>Fixture Product ${i + 1}</td></tr>`).join('') + '</table>';
 }
 
-async function generate({ newsletter, force = false, persistence = 'success', at = instant, images = true }) {
+async function generate({ newsletter, force = false, persistence = 'success', at = instant, images = true, shop = null }) {
   let fetches = 0, saves = 0, stored;
   const get = await load('app/api/cron/generate-products/route.js', 'GET', {
-    getAmazonNewsletterNames: parser.getAmazonNewsletterNames,
+    getAmazonNewsletterNames: parser.getAmazonNewsletterNames, getShopProducts: async () => shop,
     getLatestNewsletter: async () => newsletter,
     getCachedDailyProducts: async () => null,
     saveDailyProducts: async (payload) => {
@@ -162,6 +162,11 @@ await check('generator force cannot bypass missing, stale or future edition', as
     const result = await generate({ newsletter, force: true });
     assert.equal(result.json.skipped, true); assert.equal(result.fetches, 0); assert.equal(result.saves, 0);
   }
+});
+
+await check('generator asks Amazon nothing when the daily lists are there', async () => {
+  const result = await generate({ newsletter: { date: '2026-11-05', html: amazonHtml(3) }, shop: { products: [{}] } });
+  assert.equal(result.json.skipped, true); assert.equal(result.fetches, 0); assert.equal(result.saves, 0);
 });
 
 await check('generator skips an empty Amazon source even with force', async () => {

@@ -3,6 +3,7 @@ import { withStorageErrors } from "../../../lib/storagePolicy.js";
 import { revalidatePath } from "next/cache.js";
 import { getLatestNewsletter, saveNewsletter } from "../../../lib/newsletterStore.js";
 import { englishOnly } from "../../../lib/firstEdition.js";
+import { withAmazonLists } from "../../../lib/amazonSections.js";
 
 // Si le HTML envoyé contient <body>...</body>, on garde uniquement le contenu
 // du body (pour éviter de doubler html/head/title qui ne servent à rien dans
@@ -66,7 +67,7 @@ async function handlePOST(request) {
     html: extractBody(html),
     receivedAt: receivedAt.toISOString()
   };
-  await saveNewsletter(entry);
+  await saveNewsletter(await withAmazonLists(entry));
   // The home page carries the edition: rebuild it for the next reader.
   try { revalidatePath("/"); } catch (error) { console.warn("newsletter: home page not refreshed", error?.message); }
   return Response.json({ ok: true, entry: { subject, date, receivedAt: entry.receivedAt } });
