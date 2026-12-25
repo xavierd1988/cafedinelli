@@ -63,25 +63,25 @@ assert.equal(calls, 1);
 
 // The free look counts from the first visit of the day; a reload does not reset it.
 const first = freeLookState(null, secret, noon);
-assert.equal(first.secondsLeft, 45);
-assert.match(readFileSync(new URL("../components/CoffeePaywall.jsx", import.meta.url), "utf8"), /FREE_LOOK_MS = 45_000;/, "the browser counts the same time as the server");
+assert.equal(first.secondsLeft, 75);
+assert.match(readFileSync(new URL("../components/CoffeePaywall.jsx", import.meta.url), "utf8"), /FREE_LOOK_MS = 75_000;/, "the browser counts the same time as the server");
 assert.ok(first.cookie);
 const later = freeLookState(first.cookie, secret, new Date(noon.getTime() + 10_000));
-assert.equal(later.secondsLeft, 35);
+assert.equal(later.secondsLeft, 65);
 assert.equal(later.cookie, null, "the start time is kept, not renewed");
 // Cleared cookies: the first visit from the same connection still counts, and the new cookie keeps it.
 const soonAfter = new Date(noon.getTime() + 20_000);
 const cleared = freeLookState(null, secret, soonAfter, noon.getTime());
-assert.equal(cleared.secondsLeft, 25);
-assert.equal(freeLookState(cleared.cookie, secret, soonAfter).secondsLeft, 25);
+assert.equal(cleared.secondsLeft, 55);
+assert.equal(freeLookState(cleared.cookie, secret, soonAfter).secondsLeft, 55);
 // The browser's own earlier start wins over a new connection's.
-assert.deepEqual(freeLookState(first.cookie, secret, soonAfter, soonAfter.getTime()), { secondsLeft: 25, cookie: null });
-assert.equal(freeLookState(first.cookie, secret, new Date(noon.getTime() + 20_000)).secondsLeft, 25);
-assert.equal(freeLookState(first.cookie, secret, new Date(noon.getTime() + 45_000)).secondsLeft, 0);
+assert.deepEqual(freeLookState(first.cookie, secret, soonAfter, soonAfter.getTime()), { secondsLeft: 55, cookie: null });
+assert.equal(freeLookState(first.cookie, secret, new Date(noon.getTime() + 20_000)).secondsLeft, 55);
+assert.equal(freeLookState(first.cookie, secret, new Date(noon.getTime() + 75_000)).secondsLeft, 0);
 // A forged or yesterday's cookie starts a fresh count, and is replaced.
 assert.equal(freeLookState(first.cookie.replace(/^\d+/, String(noon.getTime() + 3_600_000)), secret, new Date(noon.getTime() + 3_600_000)).cookie !== null, true);
 assert.equal(freeLookState(first.cookie, "sk_test_" + "y".repeat(40), noon).cookie !== null, true);
-assert.equal(freeLookState(first.cookie, secret, nextDay).secondsLeft, 45);
+assert.equal(freeLookState(first.cookie, secret, nextDay).secondsLeft, 75);
 
 // The amount paid says what opens: 12 hours, a month or a year.
 const DAY = 86_400_000;

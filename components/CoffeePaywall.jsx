@@ -15,7 +15,7 @@ import styles from "./CoffeePaywall.module.css";
 // buttons then go nowhere and it closes with Escape.
 const PREVIEW_LINK = "#coffee-preview";
 const PREVIEWS = { preview: "coffee", "preview-month": "coffee-month", "preview-year": "coffee-month-year" };
-const FREE_LOOK_MS = 45_000; // same as FREE_LOOK_SECONDS in lib/coffeePass.js
+const FREE_LOOK_MS = 75_000; // same as FREE_LOOK_SECONDS in lib/coffeePass.js
 
 export default function CoffeePaywall() {
   // What is offered: { kind, coffee, month, year, preview }, links included.

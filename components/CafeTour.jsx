@@ -12,8 +12,8 @@ const SCREENS = [
   { id: "searches", title: "What everyone’s searching on Google.", text: "Real searches. Last 24 hours." },
   { id: "topics", title: "Look by category.", text: "News, finance, tech, sports." },
   { id: "tools", title: "What the pros pay for.", text: "The fastest-rising keywords." },
-  { id: "shop", title: "What they buy.", text: "All in the Shop." },
-  { id: "bar", title: "Your friends are at the bar.", text: "Sit down. Say hello.", note: "Look around for free. Then $2 for 12 hours." }
+  { id: "shop", title: "What do people buy?", text: "All in the Shop." },
+  { id: "bar", title: "Your friends are at the bar.", text: "Sit down. Say hello." }
 ];
 const TOPIC_MS = 1900;
 
@@ -203,7 +203,6 @@ export default function CafeTour({ onEnd }) {
           <div key={screen.id} className={styles.text} aria-live="polite">
             <h2 id="cafe-tour-title">{screen.title}</h2>
             <p id="cafe-tour-text">{screen.text}</p>
-            {screen.note && <p className={styles.note}>{screen.note}</p>}
           </div>
           <div className={styles.dots} role="img" aria-label={`${index + 1} of ${SCREENS.length}`}>
             {SCREENS.map((item, at) => <i key={item.id} className={at === index ? styles.dotOn : undefined} />)}

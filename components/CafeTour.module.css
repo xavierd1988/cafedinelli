@@ -37,7 +37,6 @@
 .text { animation: slide-in 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .text h2 { margin: 0; font-size: clamp(30px, 8.4vw, 44px); line-height: 1.08; font-weight: 700; letter-spacing: -0.022em; text-wrap: balance; }
 .text p { margin: 12px auto 0; max-width: 30em; font-size: 20px; line-height: 1.36; color: #515154; text-wrap: balance; }
-.text .note { min-height: 0; margin-top: 10px; font-size: 17px; font-weight: 600; color: #1d1d1f; }
 .dots { display: flex; justify-content: center; gap: 9px; margin: 18px 0; }
 .dots i { width: 8px; height: 8px; border-radius: 8px; background: #d2d2d7; transition: width 0.3s, background-color 0.3s; }
 .dots .dotOn { width: 24px; background: #1d1d1f; }
