@@ -15,16 +15,26 @@ const SCREENS = [
   { id: "shop", title: "What they buy.", text: "The products people are buying, all in the Shop." },
   { id: "bar", title: "Your friends are at the bar.", text: "Take a seat, say hello and chat. Mike, the bartender, is there too." }
 ];
-// Draft B (?tour=b), for the owner to compare: the same six places, each told
-// through one feeling. Every line stays true, the price included.
-const SCREENS_B = [
-  { id: "news", noise: true, next: "Show me", title: "Stop not knowing what’s going on. Really.", text: "The whole day, in a few clear lines. No noise." },
-  { id: "searches", next: "What else?", title: "What is everyone secretly Googling?", text: "Real searches, word for word, from the last 24 hours." },
-  { id: "topics", next: "I like that", title: "Only what you care about.", text: "News, money, tech, sports. One tap, and the rest is gone." },
-  { id: "tools", next: "Keep going", title: "Be the one who already knows.", text: "What’s rising fastest, from tools the pros pay for." },
-  { id: "shop", next: "One last thing", title: "Careful. You’ll want one.", text: "The products people are buying, all in the Shop." },
-  { id: "bar", next: "Come on in", title: "Don’t read the news alone.", text: "Pull up a stool and chat with your friends. Mike saved you a seat.", note: "Look around for free. Then a $2 coffee opens it all for 12 hours." }
+// Two drafts for the owner to compare. Both go straight to the point: one idea
+// a screen, read at a glance. ?tour=simple states it, ?tour=emotion adds the feeling.
+const PRICE = "Look around for free. Then $2 for 12 hours.";
+const SCREENS_SIMPLE = [
+  { id: "news", title: "What really happened.", text: "The whole day, in a few lines." },
+  { id: "searches", logo: true, title: "What everyone’s searching on Google.", text: "Real searches. Last 24 hours." },
+  { id: "topics", title: "Look by category.", text: "News, finance, tech, sports." },
+  { id: "tools", title: "What the pros pay for.", text: "The fastest-rising keywords." },
+  { id: "shop", title: "What they buy.", text: "All in the Shop." },
+  { id: "bar", title: "Your friends are at the bar.", text: "Sit down. Say hello.", note: PRICE }
 ];
+const SCREENS_EMOTION = [
+  { id: "news", noise: true, next: "Show me", title: "What really happened. Stop missing it.", text: "The whole day, in a few lines." },
+  { id: "searches", logo: true, next: "What else?", title: "It’s on everyone’s mind. Right now.", text: "What people search on Google." },
+  { id: "topics", next: "Keep going", title: "Look by category. Get hooked.", text: "News, finance, tech, sports." },
+  { id: "tools", next: "I want to see", title: "What the pros pay for. Now you know too.", text: "The fastest-rising keywords." },
+  { id: "shop", next: "One last thing", title: "What they buy. You’ll want it too.", text: "All in the Shop." },
+  { id: "bar", next: "Come on in", title: "Don’t sit alone. Your friends are here.", text: "Mike saved you a seat at the bar.", note: PRICE }
+];
+const DRAFTS = { simple: SCREENS_SIMPLE, emotion: SCREENS_EMOTION };
 const TOPIC_MS = 1900;
 
 function readHeadlines() {
@@ -67,7 +77,7 @@ function useTourData() {
 
 // A search box where today's searches type themselves. Under it, the very
 // words people type about it, then how many searches that makes.
-function Searches({ searches }) {
+function Searches({ searches, logo }) {
   const [at, setAt] = useState({ index: 0, letters: 0 });
   const search = searches[at.index % (searches.length || 1)];
   const typing = Boolean(search) && at.letters < search.title.length;
@@ -80,7 +90,8 @@ function Searches({ searches }) {
     return () => clearTimeout(timer);
   }, [search, typing, at.letters]);
   return (
-    <div className={styles.google}>
+    <div className={`${styles.google}${logo ? ` ${styles.withLogo}` : ""}`}>
+      {logo && <div className={styles.logo}><GoogleLogo /><svg className={styles.arrow} viewBox="0 0 70 60"><path d="M4 12C34 4 56 18 54 50M42 38l12 13 12-14" /></svg></div>}
       <div className={`${styles.box}${search?.title.length > 22 ? ` ${styles.long}` : ""}`}>
         <Lens />
         <span>{search?.title.slice(0, at.letters)}<i className={styles.caret} /></span>
@@ -99,6 +110,17 @@ function Searches({ searches }) {
         <strong>{search?.count || "–"}</strong> searches in 24 hours<small>No. {search?.rank || 1} in the United States</small>
       </p>
     </div>
+  );
+}
+
+function GoogleLogo() {
+  return (
+    <svg className={styles.g} viewBox="4 4 40 40" aria-hidden="true">
+      <path fill="#FFC107" d="M43.611 20.083H42V20H24v8h11.303c-1.649 4.657-6.08 8-11.303 8-6.627 0-12-5.373-12-12s5.373-12 12-12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 12.955 4 4 12.955 4 24s8.955 20 20 20 20-8.955 20-20c0-1.341-.138-2.65-.389-3.917z" />
+      <path fill="#FF3D00" d="M6.306 14.691l6.571 4.819C14.655 15.108 18.961 12 24 12c3.059 0 5.842 1.154 7.961 3.039l5.657-5.657C34.046 6.053 29.268 4 24 4 16.318 4 9.656 8.337 6.306 14.691z" />
+      <path fill="#4CAF50" d="M24 44c5.166 0 9.86-1.977 13.409-5.192l-6.19-5.238C29.211 35.091 26.715 36 24 36c-5.202 0-9.619-3.317-11.283-7.946l-6.522 5.025C9.505 39.556 16.227 44 24 44z" />
+      <path fill="#1976D2" d="M43.611 20.083H42V20H24v8h11.303c-.792 2.237-2.231 4.166-4.087 5.571l6.193 5.236C36.971 39.205 44 34 44 24c0-1.341-.138-2.65-.389-3.917z" />
+    </svg>
   );
 }
 
@@ -146,7 +168,7 @@ function Noise({ topics }) {
   return <div className={styles.noise}>{words.map((word, index) => <span key={word} style={{ "--i": index }}>{word}</span>)}</div>;
 }
 
-function Picture({ id, data, noise }) {
+function Picture({ id, data, noise, logo }) {
   if (id === "news" && noise) {
     return <div className={styles.calm}><Noise topics={data.trends.topics} /><Picture id="news" data={data} /></div>;
   }
@@ -164,7 +186,7 @@ function Picture({ id, data, noise }) {
     );
   }
   if (id === "searches") {
-    return <Searches searches={data.trends.searches} />;
+    return <Searches searches={data.trends.searches} logo={logo} />;
   }
   if (id === "topics") return <Topics topics={data.trends.topics} />;
   if (id === "tools") {
@@ -194,8 +216,7 @@ function Picture({ id, data, noise }) {
 
 export default function CafeTour({ onEnd }) {
   const [index, setIndex] = useState(0);
-  const [draftB] = useState(() => new URLSearchParams(window.location.search).get("tour") === "b");
-  const screens = draftB ? SCREENS_B : SCREENS;
+  const [screens] = useState(() => DRAFTS[new URLSearchParams(window.location.search).get("tour")] || SCREENS);
   const data = useTourData();
   const boxRef = useRef(null);
   const nextRef = useRef(null);
@@ -235,7 +256,7 @@ export default function CafeTour({ onEnd }) {
       onTouchStart={(event) => { touchRef.current = { x: event.touches[0].clientX, y: event.touches[0].clientY }; }} onTouchEnd={onTouchEnd}>
       <div ref={boxRef} className={styles.window}>
         <div className={`${styles.stage} ${styles[screen.id]}`} aria-hidden="true">
-          <div key={screen.id} className={styles.picture}><Picture id={screen.id} data={data} noise={screen.noise} /></div>
+          <div key={screen.id} className={styles.picture}><Picture id={screen.id} data={data} noise={screen.noise} logo={screen.logo} /></div>
         </div>
         <div className={styles.words}>
           <div key={screen.id} className={styles.text} aria-live="polite">
