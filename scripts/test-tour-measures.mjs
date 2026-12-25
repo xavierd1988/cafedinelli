@@ -24,6 +24,12 @@ assert.deepEqual(window.dataLayer.map((entry) => [entry.event, entry.tour_screen
   ["tour_start", undefined, undefined, undefined], ["tour_screen", "news", 1, undefined],
   ["tour_screen", "searches", 2, undefined], ["tour_done", undefined, undefined, 21]]);
 
+calls.length = 0;
+trackTour("tour_off");
+trackTour("tour_off"); // once per visit
+assert.deepEqual(calls, [["set", "ad", "calm"], ["event", "tour_off"]]);
+
 const paywall = await readFile(new URL("../components/CoffeePaywall.jsx", import.meta.url), "utf8");
 assert.match(paywall, /measured=\{tour === "first"\}/, "previews are not counted");
+assert.match(paywall, /if \(due && off\) trackTour\("tour_off"\);/, "only a visit that would have had the tour");
 console.log("tour measures: ok");

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { keywordsForTour, productsForTour, searchesForTour, shouldTour, tourIsDone, trendsForTour } from "../lib/cafeTour.js";
+import { keywordsForTour, productsForTour, searchesForTour, shouldTour, tourIsDone, tourIsOff, trendsForTour } from "../lib/cafeTour.js";
 
 // Once per device, and never at each visit when nothing can be remembered.
 const saved = new Map();
@@ -11,6 +11,22 @@ assert.equal(shouldTour(), false);
 Object.defineProperty(globalThis.window, "localStorage", { get() { throw new Error("blocked"); } });
 tourIsDone();
 assert.equal(shouldTour(), false);
+
+// ?tour=off: no tour for that visit, also once the address has lost it; another
+// ad's link in the same tab gets its tour, and nobody else is touched.
+const session = new Map();
+const visit = (search) => { globalThis.window = { location: { search }, sessionStorage: { getItem: (key) => session.get(key) ?? null, setItem: (key, value) => session.set(key, value), removeItem: (key) => session.delete(key) } }; return tourIsOff(); };
+assert.equal(visit("?utm_source=facebook&utm_content=calm"), false);
+assert.equal(visit(""), false);
+assert.equal(visit("?tour=on"), false);
+assert.equal(visit("?utm_source=facebook&utm_content=calm&tour=off"), true);
+assert.equal(visit(""), true);
+assert.equal(visit("?utm_source=facebook&utm_content=calm"), false);
+assert.equal(visit(""), false);
+globalThis.window = { location: { search: "?tour=off" }, get sessionStorage() { throw new Error("blocked"); } };
+assert.equal(tourIsOff(), true);
+globalThis.window.location.search = "";
+assert.equal(tourIsOff(), false);
 
 // The screens show the café's own lists, in their own order, and nothing else.
 const trend = (title, volume) => ({ title, volume });

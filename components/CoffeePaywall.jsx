@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { trackPriceWindow } from "../lib/analytics.js";
-import { shouldTour, tourIsDone } from "../lib/cafeTour.js";
+import { trackPriceWindow, trackTour } from "../lib/analytics.js";
+import { shouldTour, tourIsDone, tourIsOff } from "../lib/cafeTour.js";
 import CafeTour from "./CafeTour.jsx";
 import styles from "./CoffeePaywall.module.css";
 
@@ -42,8 +42,12 @@ export default function CoffeePaywall() {
     const step = new URLSearchParams(window.location.search).get("coffee");
     // ?coffee=preview-guide shows the tour, without marking it as seen. Back
     // from paying, or on the owner's other previews, there is no tour.
-    if (step === "preview-guide") setTour("preview");
-    else setTour(!step && shouldTour() ? "first" : "over");
+    if (step === "preview-guide") { setTour("preview"); return; }
+    const off = tourIsOff();
+    const due = !step && shouldTour();
+    // With ?tour=off the free look simply starts at once (see tourIsOff).
+    if (due && off) trackTour("tour_off");
+    setTour(due && !off ? "first" : "over");
   }, []);
 
   useEffect(() => {
