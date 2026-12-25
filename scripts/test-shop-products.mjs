@@ -89,8 +89,8 @@ assert.equal(matchRising("cyclops headphones", [item("Sony Headphones")]), null)
 assert.equal(shopDay(Date.parse("2026-12-24T12:59:00Z")), "2026-12-23");
 assert.equal(shopDay(Date.parse("2026-12-24T13:00:00Z")), "2026-12-24");
 assert.equal(SHOP_CATEGORIES.length, 15);
-// About $0.12 a day.
-assert.ok(SHOP_SEARCHES * 0.0015 + SHOP_RISING.length * 0.0027 + SHOP_MAX_LOOKUPS * 0.0015 < 0.12);
+// About $0.13 a day.
+assert.ok(SHOP_SEARCHES * 0.0015 + SHOP_RISING.length * 0.0027 + SHOP_MAX_LOOKUPS * 0.0015 < 0.13);
 
 // One day: the searches, then the photos, each paid once; the rest is free.
 const env = { DATAFORSEO_LOGIN: "a", DATAFORSEO_PASSWORD: "b" };

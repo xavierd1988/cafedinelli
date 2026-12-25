@@ -258,8 +258,8 @@ launchctl load   ~/Library/LaunchAgents/com.dinellis.<name>.plist
 
 Amazon refuses its Best Sellers and Movers & Shakers pages to robots, so the
 morning task leaves both sections empty. `/api/cron/shop-products` collects two
-lists through DataForSEO from 8 AM New York (`lib/shopProducts.js`, about $0.12
-a day, $3.50 a month):
+lists through DataForSEO from 8 AM New York (`lib/shopProducts.js`, about $0.13
+a day, $3.80 a month):
 
 - **Best Sellers**: the top product of each of 15 categories, the most bought in
   Amazon's own searches (the second ones when a category is missing). Amazon's
