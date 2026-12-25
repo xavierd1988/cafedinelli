@@ -55,8 +55,11 @@
 .story strong { display: block; font-size: 18px; line-height: 1.25; letter-spacing: -0.01em; }
 .story span { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; margin-top: 3px; font-size: 15px; line-height: 1.35; color: #515154; }
 .ranking { margin: 0; padding: 0; list-style: none; }
-.ranking li { display: flex; align-items: center; gap: 12px; min-height: 48px; border-top: 1px solid #ececef; animation: rise 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(0.12s + var(--i) * 0.09s); }
+.ranking li { position: relative; display: flex; align-items: center; gap: 12px; min-height: 48px; border-top: 1px solid #ececef; animation: rise 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both; animation-delay: calc(0.12s + var(--i) * 0.09s); }
 .dark li { border-color: #343845; }
+/* A soft bar under each name: how large it is next to the first. */
+.ranking li::after { content: ""; position: absolute; left: 34px; bottom: 4px; width: calc((100% - 34px) * var(--size)); height: 3px; border-radius: 3px; background: #1f5fbf; opacity: 0.55; transform-origin: left; animation: grow 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) 0.25s both; }
+.dark li::after { background: #4cd07d; }
 .compact li { animation-delay: calc(var(--i) * 0.04s); animation-duration: 0.35s; }
 .rank { flex: none; width: 22px; font-size: 18px; font-weight: 700; color: #1f5fbf; }
 .dark .rank { color: #7d8496; }
@@ -64,6 +67,21 @@
 .count { flex: none; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .count small { margin-left: 4px; font-size: 13px; font-weight: 500; color: #6e6e73; }
 .dark .count { color: #4cd07d; }
+.google { width: 100%; text-align: left; }
+.lens { flex: none; width: 22px; height: 22px; fill: none; stroke: #6e6e73; stroke-width: 2.2; stroke-linecap: round; }
+.box { display: flex; align-items: center; gap: 14px; box-sizing: border-box; min-height: 62px; padding: 0 22px; border-radius: 999px; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08), 0 14px 36px rgba(20, 50, 110, 0.16); font-size: 22px; font-weight: 600; letter-spacing: -0.01em; }
+.box .lens { width: 26px; height: 26px; stroke: #1f5fbf; }
+.box span { min-width: 0; overflow: hidden; white-space: nowrap; }
+.caret { display: inline-block; width: 2px; height: 1.1em; margin-left: 2px; vertical-align: -0.18em; background: #1f5fbf; animation: blink 1s steps(2) infinite; }
+.typed { margin: 12px 0 0; padding: 14px 22px 8px; border-radius: 24px; background: #fff; box-shadow: 0 22px 50px rgba(20, 50, 110, 0.13); }
+.typed .kicker { margin-bottom: 4px; }
+.typed ul { margin: 0; padding: 0; list-style: none; }
+.typed li { display: flex; align-items: center; gap: 14px; min-height: 42px; font-size: 18px; animation: rise 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.typed .lens { width: 18px; height: 18px; stroke: #a1a1a6; }
+.typed li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.total { margin: 16px 0 0; font-size: 20px; font-weight: 600; text-align: center; color: #1d1d1f; }
+.total strong { font-size: 38px; font-weight: 700; letter-spacing: -0.03em; color: #1f5fbf; vertical-align: -0.08em; }
+.total small { display: block; margin-top: 2px; font-size: 15px; font-weight: 500; color: #515154; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
 .chips span { padding: 8px 13px; border-radius: 999px; background: #f0f0f2; font-size: 15px; font-weight: 600; transition: background-color 0.3s, color 0.3s; }
 .chips .chipOn { background: #1d1d1f; color: #fff; }
@@ -83,15 +101,30 @@
 @keyframes appear { from { opacity: 0; } }
 @keyframes slide-in { from { opacity: 0; transform: translateX(44px); } }
 @keyframes rise { from { opacity: 0; transform: translateY(16px); } }
+@keyframes grow { from { transform: scaleX(0); } }
+@keyframes blink { 50% { opacity: 0; } }
 @keyframes pop { from { opacity: 0; transform: scale(0.7); } }
 
+/* A phone held upright: the longest search still fits its box. */
+@media (max-width: 480px) {
+  .box { gap: 10px; padding: 0 16px; font-size: 20px; }
+  .box.long { font-size: clamp(14px, 4.25vw, 18px); }
+  .typed { padding-left: 16px; padding-right: 14px; }
+  .typed li { gap: 10px; font-size: 16px; }
+}
 /* Short phones: the words and the button always come first. */
 @media (max-height: 700px) {
   .words { padding-top: 18px; }
   .text p { margin-top: 8px; font-size: 18px; }
   .dots { margin: 12px 0; }
   .ranking li { min-height: 40px; }
-  .ranking li:nth-child(5), .story:nth-of-type(3) { display: none; }
+  .ranking li:nth-child(5), .story:nth-of-type(3), .typed li:nth-child(4) { display: none; }
+  .box { min-height: 50px; }
+  .typed { margin-top: 8px; padding: 10px 18px 6px; }
+  .typed li { min-height: 32px; font-size: 16px; }
+  .total { margin-top: 8px; font-size: 17px; }
+  .total strong { font-size: 28px; }
+  .total small { display: none; }
 }
 /* A phone held sideways: picture on the left, words on the right. */
 @media (max-height: 520px) and (min-width: 560px) {
@@ -106,6 +139,9 @@
   .picture { max-width: 560px; }
   .story strong, .name { font-size: 20px; }
   .story span { font-size: 17px; }
+  .box { min-height: 70px; font-size: 26px; }
+  .typed li { font-size: 20px; }
+  .total strong { font-size: 46px; }
 }
 /* A computer: a window over the café. */
 @media (min-width: 1000px) and (min-height: 620px) and (pointer: fine) {

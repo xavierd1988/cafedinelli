@@ -9,7 +9,7 @@ import styles from "./CafeTour.module.css";
 // way to skip it; the free reading time starts after it (see CoffeePaywall).
 const SCREENS = [
   { id: "news", title: "What really happened.", text: "The day’s headlines, in a few clear lines, each with its source." },
-  { id: "searches", title: "What they’re doing.", text: "Understand what’s really going on now, by what people search." },
+  { id: "searches", title: "What people are looking for.", text: "Understand what’s going on now, by what they search on Google." },
   { id: "topics", title: "Look by category.", text: "News, finance, tech, sports and more. Pick what you like." },
   { id: "tools", title: "What the pros pay for.", text: "The fastest-rising keywords, from paid professional tools." },
   { id: "shop", title: "What they buy.", text: "The products people are buying, all in the Shop." },
@@ -31,7 +31,7 @@ function readHeadlines() {
 }
 
 function useTourData() {
-  const [data, setData] = useState({ headlines: [], trends: { all: [], topics: [] }, keywords: [], products: [] });
+  const [data, setData] = useState({ headlines: [], trends: { searches: [], topics: [] }, keywords: [], products: [] });
   useEffect(() => {
     const abort = new AbortController();
     const load = (url, pick) => fetch(url, { signal: abort.signal })
@@ -55,12 +55,54 @@ function useTourData() {
   return data;
 }
 
+// A search box where today's searches type themselves. Under it, the very
+// words people type about it, then how many searches that makes.
+function Searches({ searches }) {
+  const [at, setAt] = useState({ index: 0, letters: 0 });
+  const search = searches[at.index % (searches.length || 1)];
+  const typing = Boolean(search) && at.letters < search.title.length;
+  useEffect(() => {
+    if (!search) return;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const timer = setTimeout(() => setAt((now) => (typing
+      ? { ...now, letters: still ? search.title.length : now.letters + 1 }
+      : { index: now.index + 1, letters: 0 })), typing ? (at.letters ? 55 : 450) : 3400);
+    return () => clearTimeout(timer);
+  }, [search, typing, at.letters]);
+  return (
+    <div className={styles.google}>
+      <div className={`${styles.box}${search?.title.length > 22 ? ` ${styles.long}` : ""}`}>
+        <Lens />
+        <span>{search?.title.slice(0, at.letters)}<i className={styles.caret} /></span>
+      </div>
+      <div className={styles.typed}>
+        <p className={styles.kicker}>What people type</p>
+        <ul key={search?.title || "blank"}>
+          {(search?.typed || [null, null, null]).map((words, index) => (
+            <li key={words || index} style={{ "--i": index, visibility: words && typing ? "hidden" : undefined }}>
+              <Lens />{words ? <span>{words}</span> : <span className={styles.blank} />}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <p className={styles.total} style={{ visibility: !search || typing ? "hidden" : undefined }}>
+        <strong>{search?.count || "–"}</strong> searches in 24 hours<small>No. {search?.rank || 1} in the United States</small>
+      </p>
+    </div>
+  );
+}
+
+function Lens() {
+  return <svg className={styles.lens} viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="M15.5 15.5L21 21" /></svg>;
+}
+
 function Ranking({ rows, unit, compact = false }) {
+  const largest = Math.max(1, ...rows.map((row) => row.size || 0));
   const lines = rows.length ? rows : Array.from({ length: 5 }, () => null);
   return (
     <ol className={`${styles.ranking}${compact ? ` ${styles.compact}` : ""}`}>
       {lines.map((row, index) => (
-        <li key={row?.title || index} style={{ "--i": index }}>
+        <li key={row?.title || index} style={{ "--i": index, "--size": (row?.size || 0) / largest }}>
           <span className={styles.rank}>{index + 1}</span>
           {row ? <span className={styles.name}>{row.title}</span> : <span className={styles.blank} />}
           {row && <span className={styles.count}>{row.count}{unit && <small>{unit}</small>}</span>}
@@ -103,7 +145,7 @@ function Picture({ id, data }) {
     );
   }
   if (id === "searches") {
-    return <div className={styles.card}><p className={styles.kicker}>Google Trends</p><Ranking rows={data.trends.all} unit="searches" /></div>;
+    return <Searches searches={data.trends.searches} />;
   }
   if (id === "topics") return <Topics topics={data.trends.topics} />;
   if (id === "tools") {
