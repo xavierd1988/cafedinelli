@@ -259,7 +259,8 @@
 .keyChip {
   position: fixed;
   left: 12px;
-  bottom: 44px;
+  /* Phones and tablets: above the chat bar (see globals.css). */
+  bottom: var(--key-chip-bottom, 44px);
   z-index: 2147482000;
   padding: 7px 12px;
   border: 0;
@@ -268,12 +269,6 @@
   color: #f6ead8;
   font: 600 13px/1 Inter, system-ui, -apple-system, sans-serif;
   cursor: pointer;
-}
-/* Phones: above the chat bar, level with the "Chat safety" button. */
-@media (max-width: 767px),
-  (max-width: 1100px) and (orientation: portrait),
-  (max-width: 900px) and (min-height: 450px) and (pointer: coarse) {
-  .keyChip { bottom: calc(env(safe-area-inset-bottom, 0px) + 66px * var(--m-zoom, 1)); }
 }
 
 .keyLong { font-size: 28px; letter-spacing: 2px; }

@@ -116,14 +116,20 @@ button {
    Les deux trees existent côté React mais un seul est visible.
    A tablet held upright gets the stacked version too: the café scene is drawn
    1600 px wide, so there it shrinks to half its size under a black band. The
-   last line keeps it there when an Android keyboard makes the page wider than
-   high (phones held sideways are lower than 450 px, and keep the scene).
-   The same three lines are in CoffeePaywall.module.css. */
+   third line keeps it there when an Android keyboard makes the page wider than
+   high. The last two are tablets held sideways, told from a computer by their
+   touch screen: "coarse" is the main pointer, so a laptop that can also be
+   touched keeps the scene, and an iPad that calls itself a Mac does not.
+   Phones held sideways are narrower or lower, and the open iPhone Duo is
+   951 px wide: they keep the scene. */
 .m-shell { display: none; }
 
 @media (max-width: 767px),
   (max-width: 1100px) and (orientation: portrait),
-  (max-width: 900px) and (min-height: 450px) and (pointer: coarse) {
+  (max-width: 900px) and (min-height: 450px) and (pointer: coarse),
+  (min-width: 960px) and (min-height: 450px) and (pointer: coarse),
+  (min-width: 1000px) and (pointer: coarse) {
+  :root { --key-chip-bottom: calc(env(safe-area-inset-bottom, 0px) + 66px * var(--m-zoom)); }
   /* Sur mobile on laisse le body scroller naturellement → position:sticky
      du header fonctionne de manière fiable sur iOS. */
   html, body { overflow: visible; height: auto; }
@@ -194,14 +200,17 @@ button {
    tablet is held further away than a phone. */
 :root { --m-zoom: 1; }
 @media (min-width: 700px) and (max-width: 1100px) and (orientation: portrait),
-  (min-width: 700px) and (max-width: 900px) and (min-height: 450px) and (pointer: coarse) {
+  (min-width: 700px) and (max-width: 900px) and (min-height: 450px) and (pointer: coarse),
+  (min-width: 960px) and (min-height: 450px) and (pointer: coarse),
+  (min-width: 1000px) and (pointer: coarse) {
   :root { --m-zoom: 1.25; }
   .m-shell, .m-shell .m-chat-bar, .m-shell .m-mike-sheet { max-width: none; }
   .site-legal-footer { width: 100%; max-width: none; }
   .m-header, .m-newsletter, .m-bottom-spacer, .m-chat-bar, .m-mike-ping, .m-mike-sheet, .site-legal-footer { zoom: var(--m-zoom); }
   .m-shell .m-mike-sheet { max-height: 60vh; }
 }
-@media (min-width: 900px) and (max-width: 1100px) and (orientation: portrait) {
+@media (min-width: 900px) and (max-width: 1100px) and (orientation: portrait),
+  (min-width: 1200px) and (min-height: 800px) and (pointer: coarse) {
   :root { --m-zoom: 1.4; }
 }
 
@@ -518,6 +527,24 @@ html[data-app-line="wide"] .m-mute-btn { width: 30px; height: 30px; font-size: 1
 html[data-app-line="wide"] .m-nick-input { max-width: 180px; font-size: 12px; }
 html[data-app-line="wide"] .m-nick-input::placeholder { font-size: 11px; }
 html[data-app-line="wide"] .m-duo-menu { margin-left: auto; width: 30px; height: 30px; }
+
+/* Tablets held sideways are low, lower still inside Facebook's browser (577 px
+   on an iPad mini): one line at the top and a thinner title banner, so the
+   first headlines show on arrival. */
+@media (min-width: 960px) and (min-height: 450px) and (orientation: landscape) and (pointer: coarse),
+  (min-width: 1000px) and (orientation: landscape) and (pointer: coarse) {
+  .m-header { display: flex; align-items: center; gap: 10px; }
+  .m-header-row, .m-meta-row { display: contents; }
+  .m-brand { order: 1; flex: 0 0 auto; }
+  .m-weather { order: 2; margin-right: auto; }
+  .m-radio-track { order: 3; flex: 0 1 320px; }
+  .m-radio-btn { order: 4; }
+  .m-mute-btn { order: 5; }
+  .m-nick-input { order: 6; }
+  .m-newsletter > .m-empty { padding: 0; }
+  .m-newsletter .m-newsletter-html { padding-top: 6px; }
+  .m-newsletter-html div:has(> h1) { padding: 10px !important; margin-bottom: 14px !important; }
+}
 
 /* === CONTENU SCROLLABLE === */
 .m-content {
