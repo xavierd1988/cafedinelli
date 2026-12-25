@@ -15,6 +15,16 @@ const SCREENS = [
   { id: "shop", title: "What they buy.", text: "The products people are buying, all in the Shop." },
   { id: "bar", title: "Your friends are at the bar.", text: "Take a seat, say hello and chat. Mike, the bartender, is there too." }
 ];
+// Draft B (?tour=b), for the owner to compare: the same six places, each told
+// through one feeling. Every line stays true, the price included.
+const SCREENS_B = [
+  { id: "news", noise: true, next: "Show me", title: "Stop not knowing what’s going on. Really.", text: "The whole day, in a few clear lines. No noise." },
+  { id: "searches", next: "What else?", title: "What is everyone secretly Googling?", text: "Real searches, word for word, from the last 24 hours." },
+  { id: "topics", next: "I like that", title: "Only what you care about.", text: "News, money, tech, sports. One tap, and the rest is gone." },
+  { id: "tools", next: "Keep going", title: "Be the one who already knows.", text: "What’s rising fastest, from tools the pros pay for." },
+  { id: "shop", next: "One last thing", title: "Careful. You’ll want one.", text: "The products people are buying, all in the Shop." },
+  { id: "bar", next: "Come on in", title: "Don’t read the news alone.", text: "Pull up a stool and chat with your friends. Mike saved you a seat.", note: "Look around for free. Then a $2 coffee opens it all for 12 hours." }
+];
 const TOPIC_MS = 1900;
 
 function readHeadlines() {
@@ -130,7 +140,16 @@ function Topics({ topics }) {
   );
 }
 
-function Picture({ id, data }) {
+// Too much at once: the day's searches everywhere, before the news falls into place.
+function Noise({ topics }) {
+  const words = topics.flatMap((topic) => topic.rows.map((row) => row.title)).filter((word, index, all) => all.indexOf(word) === index).slice(0, 12);
+  return <div className={styles.noise}>{words.map((word, index) => <span key={word} style={{ "--i": index }}>{word}</span>)}</div>;
+}
+
+function Picture({ id, data, noise }) {
+  if (id === "news" && noise) {
+    return <div className={styles.calm}><Noise topics={data.trends.topics} /><Picture id="news" data={data} /></div>;
+  }
   if (id === "news") {
     const rows = data.headlines.length ? data.headlines : [null, null, null];
     return (
@@ -175,13 +194,15 @@ function Picture({ id, data }) {
 
 export default function CafeTour({ onEnd }) {
   const [index, setIndex] = useState(0);
+  const [draftB] = useState(() => new URLSearchParams(window.location.search).get("tour") === "b");
+  const screens = draftB ? SCREENS_B : SCREENS;
   const data = useTourData();
   const boxRef = useRef(null);
   const nextRef = useRef(null);
   const touchRef = useRef(null);
-  const screen = SCREENS[index];
-  const isLast = index === SCREENS.length - 1;
-  const go = (step) => setIndex((now) => Math.max(0, Math.min(SCREENS.length - 1, now + step)));
+  const screen = screens[index];
+  const isLast = index === screens.length - 1;
+  const go = (step) => setIndex((now) => Math.max(0, Math.min(screens.length - 1, now + step)));
 
   // The page waits behind: it does not scroll, and the keyboard stays here.
   useEffect(() => {
@@ -214,18 +235,19 @@ export default function CafeTour({ onEnd }) {
       onTouchStart={(event) => { touchRef.current = { x: event.touches[0].clientX, y: event.touches[0].clientY }; }} onTouchEnd={onTouchEnd}>
       <div ref={boxRef} className={styles.window}>
         <div className={`${styles.stage} ${styles[screen.id]}`} aria-hidden="true">
-          <div key={screen.id} className={styles.picture}><Picture id={screen.id} data={data} /></div>
+          <div key={screen.id} className={styles.picture}><Picture id={screen.id} data={data} noise={screen.noise} /></div>
         </div>
         <div className={styles.words}>
           <div key={screen.id} className={styles.text} aria-live="polite">
             <h2 id="cafe-tour-title">{screen.title}</h2>
             <p id="cafe-tour-text">{screen.text}</p>
+            {screen.note && <p className={styles.note}>{screen.note}</p>}
           </div>
-          <div className={styles.dots} role="img" aria-label={`${index + 1} of ${SCREENS.length}`}>
-            {SCREENS.map((item, at) => <i key={item.id} className={at === index ? styles.dotOn : undefined} />)}
+          <div className={styles.dots} role="img" aria-label={`${index + 1} of ${screens.length}`}>
+            {screens.map((item, at) => <i key={item.id} className={at === index ? styles.dotOn : undefined} />)}
           </div>
           <button ref={nextRef} type="button" className={styles.next} onClick={() => (isLast ? onEnd() : go(1))}>
-            {isLast ? "Enter the café" : "Continue"}
+            {screen.next || (isLast ? "Enter the café" : "Continue")}
           </button>
           <button type="button" className={styles.back} disabled={index === 0} onClick={() => { go(-1); nextRef.current?.focus({ preventScroll: true }); }}>Back</button>
         </div>
