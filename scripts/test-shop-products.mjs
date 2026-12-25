@@ -82,6 +82,7 @@ assert.equal(matchRising("cyclops headphones", [item("Sony Headphones")]), null)
   const list = buildRising(chosen, [one, two, three, null]);
   assert.deepEqual(list.map(({ name, rise, category }) => [name, rise, category]), [["Lego Incredibles", 5000, "Toys"], ["Expie Plush", 3350, "Toys"], ["Big Green Egg", 1200, "Kitchen"]]);
   assert.equal(buildRising(chosen, [one, two, three, null], [two]).length, 2, "never twice in the paper");
+  assert.equal(buildRising([{ query: "galaxy buds 4 pro", rise: 700, category: "Health" }], [one])[0].category, "Electronics");
 }
 
 // The shop day starts at 8 AM in New York, in time for the morning paper.
