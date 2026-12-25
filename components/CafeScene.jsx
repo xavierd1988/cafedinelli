@@ -1581,7 +1581,7 @@ function PixooMuteCat() {
   );
 }
 
-export default function CafeScene({ seats }) {
+export default function CafeScene({ seats, firstEdition = null }) {
   const scale = useSceneScale();
   const sceneHoverTimerRef = useRef(null);
 
@@ -1657,7 +1657,7 @@ export default function CafeScene({ seats }) {
         <RadioCabinet />
         <CashRegister />
         <CafeSign />
-        <PaperPanel />
+        <PaperPanel firstEdition={firstEdition} />
         <ShelfPanel />
         {/* Chat mute Pixoo — draggable + resizable en edit mode (caisse → "7"). */}
         <PixooMuteCat />

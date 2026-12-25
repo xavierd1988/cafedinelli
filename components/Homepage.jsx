@@ -33,7 +33,7 @@ const seatPositions = [
   { id: 6, x: 1300, seatY: 634, footY: 728 }
 ];
 
-export default function Homepage() {
+export default function Homepage({ firstEdition = null, firstHtml = false }) {
   const [autoMode, setAutoMode] = useState("night");
   // null = AUTO (suit l'heure), "night" = forcé nuit, "day" = forcé jour
   const [forceMode, setForceMode] = useState(null);
@@ -65,12 +65,12 @@ export default function Homepage() {
       >
         {/* Vue desktop : scène complète + modules flottants. Masquée sur mobile via CSS. */}
         <div className="desktop-shell">
-          <CafeScene seats={seatPositions} />
+          <CafeScene seats={seatPositions} firstEdition={firstEdition} />
           <Receipt forceMode={forceMode} onCycleForceMode={cycleForceMode} />
           <WeatherClock />
         </div>
         {/* Vue mobile : newsletter / chat / mike empilés. Masquée sur desktop via CSS. */}
-        <MobileShell />
+        <MobileShell firstEdition={firstEdition} firstHtml={firstHtml} />
         <CafeLinkTarget />
         <SeatsPoller />
         <SoundManager />

@@ -68,7 +68,9 @@ export function FullscreenButton({ isFullscreen = false, onClick, label = "panel
   );
 }
 
-export default function FullscreenPanel({ title = "Panel", children }) {
+// "first" stands in the page itself, before any script has run; the panel then
+// takes its place in the same paint.
+export default function FullscreenPanel({ title = "Panel", first = null, children }) {
   const anchorRef = useRef(null);
   const dialogRef = useRef(null);
   const contentRef = useRef(null);
@@ -171,7 +173,7 @@ export default function FullscreenPanel({ title = "Panel", children }) {
 
   return (
     <>
-      <div ref={anchorRef} className={styles.anchor} />
+      <div ref={anchorRef} className={styles.anchor}>{!host && first}</div>
       {host && createPortal(children({ isFullscreen, toggleFullscreen }), host)}
       {host && createPortal(
         <dialog ref={dialogRef} className={styles.dialog} aria-labelledby={headingId}

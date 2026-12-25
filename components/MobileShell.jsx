@@ -5,7 +5,7 @@ import { useNickname } from "./NicknameContext.jsx";
 import { isMuted, setMuted, subscribeMuted } from "../lib/sounds.js";
 import { trackEvent, trackSeatTaken } from "../lib/analytics.js";
 import { getNewsletterEdition } from "../lib/newsletterEdition.js";
-import { fetchFreshJson, startVisibleRefresh } from "../lib/visibleRefresh.js";
+import { EDITION_REFRESH, fetchFreshJson, startVisibleRefresh } from "../lib/visibleRefresh.js";
 import MobileNewsletter from "./MobileNewsletter.jsx";
 import FullscreenPanel, { FullscreenButton } from "./FullscreenPanel.jsx";
 import { useCommunitySafety } from "./CommunitySafety.jsx";
@@ -25,13 +25,15 @@ const WMO_ICONS = {
   95: "⛈", 96: "⛈", 99: "⛈"
 };
 
-export default function MobileShell() {
+// firstEdition came with the page; firstHtml says it may be written in it as is.
+export default function MobileShell({ firstEdition = null, firstHtml = false }) {
   const { nickname, setNickname } = useNickname();
   const { requestMikeConsent } = useCommunitySafety();
   const [mikeError, setMikeError] = useState("");
   const [nickDraft, setNickDraft] = useState("");
-  const [newsletter, setNewsletter] = useState(null);
-  const [newsletterLoading, setNewsletterLoading] = useState(true);
+  const [newsletter, setNewsletter] = useState(firstEdition);
+  const [newsletterLoading, setNewsletterLoading] = useState(!firstEdition);
+  const [firstMarkup] = useState({ __html: firstEdition?.html || "" });
   const [shopOpen, setShopOpen] = useState(false);
   const [editionNow, setEditionNow] = useState(null);
   const [chatDraft, setChatDraft] = useState("");
@@ -94,16 +96,15 @@ export default function MobileShell() {
   // La dernière édition peut être antérieure à aujourd'hui.
   useEffect(() => {
     return startVisibleRefresh(async (signal) => {
-      try {
-        const data = await fetchFreshJson("/api/newsletter", signal);
-        if (!signal.aborted && data?.newsletter) {
-          setNewsletter((previous) => JSON.stringify(previous) === JSON.stringify(data.newsletter)
-            ? previous : data.newsletter);
-        }
-      } finally {
-        if (!signal.aborted) setNewsletterLoading(false);
+      const data = await fetchFreshJson("/api/newsletter", signal);
+      if (signal.aborted) return;
+      if (data?.newsletter) {
+        setNewsletter((previous) => JSON.stringify(previous) === JSON.stringify(data.newsletter)
+          ? previous : data.newsletter);
       }
-    });
+      // Only an answer ends "Loading": a failed try says nothing about the edition.
+      setNewsletterLoading(false);
+    }, EDITION_REFRESH);
   }, []);
 
   // Heure + date pour la ligne unique du Duo fermé (app iOS) : l'app cache la
@@ -391,6 +392,22 @@ export default function MobileShell() {
     return () => { cancelled = true; abort.abort(); };
   }, []);
 
+  const paper = ({ isFullscreen = false, toggleFullscreen, body }) => (
+    <section data-cafe-newsletter className={`m-section m-newsletter${isFullscreen ? " is-fullscreen" : ""}`}>
+      <div className="m-newsletter-heading">
+        <h2 className="m-section-title">
+          {newsletter?.subject || "Trend digest"}
+        </h2>
+        <button type="button" className="m-shop-open" onClick={() => setShopOpen(true)}>Shop</button>
+        <FullscreenButton isFullscreen={isFullscreen} onClick={toggleFullscreen} label="Newsletter" />
+      </div>
+      <p className="m-empty" role="status">
+        {edition.dateLabel ? `${edition.dateLabel} • ` : ""}{editionStatus}
+      </p>
+      {body}
+    </section>
+  );
+
   return (
     <div className="m-shell" data-file="MobileShell.jsx">
       {/* HEADER STICKY HAUT — brand + radio + nickname */}
@@ -478,24 +495,17 @@ export default function MobileShell() {
 
       {/* CONTENU SCROLLABLE — newsletter + mike */}
       <main className="m-content">
-        <FullscreenPanel title={newsletter?.subject || "Trend digest"}>
-        {({ isFullscreen, toggleFullscreen }) => (
-        <section data-cafe-newsletter className={`m-section m-newsletter${isFullscreen ? " is-fullscreen" : ""}`}>
-          <div className="m-newsletter-heading">
-          <h2 className="m-section-title">
-            {newsletter?.subject || "Trend digest"}
-          </h2>
-          <button type="button" className="m-shop-open" onClick={() => setShopOpen(true)}>Shop</button>
-          <FullscreenButton isFullscreen={isFullscreen} onClick={toggleFullscreen} label="Newsletter" />
-          </div>
-          <p className="m-empty" role="status">
-            {edition.dateLabel ? `${edition.dateLabel} • ` : ""}{editionStatus}
-          </p>
-          {newsletter ? (
-            <MobileNewsletter html={newsletter.html} shopOpen={shopOpen} onShopClose={() => setShopOpen(false)} />
-          ) : null}
-        </section>
-        )}
+        <FullscreenPanel title={newsletter?.subject || "Trend digest"} first={paper({
+          body: firstEdition && firstHtml
+            ? <div className="m-newsletter-html" dangerouslySetInnerHTML={firstMarkup} />
+            : null
+        })}>
+        {(panel) => paper({
+          ...panel,
+          body: newsletter
+            ? <MobileNewsletter html={newsletter.html} shopOpen={shopOpen} onShopClose={() => setShopOpen(false)} />
+            : null
+        })}
         </FullscreenPanel>
 
         {/* Espace pour que le contenu ne soit pas mangé par la barre chat */}

@@ -1,5 +1,10 @@
 import Homepage from "@/components/Homepage";
 import type { Metadata } from "next";
+import { fitsInFirstHtml, getFirstEdition } from "@/lib/firstEdition";
+
+// Kept ready by the CDN with the edition inside. A new edition refreshes it at
+// once (see api/newsletter); this is only a safety net.
+export const revalidate = 300;
 
 const TITLE = "Dinelli’s Café — The internet, freshly stocked every morning.";
 const DESCRIPTION = "Today’s headlines, what America is searching for, and a seat at the counter. A morning internet café, open every day.";
@@ -22,9 +27,10 @@ const STRUCTURED_DATA = {
   publisher: { "@type": "Organization", name: "ITHAC LLC", email: "hello@dinelliscafe.com" },
 };
 
-export default function HomePage() {
+export default async function HomePage() {
+  const firstEdition = await getFirstEdition();
   return <>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(STRUCTURED_DATA).replace(/</g, "\\u003c") }} />
-    <Homepage />
+    <Homepage firstEdition={firstEdition} firstHtml={fitsInFirstHtml(firstEdition?.html)} />
   </>;
 }

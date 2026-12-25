@@ -1,5 +1,8 @@
 import { withStorageErrors } from "../../../lib/storagePolicy.js";
+// ".js" so that the tests can load this route outside Next.
+import { revalidatePath } from "next/cache.js";
 import { getLatestNewsletter, saveNewsletter } from "../../../lib/newsletterStore.js";
+import { englishOnly } from "../../../lib/firstEdition.js";
 
 // Si le HTML envoyé contient <body>...</body>, on garde uniquement le contenu
 // du body (pour éviter de doubler html/head/title qui ne servent à rien dans
@@ -8,12 +11,6 @@ function extractBody(html) {
   if (typeof html !== "string") return "";
   const match = html.match(/<body[^>]*>([\s\S]*?)<\/body>/i);
   return match ? match[1] : html;
-}
-
-// The daily collection writes this note in both languages; the site is in English.
-function englishOnly(newsletter) {
-  if (typeof newsletter?.html !== "string") return newsletter;
-  return { ...newsletter, html: newsletter.html.replace(/\s*\(Données indisponibles lors de cette collecte\)/g, "") };
 }
 
 async function handleGET() {
@@ -70,6 +67,8 @@ async function handlePOST(request) {
     receivedAt: receivedAt.toISOString()
   };
   await saveNewsletter(entry);
+  // The home page carries the edition: rebuild it for the next reader.
+  try { revalidatePath("/"); } catch (error) { console.warn("newsletter: home page not refreshed", error?.message); }
   return Response.json({ ok: true, entry: { subject, date, receivedAt: entry.receivedAt } });
 }
 

@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { getModulePosition } from "../lib/modulePositions.js";
 import { markNewsletterRows } from "../lib/newsletterParse.js";
 import { getNewsletterEdition } from "../lib/newsletterEdition.js";
-import { fetchFreshJson, startVisibleRefresh } from "../lib/visibleRefresh.js";
+import { EDITION_REFRESH, fetchFreshJson, startVisibleRefresh } from "../lib/visibleRefresh.js";
 import {
   trackAffiliateClick,
   trackEvent,
@@ -615,7 +615,7 @@ const sections = [
 const MIN_WIDTH = 360;
 const MIN_HEIGHT = 280;
 
-export default function PaperPanel() {
+export default function PaperPanel({ firstEdition = null }) {
   const [paperElement, setPaperElement] = useState(null);
   usePaperViewportFill(paperElement);
   const init = getModulePosition("PaperPanel");
@@ -678,19 +678,25 @@ export default function PaperPanel() {
   const [tiktokTrend, setTiktokTrend] = useState(null);
   const [youtubeTrend, setYoutubeTrend] = useState(null);
 
+  // The edition that came with the page shows at once, before any request.
+  useEffect(() => {
+    if (!firstEdition) return;
+    setNewsletter((current) => current || firstEdition);
+    setNewsletterLoading(false);
+  }, [firstEdition]);
+
   // Charge la dernière édition publiée, qui peut dater d'un jour précédent.
   useEffect(() => {
     return startVisibleRefresh(async (signal) => {
-      try {
-        const data = await fetchFreshJson("/api/newsletter", signal);
-        if (!signal.aborted && data?.newsletter) {
-          setNewsletter((previous) => JSON.stringify(previous) === JSON.stringify(data.newsletter)
-            ? previous : data.newsletter);
-        }
-      } finally {
-        if (!signal.aborted) setNewsletterLoading(false);
+      const data = await fetchFreshJson("/api/newsletter", signal);
+      if (signal.aborted) return;
+      if (data?.newsletter) {
+        setNewsletter((previous) => JSON.stringify(previous) === JSON.stringify(data.newsletter)
+          ? previous : data.newsletter);
       }
-    });
+      // Only an answer ends "Loading": a failed try says nothing about the edition.
+      setNewsletterLoading(false);
+    }, EDITION_REFRESH);
   }, []);
 
   // Charge les 30 produits du jour pour pouvoir injecter des liens Amazon
