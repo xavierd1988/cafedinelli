@@ -9,7 +9,7 @@ import styles from "./CafeTour.module.css";
 // way to skip it; the free reading time starts after it (see CoffeePaywall).
 const SCREENS = [
   { id: "news", title: "What really happened.", text: "The day’s headlines, in a few clear lines, each with its source." },
-  { id: "searches", title: "What they’re doing.", text: "The top Google searches, ranked, with the number of searches." },
+  { id: "searches", title: "What they’re doing.", text: "Understand what’s really going on now, by what people search." },
   { id: "topics", title: "Look by category.", text: "News, finance, tech, sports and more. Pick what you like." },
   { id: "tools", title: "What the pros pay for.", text: "The fastest-rising keywords, from paid professional tools." },
   { id: "shop", title: "What they buy.", text: "The products people are buying, all in the Shop." },
