@@ -56,6 +56,23 @@ assert.equal(check((draft) => { draft.answer[0].text = "Netflix was sued over th
 assert.equal(checkAnswer('{"skip": true}', trend(), headlines).refusal, "writer-skipped");
 assert.equal(checkAnswer("Sorry, I cannot", trend(), headlines).refusal, "writer-format");
 
+assert.equal(check((draft) => { draft.answer[1].text = "Viewers had given the show 29.3 million views before that decision."; }), undefined, "a common first word is not a name");
+assert.equal(check((draft) => { draft.answer[1].text = "Viewers had given the show 29.3\u202fmillion views before that well\u2011known decision."; }), undefined);
+assert.ok(!/[\u2011\u202f]/.test(checkAnswer(GOOD.replace("29.3 million", "29.3\u202fmillion"), trend(), headlines).page.answer[1].text));
+assert.equal(checkAnswer(GOOD.replace("29.3", "45"), trend(), headlines).detail, "45", "the refusal names what is not supported");
+
+// A refused text gets one second try, told exactly what was wrong
+{
+  const at = (write) => ({ redis: memoryStore(), now: () => NOON, getTrends: async () => snapshot([trend()]), getNews: async () => NEWS, write });
+  const seen = [];
+  const fixed = await runAnswerPages(at(async ({ messages }) => { seen.push(messages.length); return seen.length === 1 ? GOOD.replace("29.3", "45") : (assert.match(messages[2].content, /"45" is not in the headlines/), GOOD); }));
+  assert.deepEqual([fixed.outcome, seen], ["published", [1, 3]]);
+  const stubborn = at(async () => GOOD.replace("29.3", "45"));
+  assert.equal((await runAnswerPages(stubborn)).outcome, "no-suitable-topic", "still wrong: nothing is published");
+  const kept = stubborn.redis.data.get("cafe:answers:v1:refusals")["xo-kitty-season-4"];
+  assert.deepEqual([kept.reason, kept.detail, kept.until - NOON], ["writer-unsupported", "45", 4 * 3600_000]);
+}
+
 // One page per run, spaced, at most five per New York day
 {
   const redis = memoryStore();
@@ -90,7 +107,7 @@ assert.equal(checkAnswer("Sorry, I cannot", trend(), headlines).refusal, "writer
     assert.deepEqual([result.outcome, result.writer], ["writer-unavailable", "key-refused"]);
   } finally { console.error = error; }
   assert.equal((await getAnswerStatus({ redis, now: () => NOON })).writer, "key-refused");
-  assert.equal(redis.data.has("cafe:answers:v1:refused"), false);
+  assert.equal(redis.data.has("cafe:answers:v1:refusals"), false);
   assert.equal((await runAnswerPages({ ...base, getNews: async () => { throw new Error("429"); } })).outcome, "news-unavailable");
   assert.equal((await runAnswerPages({ ...base, getTrends: async () => snapshot([trend()], NOON - 3 * 3600_000) })).outcome, "trends-not-fresh");
   assert.equal((await runAnswerPages({ ...base, getTrends: async () => null })).outcome, "trends-not-fresh");
@@ -98,8 +115,8 @@ assert.equal(checkAnswer("Sorry, I cannot", trend(), headlines).refusal, "writer
   let writes = 0;
   const bad = { ...base, write: async () => { writes++; return '{"skip":true}'; } };
   await runAnswerPages(bad); await runAnswerPages(bad);
-  assert.equal(writes, 1, "a refused topic is not paid for again the same day");
-  redis.data.delete("cafe:answers:v1:refused");
+  assert.equal(writes, 1, "a refused topic is not written again at the next run");
+  redis.data.delete("cafe:answers:v1:refusals");
   redis.data.set("cafe:answers:v1:lock", "other");
   assert.equal((await runAnswerPages(base)).outcome, "busy");
   assert.equal(redis.data.get("cafe:answers:v1:lock"), "other");

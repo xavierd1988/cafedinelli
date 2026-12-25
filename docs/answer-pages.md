@@ -29,7 +29,9 @@ mass-produced without value as spam, and that would hurt the whole site.
    This catches invented facts, not every misreading: the page says that an AI
    wrote it, shows its sources and gives an address for corrections.
 
-A refused topic is not tried again for 24 hours. A page is never rewritten.
+A refused text gets one second try, told what was wrong. A topic refused for its
+text or for too few sources is looked at again after 4 hours, any other after
+24. The reason (and the word at fault) is kept in `cafe:answers:v1:refusals`. A page is never rewritten.
 
 ## Checking and stopping
 
