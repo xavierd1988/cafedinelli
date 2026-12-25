@@ -257,10 +257,21 @@ launchctl load   ~/Library/LaunchAgents/com.dinellis.<name>.plist
 ## The paper's Amazon lists (since 25 December 2026)
 
 Amazon refuses its Best Sellers and Movers & Shakers pages to robots, so the
-morning task leaves both sections empty. `/api/cron/shop-products` collects 30
-everyday searches through DataForSEO from 8 AM New York (`lib/shopProducts.js`,
-about $0.045 a day) and builds two lists: products with Amazon's Best Seller
-badge, and the most bought products of the past month. `lib/amazonSections.js`
-prints them in the empty sections when the paper arrives, or as soon as the
-lists are ready; the second one is titled "Most Bought", because Movers &
-Shakers is Amazon's own chart. The Shop shows the same products.
+morning task leaves both sections empty. `/api/cron/shop-products` collects two
+lists through DataForSEO from 8 AM New York (`lib/shopProducts.js`, about $0.11
+a day, $3.30 a month):
+
+- **Best Sellers**: the top product of each of 15 categories, the most bought in
+  Amazon's own searches (the second ones when a category is missing). Amazon's
+  counts stop at 100K+, so equals take turns from day to day.
+- **Rising Products**: what grows the most on Google Shopping (Google Trends,
+  type `froogle`, US, 7 days) in 14 categories, with the percentage. Shops,
+  places and a few kinds of products are left out (`NOT_A_PRODUCT`,
+  `NOT_RECOMMENDED`); a search stays only if Amazon sells a product with all its
+  words in the title, which gives the photo and price.
+
+A trial on 25 December 2026 showed why not Amazon's own sales rank: DataForSEO
+returned it for 3 products out of 7, too few for a daily comparison.
+
+`lib/amazonSections.js` prints both in the empty sections when the paper
+arrives, or as soon as the lists are ready. The Shop shows the same products.

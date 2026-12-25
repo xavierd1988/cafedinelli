@@ -1,5 +1,4 @@
 import { runShopProducts } from "../../../../lib/shopProducts.js";
-import { runShopTrial } from "../../../../lib/shopTrial.js";
 import { revalidatePath } from "next/cache.js";
 import { fillLatestEdition } from "../../../../lib/amazonSections.js";
 import { cronRejection } from "../../../../lib/ownerAccess.js";
@@ -19,7 +18,6 @@ export async function GET(request) {
       console.log("shop-products: Amazon lists printed in the paper");
       revalidatePath("/");
     }
-    await runShopTrial().catch((error) => console.warn("shop-trial", error?.message));
     return Response.json(result, { headers });
   } catch {
     return Response.json({ error: "Shop collection temporarily unavailable" }, { status: 503, headers });
