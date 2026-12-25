@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNickname } from "./NicknameContext.jsx";
 import { isMuted, setMuted, subscribeMuted } from "../lib/sounds.js";
 import { trackEvent, trackSeatTaken } from "../lib/analytics.js";
 import { getNewsletterEdition } from "../lib/newsletterEdition.js";
+import { withoutTitleBlock } from "../lib/newsletterTitle.js";
 import { EDITION_REFRESH, fetchFreshJson, startVisibleRefresh } from "../lib/visibleRefresh.js";
 import MobileNewsletter from "./MobileNewsletter.jsx";
 import FullscreenPanel, { FullscreenButton } from "./FullscreenPanel.jsx";
@@ -33,7 +34,6 @@ export default function MobileShell({ firstEdition = null, firstHtml = false }) 
   const [nickDraft, setNickDraft] = useState("");
   const [newsletter, setNewsletter] = useState(firstEdition);
   const [newsletterLoading, setNewsletterLoading] = useState(!firstEdition);
-  const [firstMarkup] = useState({ __html: firstEdition?.html || "" });
   const [shopOpen, setShopOpen] = useState(false);
   const [editionNow, setEditionNow] = useState(null);
   const [chatDraft, setChatDraft] = useState("");
@@ -134,7 +134,16 @@ export default function MobileShell({ firstEdition = null, firstHtml = false }) 
     return () => clearInterval(id);
   }, []);
   const edition = getNewsletterEdition(newsletter, editionNow);
-  const editionStatus = newsletterLoading ? "Loading latest edition…" : edition.statusLabel;
+  // Short here: the date stands right above it.
+  const editionStatus = newsletterLoading ? "Loading latest edition…" : edition.statusLabel.split(" • ")[0];
+  // The date is written once, above the paper; without a sure date the
+  // edition keeps its own title.
+  const paperHtml = useMemo(
+    () => (edition.date ? withoutTitleBlock(newsletter?.html) : newsletter?.html),
+    [edition.date, newsletter?.html]
+  );
+  // Kept as it came: this copy stands only until the page's script runs.
+  const [firstMarkup] = useState({ __html: paperHtml || "" });
 
   // Polling chat partagé : à chaque update, on spawn une montgolfière pour
   // les nouveaux messages uniquement, et on sync le thread Mike.
@@ -395,15 +404,13 @@ export default function MobileShell({ firstEdition = null, firstHtml = false }) 
   const paper = ({ isFullscreen = false, toggleFullscreen, body }) => (
     <section data-cafe-newsletter className={`m-section m-newsletter${isFullscreen ? " is-fullscreen" : ""}`}>
       <div className="m-newsletter-heading">
-        <h2 className="m-section-title">
-          {newsletter?.subject || "Trend digest"}
-        </h2>
+        <div className="m-edition">
+          <h2>{edition.dateLabel || "Trend digest"}</h2>
+          <p role="status">{editionStatus}</p>
+        </div>
         <button type="button" className="m-shop-open" onClick={() => setShopOpen(true)}>Shop</button>
         <FullscreenButton isFullscreen={isFullscreen} onClick={toggleFullscreen} label="Newsletter" />
       </div>
-      <p className="m-empty" role="status">
-        {edition.dateLabel ? `${edition.dateLabel} • ` : ""}{editionStatus}
-      </p>
       {body}
     </section>
   );
@@ -495,6 +502,11 @@ export default function MobileShell({ firstEdition = null, firstHtml = false }) 
 
       {/* CONTENU SCROLLABLE — newsletter + mike */}
       <main className="m-content">
+        {/* The café at a glance, and what this place is. The picture is a CSS
+            background, so the news never waits for it. */}
+        <div className="m-hero">
+          <p>The day’s news and trends, and a seat at the bar to chat.</p>
+        </div>
         <FullscreenPanel title={newsletter?.subject || "Trend digest"} first={paper({
           body: firstEdition && firstHtml
             ? <div className="m-newsletter-html" dangerouslySetInnerHTML={firstMarkup} />
@@ -503,7 +515,7 @@ export default function MobileShell({ firstEdition = null, firstHtml = false }) 
         {(panel) => paper({
           ...panel,
           body: newsletter
-            ? <MobileNewsletter html={newsletter.html} shopOpen={shopOpen} onShopClose={() => setShopOpen(false)} />
+            ? <MobileNewsletter html={paperHtml} shopOpen={shopOpen} onShopClose={() => setShopOpen(false)} />
             : null
         })}
         </FullscreenPanel>

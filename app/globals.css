@@ -206,7 +206,7 @@ button {
   :root { --m-zoom: 1.25; }
   .m-shell, .m-shell .m-chat-bar, .m-shell .m-mike-sheet { max-width: none; }
   .site-legal-footer { width: 100%; max-width: none; }
-  .m-header, .m-newsletter, .m-bottom-spacer, .m-chat-bar, .m-mike-ping, .m-mike-sheet, .site-legal-footer { zoom: var(--m-zoom); }
+  .m-header, .m-hero, .m-newsletter, .m-bottom-spacer, .m-chat-bar, .m-mike-ping, .m-mike-sheet, .site-legal-footer { zoom: var(--m-zoom); }
   .m-shell .m-mike-sheet { max-height: 60vh; }
 }
 @media (min-width: 900px) and (max-width: 1100px) and (orientation: portrait),
@@ -541,8 +541,6 @@ html[data-app-line="wide"] .m-duo-menu { margin-left: auto; width: 30px; height:
   .m-radio-btn { order: 4; }
   .m-mute-btn { order: 5; }
   .m-nick-input { order: 6; }
-  .m-newsletter > .m-empty { padding: 0; }
-  .m-newsletter .m-newsletter-html { padding-top: 6px; }
   .m-newsletter-html div:has(> h1) { padding: 10px !important; margin-bottom: 14px !important; }
 }
 
@@ -554,6 +552,28 @@ html[data-app-line="wide"] .m-duo-menu { margin-left: auto; width: 30px; height:
   flex-direction: column;
   background: #ffffff;
 }
+
+/* The café at a glance: people at the counter, with one sentence below them. */
+.m-hero {
+  display: flex;
+  align-items: flex-end;
+  height: 116px;
+  box-sizing: border-box;
+  padding: 0 16px 9px;
+  background: linear-gradient(180deg, rgba(10, 6, 6, 0) 38%, rgba(10, 6, 6, 0.86) 78%), #2a120c url("/images/cafe-counter.webp") center 88% / cover;
+}
+.m-hero p {
+  margin: 0;
+  font: 600 16px/1.25 Georgia, serif;
+  color: #fff6e3;
+  text-shadow: 0 1px 4px #000;
+  text-wrap: balance;
+}
+/* Tablets: wider, so a little taller upright and thinner sideways. */
+@media (min-width: 700px) and (orientation: portrait) { .m-hero { height: 150px; } }
+@media (min-width: 960px) and (orientation: landscape) { .m-hero { height: 78px; background-position: center 74%; } }
+/* A phone held sideways has no room to spare: the news first. */
+@media (max-height: 449px) { .m-hero { display: none; } }
 
 .m-section {
   padding: 16px;
@@ -571,7 +591,16 @@ html[data-app-line="wide"] .m-duo-menu { margin-left: auto; width: 30px; height:
 }
 
 .m-newsletter-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
-.m-newsletter-heading .m-section-title { flex: 1; min-width: 0; }
+.m-newsletter-heading { align-items: center; padding: 10px 14px; }
+.m-edition { flex: 1; min-width: 0; }
+.m-edition h2 { margin: 0; text-wrap: balance; font: 700 15px/1.25 Georgia, serif; color: #1f2937; }
+.m-edition p { margin: 2px 0 0; font-size: 13px; line-height: 1.25; color: #475569; }
+.m-newsletter { padding: 0; }
+/* Narrow phones: the full screen button keeps its picture, the date its line. */
+@media (max-width: 480px) {
+  .m-newsletter-heading > button:last-child { min-width: 42px; justify-content: center; }
+  .m-newsletter-heading > button:last-child span { display: none; }
+}
 .m-newsletter { flex: 1 0 auto; display: flex; flex-direction: column; color: #1f2937; background: #ffffff; }
 .m-newsletter .m-section-title, .m-newsletter .m-empty { color: #475569; }
 .m-newsletter.is-fullscreen { box-sizing: border-box; min-height: 100%; }
@@ -585,7 +614,7 @@ html[data-app-line="wide"] .m-duo-menu { margin-left: auto; width: 30px; height:
   overflow-x: auto;
   background: #ffffff;
   color: #1a1a1a;
-  padding: 14px;
+  padding: 0;
   border-radius: 0;
   font-size: 14px;
   line-height: 1.5;

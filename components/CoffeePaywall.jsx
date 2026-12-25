@@ -2,6 +2,8 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { trackPriceWindow } from "../lib/analytics.js";
+import { guideIsDone, guideIsDue, shouldGuide } from "../lib/cafeGuide.js";
+import CafeGuide from "./CafeGuide.jsx";
 import styles from "./CoffeePaywall.module.css";
 
 // After a short free look, Mike asks for a $2 coffee to read and chat for 12
@@ -22,6 +24,8 @@ export default function CoffeePaywall() {
   // The coffee running here: its pass key (CAFE-7K4M) and when it ends.
   const [coffee, setCoffee] = useState(null);
   const [showKey, setShowKey] = useState(false);
+  // The short guide, once per device, after the café opens (see cafeGuide).
+  const [guide, setGuide] = useState(false);
   // "I already have a pass key": the box to type it on another device.
   const [keyBox, setKeyBox] = useState(null);
   // The chat with Mike, opened by tapping him: the reader's messages so far.
@@ -53,6 +57,8 @@ export default function CoffeePaywall() {
       setShowKey(true);
       return;
     }
+    // ?coffee=preview-guide shows the guide, without marking it as seen.
+    if (params.get("coffee") === "preview-guide") { setGuide("preview"); return; }
     const previewKind = PREVIEWS[params.get("coffee")];
     if (previewKind) {
       const preview = { kind: previewKind, coffee: PREVIEW_LINK, month: PREVIEW_LINK, year: PREVIEW_LINK, preview: true };
@@ -69,6 +75,8 @@ export default function CoffeePaywall() {
         if (status.unlocked) {
           // Right after paying, the pass key shows big, to copy down.
           if (justPaid && status.passKey) setShowKey(true);
+          if (justPaid) guideIsDue();
+          if (shouldGuide()) setGuide(true);
           // Look again when the 12 hours are over, even if the tab stays open.
           const left = Number(status.coffeeSeconds);
           // (A month is longer than a timer can hold, so at most a day at a time.)
@@ -98,6 +106,8 @@ export default function CoffeePaywall() {
         .then((status) => {
           if (!status?.unlocked) return;
           setCoffee({ passKey: status.passKey, endsAt: status.coffeeEndsAt });
+          guideIsDue();
+          if (shouldGuide()) setGuide(true);
           setKeyBox(null);
           setChat(null);
           setOffer(null);
@@ -118,7 +128,7 @@ export default function CoffeePaywall() {
     })
       .then((response) => response.json().catch(() => ({})))
       .then((result) => {
-        if (result?.unlocked) { window.location.reload(); return; }
+        if (result?.unlocked) { guideIsDue(); window.location.reload(); return; }
         const error = {
           wrong: "That pass key does not work. Check each letter and try again.",
           tries: "Too many tries. Wait ten minutes, then try again.",
@@ -144,6 +154,7 @@ export default function CoffeePaywall() {
       .then((response) => (response.ok ? response.json() : null))
       .then((result) => {
         if (!result?.unlocked) return;
+        guideIsDue();
         setChat((now) => (now ? { ...now, reply: result.reply } : now));
         setTimeout(() => window.location.reload(), 3500);
       })
@@ -216,8 +227,14 @@ export default function CoffeePaywall() {
   }, [offer]);
 
   if (!offer) {
-    if (!coffee?.passKey) return null;
-    return <PassKey passKey={coffee.passKey} endsAt={coffee.endsAt} open={showKey} setOpen={setShowKey} />;
+    const endGuide = () => { if (guide !== "preview") guideIsDone(); setGuide(false); };
+    return (
+      <>
+        {coffee?.passKey && <PassKey passKey={coffee.passKey} endsAt={coffee.endsAt} open={showKey} setOpen={setShowKey} />}
+        {/* After the pass key has been written down, never over it. */}
+        {guide && !showKey && <CafeGuide onEnd={endGuide} />}
+      </>
+    );
   }
 
   // Mike speaks: the bubble starts at his mouth, to his right. Tapping him

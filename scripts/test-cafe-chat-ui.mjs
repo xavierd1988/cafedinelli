@@ -32,6 +32,7 @@ async function ui(file) {
       return [slots[index].value, (value) => { slots[index].value = typeof value === "function" ? value(slots[index].value) : value; }];
     },
     useRef(initial) { const index = cursor++; return slots[index] ??= { current: initial }; },
+    useMemo: (make) => make(),
     useEffect(run, deps) {
       const index = cursor++, previous = slots[index];
       if (!previous || deps.some((value, i) => !Object.is(value, previous.deps[i]))) {
