@@ -9591,3 +9591,14 @@ html[data-duo-closed][data-duo-camera="top-leading"] :is([data-fullscreen-panel]
     padding: 24px;
   }
 }
+
+/* The paper in the dark. Its own colours follow lib/darkPaper.js. */
+.paper-panel, .paper-scroll, .paper-newsletter-html, .m-newsletter, .m-newsletter-html { color: #e6e6ea; background: #1d1d1f; color-scheme: dark; }
+.paper-newsletter-html a, .m-newsletter-html a { color: #8ab4f8; }
+.m-edition h2 { color: #f5f5f7; }
+.m-edition p, .m-newsletter .m-section-title, .m-newsletter .m-empty { color: #b0b0b6; }
+.m-newsletter .m-shop-open { color: #e9b96f; border-color: #5c4a2e; background: #2b2419; }
+.paper-newsletter-html tr.paper-topic-row:hover { background: rgba(255, 255, 255, 0.06) !important; }
+.paper-buy-it-injected { color: #d8d8dd; border-color: rgba(255, 255, 255, 0.28); }
+.paper-link { border-bottom-color: rgba(255, 255, 255, 0.35); }
+.paper-link:hover { color: #fff; border-bottom-color: #fff; }

@@ -7,6 +7,7 @@ import { trackEvent, trackSeatTaken } from "../lib/analytics.js";
 import { getNewsletterEdition } from "../lib/newsletterEdition.js";
 import { withoutTitleBlock } from "../lib/newsletterTitle.js";
 import { EDITION_REFRESH, fetchFreshJson, startVisibleRefresh } from "../lib/visibleRefresh.js";
+import { darkPaper } from "../lib/darkPaper.js";
 import MobileNewsletter from "./MobileNewsletter.jsx";
 import FullscreenPanel, { FullscreenButton } from "./FullscreenPanel.jsx";
 import { useCommunitySafety } from "./CommunitySafety.jsx";
@@ -143,7 +144,7 @@ export default function MobileShell({ firstEdition = null, firstHtml = false }) 
     [edition.date, newsletter?.html]
   );
   // Kept as it came: this copy stands only until the page's script runs.
-  const [firstMarkup] = useState({ __html: paperHtml || "" });
+  const [firstMarkup] = useState({ __html: darkPaper(paperHtml) });
 
   // Polling chat partagé : à chaque update, on spawn une montgolfière pour
   // les nouveaux messages uniquement, et on sync le thread Mike.

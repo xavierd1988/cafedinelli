@@ -12,8 +12,8 @@
   border: 0;
   border-radius: 0;
   overflow: hidden;
-  background: #f5f7fb;
-  color: #202b3c;
+  background: #1f2024;
+  color: #dbdde1;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 .dialog[open] { display: flex; flex-direction: column; }
@@ -26,10 +26,10 @@
   gap: 16px;
   min-height: 64px;
   padding: max(12px, env(safe-area-inset-top)) max(20px, env(safe-area-inset-right)) 12px max(20px, env(safe-area-inset-left));
-  border-bottom: 1px solid #dbe3ee;
-  background: #fff;
+  border-bottom: 1px solid #3e4248;
+  background: #1d1d1d;
 }
-.title { min-width: 0; margin: 0; color: #263b59; font-size: 1.125rem; font-weight: 700; }
+.title { min-width: 0; margin: 0; color: #bfcee4; font-size: 1.125rem; font-weight: 700; }
 .content { position: relative; flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
 .button {
   display: inline-flex;
@@ -39,18 +39,18 @@
   gap: 7px;
   min-height: 36px;
   padding: 8px 10px;
-  border: 1px solid #d5dfec;
+  border: 1px solid #3f444c;
   border-radius: 7px;
-  background: #fff;
-  color: #304b72;
+  background: #1d1d1d;
+  color: #adc1dc;
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   font-size: .875rem;
   font-weight: 600;
   line-height: 1.25;
   cursor: pointer;
 }
-.button:hover { border-color: #8ca9cf; background: #edf3fc; }
-.button:focus-visible { outline: 3px solid #245ab5; outline-offset: 3px; }
+.button:hover { border-color: #586270; background: #1c222a; }
+.button:focus-visible { outline: 3px solid #4078d9; outline-offset: 3px; }
 .button svg { flex: 0 0 auto; }
 @media (max-width: 600px) {
   .toolbar { gap: 12px; padding-right: max(12px, env(safe-area-inset-right)); padding-left: max(12px, env(safe-area-inset-left)); }

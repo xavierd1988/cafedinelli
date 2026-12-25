@@ -3,6 +3,7 @@
 import { useCallback, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { markNewsletterRows } from "../lib/newsletterParse.js";
+import { darkPaper } from "../lib/darkPaper.js";
 import GoogleTrendsCategories from "./GoogleTrendsCategories.jsx";
 import GoogleTrendsPopup from "./GoogleTrendsPopup.jsx";
 
@@ -43,7 +44,7 @@ export default function NewsletterContent({ html, className, onClick, onSelectTr
   const [target, setTarget] = useState(null);
   const [available, setAvailable] = useState(false);
   const [popupTrend, setPopupTrend] = useState(null);
-  const markedHtml = useMemo(() => markNewsletterRows(html || ""), [html]);
+  const markedHtml = useMemo(() => darkPaper(markNewsletterRows(html || "")), [html]);
   const htmlPayload = useMemo(() => ({ __html: markedHtml }), [markedHtml]);
   const onAvailabilityChange = useCallback((next) => setAvailable(next), []);
   const selectTrend = useCallback((title) => {
