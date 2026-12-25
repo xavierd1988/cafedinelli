@@ -25,7 +25,7 @@
   background: #f5f1ea;
   transition: background-color 0.5s;
 }
-.stage.searches { background-color: #e9f0fb; }
+.stage.searches { background: linear-gradient(165deg, #63e29b, #17a85a); }
 .stage.topics { background-color: #eef3ea; }
 .stage.tools { background-color: #14161c; }
 .stage.shop { background-color: #f7ece6; }
@@ -75,14 +75,20 @@ button.story:active { opacity: 0.55; }
 .count { flex: none; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .count small { margin-left: 4px; font-size: 13px; font-weight: 500; color: #6e6e73; }
 .dark .count { color: #4cd07d; }
-/* The searches: one filled-in box per line, there at once. */
-.google { width: 100%; text-align: left; }
-.google p { display: flex; align-items: center; justify-content: center; gap: 7px; margin: 0 0 12px; font-size: 15px; font-weight: 500; color: #515154; }
-.g { width: 17px; height: 17px; }
-.google ul { display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px; margin: 0; padding: 0; list-style: none; }
-.google li { display: flex; align-items: center; gap: 12px; box-sizing: border-box; min-height: 48px; padding: 0 18px; border-radius: 999px; background: #fff; box-shadow: 0 1px 3px rgba(20, 50, 110, 0.14), 0 6px 18px rgba(20, 50, 110, 0.07); font-size: 17px; font-weight: 500; }
-.google li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.lens { flex: none; width: 19px; height: 19px; fill: none; stroke: #8a8a90; stroke-width: 2.2; stroke-linecap: round; }
+/* The searches: green cards that pop up, never quite in line. */
+.live { width: 100%; text-align: left; }
+.live p { box-shadow: 0 6px 18px rgba(4, 60, 28, 0.3); display: flex; align-items: center; justify-content: center; gap: 8px; width: fit-content; margin: 0 auto 16px; padding: 8px 16px; border-radius: 999px; background: #07492a; color: #fff; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.live p > i { width: 9px; height: 9px; border-radius: 9px; background: #7dffae; animation: beat 1.6s ease-out infinite; }
+.g { box-sizing: border-box; width: 22px; height: 22px; padding: 3px; border-radius: 22px; background: #fff; }
+.live ul { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 0; padding: 0; list-style: none; }
+.live li { display: flex; align-items: center; gap: 12px; box-sizing: border-box; width: 94%; min-height: 62px; padding: 9px 12px 9px 15px; border-radius: 18px; background: #fff; box-shadow: 0 2px 4px rgba(4, 60, 28, 0.16), 0 12px 28px rgba(4, 60, 28, 0.26); animation: pop 0.5s cubic-bezier(0.2, 1.5, 0.4, 1) both; animation-delay: calc(0.15s + var(--i) * 0.2s); }
+.live li:nth-child(even) { margin-left: 6%; }
+.live li > span { flex: 1; min-width: 0; }
+.live b { display: block; font-size: 17px; line-height: 1.2; font-weight: 650; letter-spacing: -0.015em; text-wrap: balance; }
+.live small { display: flex; align-items: center; gap: 5px; margin-top: 3px; font-size: 14px; color: #4f5d55; white-space: nowrap; }
+.live small span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.live em { flex: none; margin-left: auto; padding: 3px 9px; border-radius: 999px; background: #d9f7e4; color: #0b6b34; font-size: 14px; font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; }
+.lens { flex: none; width: 19px; height: 19px; fill: none; stroke: #17a354; stroke-width: 2.6; stroke-linecap: round; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; }
 .chips span { padding: 8px 13px; border-radius: 999px; background: #f0f0f2; font-size: 15px; font-weight: 600; transition: background-color 0.3s, color 0.3s; }
 .chips .chipOn { background: #1d1d1f; color: #fff; }
@@ -104,6 +110,7 @@ button.story:active { opacity: 0.55; }
 @keyframes slide-in { from { opacity: 0; transform: translateX(44px); } }
 @keyframes rise { from { opacity: 0; transform: translateY(16px); } }
 @keyframes grow { from { transform: scaleX(0); } }
+@keyframes beat { from { box-shadow: 0 0 0 0 rgba(125, 255, 174, 0.7); } 70%, to { box-shadow: 0 0 0 9px rgba(125, 255, 174, 0); } }
 @keyframes pop { from { opacity: 0; transform: scale(0.7); } }
 
 /* Short phones: the words and the button always come first. */
@@ -112,10 +119,10 @@ button.story:active { opacity: 0.55; }
   .text p { margin-top: 8px; font-size: 18px; }
   .dots { margin: 12px 0; }
   .ranking li { min-height: 40px; }
-  .ranking li:nth-child(5), .story:nth-of-type(3), .google li:nth-child(6) { display: none; }
-  .google p { margin-bottom: 8px; font-size: 14px; }
-  .google ul { gap: 6px; }
-  .google li { min-height: 38px; font-size: 16px; }
+  .ranking li:nth-child(5), .story:nth-of-type(3), .live li:nth-child(5) { display: none; }
+  .live p { margin-bottom: 10px; padding: 6px 14px; font-size: 14px; }
+  .live ul { gap: 7px; }
+  .live li { min-height: 54px; padding-top: 6px; padding-bottom: 6px; }
 }
 /* A phone held sideways: picture on the left, words on the right. */
 @media (max-height: 520px) and (min-width: 560px) {
@@ -130,7 +137,8 @@ button.story:active { opacity: 0.55; }
   .stage:not(.bar, .cafe) .picture { max-width: 560px; }
   .story strong, .name { font-size: 20px; }
   .story span { font-size: 17px; }
-  .google li { min-height: 50px; font-size: 20px; }
+  .live b { font-size: 19px; }
+  .live small, .live em { font-size: 15px; }
 }
 /* A computer: a window over the café. */
 @media (min-width: 1000px) and (min-height: 620px) and (pointer: fine) {

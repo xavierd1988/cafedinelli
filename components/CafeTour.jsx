@@ -12,8 +12,8 @@ import styles from "./CafeTour.module.css";
 // starts after any of them (see CoffeePaywall).
 const SCREENS = [
   { id: "cafe", title: "The café that serves what people Google, every morning.", text: "News, searches, trends. Fresh today.", next: "Show me" },
+  { id: "searches", title: "Updated every 10 minutes.", text: "Precise. Accurate. The exact words people type." },
   { id: "news", title: "What really happened. Stop missing it.", text: "The whole day, in a few lines." },
-  { id: "searches", title: "What everyone’s searching on Google.", text: "Real searches. Last 24 hours." },
   { id: "topics", title: "Look by category.", text: "News, finance, tech, sports." },
   { id: "tools", title: "What the pros pay for.", text: "The fastest-rising keywords." },
   { id: "shop", title: "What do people buy?", text: "All in the Shop." },
@@ -45,7 +45,7 @@ function showStory(title) {
 }
 
 function useTourData() {
-  const [data, setData] = useState({ headlines: [], trends: { searches: [], topics: [] }, keywords: [], products: [] });
+  const [data, setData] = useState({ headlines: [], trends: { searches: [], topics: [], updatedAt: 0 }, keywords: [], products: [] });
   useEffect(() => {
     const abort = new AbortController();
     const load = (url, pick) => fetch(url, { signal: abort.signal })
@@ -69,13 +69,36 @@ function useTourData() {
   return data;
 }
 
-// One search box per line, already filled in, as people typed them.
-function Searches({ searches }) {
-  const lines = searches.length ? searches : Array.from({ length: 6 }, () => null);
+// What people type pops up, card after card, in five places; then the next
+// searches take the places in turn.
+const PLACES = 5, POP_MS = 1300;
+function Searches({ searches, updatedAt }) {
+  const [turn, setTurn] = useState(0);
+  const moves = searches.length > PLACES;
+  useEffect(() => {
+    if (!moves || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    let timer = null;
+    const start = setTimeout(() => { timer = setInterval(() => setTurn((now) => now + 1), POP_MS); }, 1600);
+    return () => { clearTimeout(start); clearInterval(timer); };
+  }, [moves]);
+  const places = Array.from({ length: PLACES }, (_, place) => {
+    if (!searches.length) return null;
+    // How many times this place has changed, and so which search it shows.
+    const changes = Math.floor((turn + PLACES - 1 - place) / PLACES);
+    return searches[(place + changes * PLACES) % Math.max(searches.length, PLACES)] || null;
+  });
+  const time = updatedAt ? new Date(updatedAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "";
   return (
-    <div className={styles.google}>
-      <p><GoogleLogo />Typed on Google</p>
-      <ul>{lines.map((words, index) => <li key={words || index}><Lens />{words ? <span>{words}</span> : <span className={styles.blank} />}</li>)}</ul>
+    <div className={styles.live}>
+      <p><i /><GoogleLogo />{time ? `Updated ${time}` : "Every 10 minutes"}</p>
+      <ul>
+        {places.map((row, place) => (
+          <li key={`${place} ${row?.words || ""}`} style={{ "--i": turn ? 0 : place }}>
+            <Lens />
+            {row ? <span><b>{row.words}</b><small><span>{row.about}</span> · {row.count}{row.rise && <em>↑ {row.rise}</em>}</small></span> : <span><i className={styles.blank} /></span>}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }
@@ -152,7 +175,7 @@ function Picture({ id, data, onStory, onNext }) {
       </div>
     );
   }
-  if (id === "searches") return <Searches searches={data.trends.searches} />;
+  if (id === "searches") return <Searches searches={data.trends.searches} updatedAt={data.trends.updatedAt} />;
   if (id === "topics") return <Topics topics={data.trends.topics} />;
   if (id === "tools") {
     return <div className={`${styles.card} ${styles.dark}`}><p className={styles.kicker}>Rising keywords · 7 days</p><Ranking rows={data.keywords} /></div>;

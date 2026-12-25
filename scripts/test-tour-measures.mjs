@@ -9,10 +9,10 @@ const { trackTour } = await import("../lib/analytics.js");
 
 trackTour("tour_start");
 trackTour("tour_screen", { screen: "cafe", number: 1 });
-trackTour("tour_screen", { screen: "news", number: 2 });
+trackTour("tour_screen", { screen: "searches", number: 2 });
 trackTour("tour_screen", { screen: "cafe", number: 1 }); // Back: not twice
 const early = window.clarity.q.map((call) => [...call]);
-assert.deepEqual(early.filter(([kind]) => kind === "event").map(([, name]) => name), ["tour_start", "tour_1_cafe", "tour_2_news"]);
+assert.deepEqual(early.filter(([kind]) => kind === "event").map(([, name]) => name), ["tour_start", "tour_1_cafe", "tour_2_searches"]);
 assert.deepEqual(early[0], ["set", "ad", "calm"]);
 
 const calls = [];
@@ -22,13 +22,13 @@ trackTour("something_else");
 assert.deepEqual(calls, [["set", "ad", "calm"], ["set", "tour_seconds", "21"], ["event", "tour_done"]]);
 assert.deepEqual(window.dataLayer.map((entry) => [entry.event, entry.tour_screen, entry.tour_screen_number, entry.tour_seconds]), [
   ["tour_start", undefined, undefined, undefined], ["tour_screen", "cafe", 1, undefined],
-  ["tour_screen", "news", 2, undefined], ["tour_done", undefined, undefined, 21]]);
+  ["tour_screen", "searches", 2, undefined], ["tour_done", undefined, undefined, 21]]);
 
 calls.length = 0;
-trackTour("tour_skip", { screen: "news", number: 2, seconds: 6 });
-assert.deepEqual(calls, [["set", "ad", "calm"], ["set", "tour_seconds", "6"], ["set", "tour_skipped_at", "2_news"], ["event", "tour_skip"]]);
+trackTour("tour_skip", { screen: "searches", number: 2, seconds: 6 });
+assert.deepEqual(calls, [["set", "ad", "calm"], ["set", "tour_seconds", "6"], ["set", "tour_skipped_at", "2_searches"], ["event", "tour_skip"]]);
 calls.length = 0;
-trackTour("tour_headline", { screen: "news", number: 2, seconds: 4 });
+trackTour("tour_headline", { screen: "news", number: 3, seconds: 4 });
 assert.deepEqual(calls, [["set", "ad", "calm"], ["set", "tour_seconds", "4"], ["event", "tour_headline"]], "neither a skip nor an end");
 calls.length = 0;
 trackTour("tour_off");

@@ -46,15 +46,16 @@ assert.deepEqual(keywordsForTour({ snapshot: { datasets: [
 assert.deepEqual(productsForTour({ products: [{ name: "Mug", image: "https://x.test/a.jpg", price: "$2" }, { name: "No picture" }] }),
   [{ name: "Mug", image: "https://x.test/a.jpg", price: "$2" }]);
 for (const empty of [null, {}, { categories: "x", products: 3, snapshot: {} }]) {
-  assert.deepEqual(trendsForTour(empty), { searches: [], topics: [] });
+  assert.deepEqual(trendsForTour(empty), { updatedAt: 0, searches: [], topics: [] });
   assert.deepEqual(keywordsForTour(empty), []);
   assert.deepEqual(productsForTour(empty), []);
 }
 
 // The words people type are Google's own, about that search only, and never cut or invented.
 const queries = ["cvs", "is walgreens open on christmas", "cvs holiday hours", "is cvs open on christmas", "cvs near me"];
-assert.deepEqual(searchesForTour([{ title: "christmas", volume: 9, queries: ["weather"] }, { title: "cvs", volume: 200000, queries }, { title: "cvs again", queries }]),
-  ["is cvs open on christmas"]);
+assert.deepEqual(searchesForTour([{ title: "christmas", volume: 9, queries: ["weather"] }, { title: "cvs", volume: 200000, growth: 1000, queries }, { title: "cvs again", queries }]),
+  [{ words: "is cvs open on christmas", about: "cvs", count: "200K+", rise: "1,000%" }]);
+assert.equal(trendsForTour({ collectedAt: "2026-12-25T18:10:50.247Z" }).updatedAt, Date.parse("2026-12-25T18:10:50.247Z"));
 
 // First the tour, finished or skipped, then the free look starts counting.
 const paywall = await readFile(new URL("../components/CoffeePaywall.jsx", import.meta.url), "utf8");
