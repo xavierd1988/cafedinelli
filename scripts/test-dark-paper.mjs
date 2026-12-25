@@ -20,5 +20,7 @@ assert.match(darkDeclarations('background:#fff url("a.svg#fff")'), /#fff url/);
 const html = darkPaper('<p title="#fff" style="background:#fff;color:#333">Storm #333 <a href="/x#fff">more</a></p>');
 assert.ok(html.includes('title="#fff"') && html.includes("Storm #333") && html.includes("/x#fff"));
 assert.ok(!html.includes("background:#fff;"));
+assert.equal(darkDeclarations("background: rgb(240, 249, 255)"), darkDeclarations("background: #f0f9ff"));
+assert.equal(darkDeclarations("background: rgba(255,255,255,0.2)"), "background: rgba(255,255,255,0.2)");
 assert.equal(darkPaper(null), "");
 console.log("dark paper ok");
