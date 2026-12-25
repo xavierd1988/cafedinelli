@@ -56,10 +56,11 @@ const queries = ["cvs", "is walgreens open on christmas", "cvs holiday hours", "
 assert.deepEqual(searchesForTour([{ title: "christmas", volume: 9, queries: ["weather"] }, { title: "cvs", volume: 200000, queries }, { title: "cvs again", queries }]),
   ["is cvs open on christmas"]);
 
-// First the tour, with no way to skip it, then the free look starts counting.
+// First the tour, finished or skipped, then the free look starts counting.
 const paywall = await readFile(new URL("../components/CoffeePaywall.jsx", import.meta.url), "utf8");
 assert.ok(paywall.indexOf('if (tour !== "over") return;') > 0 && paywall.indexOf('if (tour !== "over") return;') < paywall.indexOf("/api/coffee/status"));
 assert.match(paywall, /if \(insideCafeApp\(\)\) return;\s+const step/, "never in the iOS app");
 const tour = await readFile(new URL("../components/CafeTour.jsx", import.meta.url), "utf8");
-assert.doesNotMatch(tour, /Skip|Escape/);
+assert.match(tour, /disabled=\{isLast\} onClick=\{\(\) => leave\("tour_skip"\)\}>Skip</, "Skip on every screen but the last, which has its own way out");
+assert.match(tour, /const leave = \(step\) => \{\s+if \(measured\) trackTour\(step, [^\n]+\n\s+onEnd\(\);/, "Skip ends the tour like the last button; previews are not counted");
 console.log("PASS: the opening tour shows once, with the café's own lists, before the free look.");

@@ -6,8 +6,9 @@ import { keywordsForTour, productsForTour, trendsForTour } from "../lib/cafeTour
 import styles from "./CafeTour.module.css";
 
 // The opening tour: one idea per screen, a moving picture made of today's own
-// news, searches and products, a few large words and one button. There is no
-// way to skip it; the free reading time starts after it (see CoffeePaywall).
+// news, searches and products, a few large words and one large button. A quiet
+// Skip under it closes the tour, like the last button; the free reading time
+// starts after either one (see CoffeePaywall).
 const SCREENS = [
   { id: "news", title: "What really happened. Stop missing it.", text: "The whole day, in a few lines.", next: "Show me" },
   { id: "searches", title: "What everyone’s searching on Google.", text: "Real searches. Last 24 hours." },
@@ -175,8 +176,8 @@ export default function CafeTour({ onEnd, measured = false }) {
     trackTour("tour_start");
     trackTour("tour_screen", { screen: SCREENS[index].id, number: index + 1 });
   }, [measured, index]);
-  const finish = () => {
-    if (measured) trackTour("tour_done", { seconds: Math.max(1, Math.round((Date.now() - startedRef.current) / 1000)) });
+  const leave = (step) => {
+    if (measured) trackTour(step, { screen: screen.id, number: index + 1, seconds: Math.max(1, Math.round((Date.now() - startedRef.current) / 1000)) });
     onEnd();
   };
 
@@ -196,7 +197,7 @@ export default function CafeTour({ onEnd, measured = false }) {
     return () => { document.body.style.overflow = previous; window.removeEventListener("keydown", onKey); };
   }, []);
 
-  // A swipe turns the screens too, but only the button leaves the last one.
+  // A swipe turns the screens too, but only a button leaves the tour.
   const onTouchEnd = (event) => {
     const start = touchRef.current;
     touchRef.current = null;
@@ -221,10 +222,14 @@ export default function CafeTour({ onEnd, measured = false }) {
           <div className={styles.dots} role="img" aria-label={`${index + 1} of ${SCREENS.length}`}>
             {SCREENS.map((item, at) => <i key={item.id} className={at === index ? styles.dotOn : undefined} />)}
           </div>
-          <button ref={nextRef} type="button" className={styles.next} onClick={() => (isLast ? finish() : go(1))}>
+          <button ref={nextRef} type="button" className={styles.next} onClick={() => (isLast ? leave("tour_done") : go(1))}>
             {screen.next || (isLast ? "Enter the café" : "Continue")}
           </button>
-          <button type="button" className={styles.back} disabled={index === 0} onClick={() => { go(-1); nextRef.current?.focus({ preventScroll: true }); }}>Back</button>
+          {/* Each keeps its place, so a quick second tap never hits the other. */}
+          <div className={styles.quiet}>
+            <button type="button" disabled={index === 0} onClick={() => { go(-1); nextRef.current?.focus({ preventScroll: true }); }}>Back</button>
+            <button type="button" disabled={isLast} onClick={() => leave("tour_skip")}>Skip</button>
+          </div>
         </div>
       </div>
     </div>
