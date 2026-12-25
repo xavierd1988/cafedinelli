@@ -528,6 +528,16 @@ html[data-app-line="wide"] .m-nick-input { max-width: 180px; font-size: 12px; }
 html[data-app-line="wide"] .m-nick-input::placeholder { font-size: 11px; }
 html[data-app-line="wide"] .m-duo-menu { margin-left: auto; width: 30px; height: 30px; }
 
+/* Les fenêtres qui couvrent tout l'écran passent aussi sous la caméra du Duo
+   fermé : le titre et le bouton pour fermer restent à côté d'elle. */
+html[data-duo-closed] [data-fullscreen-panel] > header { box-sizing: border-box; min-height: 72px; }
+html[data-duo-closed][data-duo-camera="top-trailing"] :is([data-fullscreen-panel] > header, .m-shop-head) {
+  padding-right: calc(var(--duo-column, 84px) - 6px);
+}
+html[data-duo-closed][data-duo-camera="top-leading"] :is([data-fullscreen-panel] > header, .m-shop-head) {
+  padding-left: calc(var(--duo-column, 84px) - 6px);
+}
+
 /* Tablets held sideways are low, lower still inside Facebook's browser (577 px
    on an iPad mini): one line at the top and a thinner title banner, so the
    first headlines show on arrival. */
