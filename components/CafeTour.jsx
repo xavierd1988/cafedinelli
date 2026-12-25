@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { trackTour } from "../lib/analytics.js";
 import { keywordsForTour, productsForTour, trendsForTour } from "../lib/cafeTour.js";
 import styles from "./CafeTour.module.css";
 
@@ -156,8 +157,9 @@ function Picture({ id, data }) {
   );
 }
 
-export default function CafeTour({ onEnd }) {
+export default function CafeTour({ onEnd, measured = false }) {
   const [index, setIndex] = useState(0);
+  const startedRef = useRef(0);
   const data = useTourData();
   const boxRef = useRef(null);
   const nextRef = useRef(null);
@@ -165,6 +167,18 @@ export default function CafeTour({ onEnd }) {
   const screen = SCREENS[index];
   const isLast = index === SCREENS.length - 1;
   const go = (step) => setIndex((now) => Math.max(0, Math.min(SCREENS.length - 1, now + step)));
+
+  // Which screens are seen, never what is on them; previews are not counted.
+  useEffect(() => {
+    if (!measured) return;
+    if (!startedRef.current) startedRef.current = Date.now();
+    trackTour("tour_start");
+    trackTour("tour_screen", { screen: SCREENS[index].id, number: index + 1 });
+  }, [measured, index]);
+  const finish = () => {
+    if (measured) trackTour("tour_done", { seconds: Math.max(1, Math.round((Date.now() - startedRef.current) / 1000)) });
+    onEnd();
+  };
 
   // The page waits behind: it does not scroll, and the keyboard stays here.
   useEffect(() => {
@@ -207,7 +221,7 @@ export default function CafeTour({ onEnd }) {
           <div className={styles.dots} role="img" aria-label={`${index + 1} of ${SCREENS.length}`}>
             {SCREENS.map((item, at) => <i key={item.id} className={at === index ? styles.dotOn : undefined} />)}
           </div>
-          <button ref={nextRef} type="button" className={styles.next} onClick={() => (isLast ? onEnd() : go(1))}>
+          <button ref={nextRef} type="button" className={styles.next} onClick={() => (isLast ? finish() : go(1))}>
             {screen.next || (isLast ? "Enter the café" : "Continue")}
           </button>
           <button type="button" className={styles.back} disabled={index === 0} onClick={() => { go(-1); nextRef.current?.focus({ preventScroll: true }); }}>Back</button>

@@ -236,7 +236,7 @@ export default function CoffeePaywall() {
     return (
       <>
         {coffee?.passKey && <PassKey passKey={coffee.passKey} endsAt={coffee.endsAt} open={showKey} setOpen={setShowKey} />}
-        {(tour === "first" || tour === "preview") && <CafeTour onEnd={endTour} />}
+        {(tour === "first" || tour === "preview") && <CafeTour onEnd={endTour} measured={tour === "first"} />}
       </>
     );
   }
