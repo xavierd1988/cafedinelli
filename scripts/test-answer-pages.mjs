@@ -75,7 +75,7 @@ assert.equal(checkAnswer("Sorry, I cannot", trend(), headlines).refusal, "writer
   redis.data.set("cafe:answers:v1:index", full);
   assert.equal((await run(NOON + 3 * 3600_000, "xo kitty season 6")).outcome, "day-complete");
   const status = await getAnswerStatus({ redis, now: () => NOON });
-  assert.deepEqual([status.today, status.days["2026-12-25"]], [5, 5]);
+  assert.deepEqual([status.today, status.days["2026-12-25"], status.recent.length], [5, 5, 5]);
   assert.equal((await run(Date.parse("2026-12-26T08:00:00Z"), "x y")).outcome, "closed-hours");
 }
 

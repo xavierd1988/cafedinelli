@@ -34,7 +34,8 @@ A refused topic is not tried again for 24 hours. A page is never rewritten.
 ## Checking and stopping
 
 `/api/answers` (public counters): `today`, `total`, `days`, `lastPublishedAt`,
-`lastRunAt`, `lastOutcome`, `writer`. `writer: "key-refused"` means that
+`lastRunAt`, `lastOutcome`, `writer`, `recent`. XS reads it for Marketing ›
+Référencement and for its row in Cadence. `writer: "key-refused"` means that
 `GROQ_API_KEY` must be replaced on Vercel, then the site redeployed; Mike uses
 the same key.
 
