@@ -1,0 +1,45 @@
+# Answer pages (`/why`)
+
+Short pages for people who arrive from a search engine: why a topic is being
+searched in the United States. The café itself does not link to them (owner's
+choice, 2026-12-25: they must not complicate the usual site). They are ordinary
+public pages, listed on `/why` and in the sitemap; nothing is shown to Google
+that a visitor cannot see.
+
+## Pace
+
+`/api/cron/answers` runs every 30 minutes (`CRON_SECRET`) and publishes at most
+one page: at most 5 per New York day, at least 2 h 30 apart, between 6 AM and
+11 PM. Most calls do nothing. Fewer than five is normal when no topic
+qualifies: do not loosen the rules to reach five. Search engines treat pages
+mass-produced without value as spam, and that would hurt the whole site.
+
+## What becomes a page (`lib/answerPages.js`)
+
+1. A trend from the saved United States Google Trends reading, under 45 minutes
+   old, still active, 5,000+ searches, at least 2 related searches. Health,
+   jobs, law, politics, sports and weather categories are left out, and so are
+   words about death, crime, children, illness or private life, and searches
+   that expire within hours (scores, opening hours, "today").
+2. At least 3 publications with a headline from the last 3 days that is really
+   about it (Google News search feed). Two sensitive headlines refuse the topic.
+3. Groq writes 2 to 4 sentences from those headlines only.
+4. `checkAnswer` refuses the text when a number or a capitalized name is not in
+   the headlines it cites, when it copies one, or when the format is wrong.
+   This catches invented facts, not every misreading: the page says that an AI
+   wrote it, shows its sources and gives an address for corrections.
+
+A refused topic is not tried again for 24 hours. A page is never rewritten.
+
+## Checking and stopping
+
+`/api/answers` (public counters): `today`, `total`, `days`, `lastPublishedAt`,
+`lastRunAt`, `lastOutcome`, `writer`. `writer: "key-refused"` means that
+`GROQ_API_KEY` must be replaced on Vercel, then the site redeployed; Mike uses
+the same key.
+
+To stop, remove the `/api/cron/answers` cron from `vercel.json`. To remove one
+page, delete `cafe:answers:v1:page:<slug>` and its entry in
+`cafe:answers:v1:index`.
+
+Tests: `node scripts/test-answer-pages.mjs`.
