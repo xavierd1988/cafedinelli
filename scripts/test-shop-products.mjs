@@ -58,7 +58,7 @@ const trends = (...rows) => [{ type: "google_trends_queries_list", data: { top: 
 const toys = readRising(trends(["expie plush", 3350], ["lego incredibles", 1100], ["lego smart brick", 100], ["baby & toddler toys", 80], ["nerf guns walmart", 80], ["jellycat near me", 60], ["toys r us", 50], ["juguetes", 50]));
 assert.deepEqual(toys.map(({ query }) => query), ["expie plush", "lego incredibles", "lego smart brick", "toys r us"]);
 assert.deepEqual(readRising(trends(["nitrous oxide canister", 3750], ["mastic gum", 300], ["cvs pharmacy near me", 70], ["9mm luger ammo", 150], ["patriots vs chiefs", 2850],
-  ["how to unclog a drain", 130], ["steam gift card", 70], ["キュレル クリーム", 1900], ["is walmart open on christmas day", 1000], ["slow riser", 10])), [{ query: "mastic gum", rise: 300 }]);
+  ["how to unclog a drain", 130], ["foot locker", 90], ["dunham's sports", 110], ["bath and body works", 200], ["steam gift card", 70], ["キュレル クリーム", 1900], ["is walmart open on christmas day", 1000], ["slow riser", 10])), [{ query: "mastic gum", rise: 300 }]);
 assert.deepEqual(readRising([]), []);
 {
   const chosen = chooseRising([toys, [{ query: "playstation portal", rise: 120 }, { query: "playstation portable", rise: 140 }, { query: "meta quest 3", rise: 60 }]]);
@@ -68,6 +68,13 @@ assert.deepEqual(readRising([]), []);
 const egg = item("Big Green Egg Large Charcoal Kamado Grill"), cover = item("Grill Cover for Big Green Egg, Waterproof");
 assert.equal(matchRising("big green egg", [cover, egg]).asin, egg.data_asin);
 assert.equal(matchRising("taco bell plushie", [item("Taco Bell Seasoning"), item("Taco Bell Baja Blast Plush")]).title, "Taco Bell Baja Blast Plush");
+// Wrong matches of the first run, 25 December 2026.
+for (const [query, title] of [["trucozie vacuum", "Cordless Vacuum Cleaner Charger, Charger Attachment Trucozie T350 Stick Cordless Vacuum Power Adapter"],
+  ["big green egg grill", "18-3/16 Inch Porcelain Coated Grill Grate for Large Big Green Egg"], ["ps5 portable", '15.6" IPS 4K 60Hz Portable Gaming Monitor for PS5, 2 HDMI Speakers'],
+  ["playstation portal", "Nacon PS Portal Case Officially Licensed by PlayStation"], ["playstation portal", "PlayStation Portal Protective Case"]]) assert.equal(matchRising(query, [item(title)]), null, title);
+for (const [query, title] of [["meat thermometer", "Alpha Grillers Meat Thermometer Digital, Stocking Stuffers Gifts for Men"], ["mastic gum", "Cerez Pazari Natural Mastic Gum 0.71 oz (20g), Greek Chios Pure Resin"],
+  ["topps marvel chrome 2026", "2026 Topps Chrome Marvel Comics – Factory Sealed – Mega Box"], ["coach wallet men", "Coach Wallet for Men, Leather"], ["candle warmer lamp", "Electric Candle Warmer Lamp with Timer"],
+  ["squishy toys", "30 Pack Squishy Toys, Kawaii Squishies"]]) assert.ok(matchRising(query, [item(title)]), title);
 assert.equal(matchRising("cyclops headphones", [item("Sony Headphones")]), null);
 {
   const chosen = [{ query: "expie plush", rise: 3350, category: "Toys" }, { query: "big green egg", rise: 1200, category: "Kitchen" }, { query: "lego incredibles", rise: 5000, category: "Toys" }, { query: "lost thing", rise: 9, category: "Pets" }];
@@ -81,8 +88,8 @@ assert.equal(matchRising("cyclops headphones", [item("Sony Headphones")]), null)
 assert.equal(shopDay(Date.parse("2026-12-24T12:59:00Z")), "2026-12-23");
 assert.equal(shopDay(Date.parse("2026-12-24T13:00:00Z")), "2026-12-24");
 assert.equal(SHOP_CATEGORIES.length, 15);
-// About $0.11 a day.
-assert.ok(SHOP_SEARCHES * 0.0015 + SHOP_RISING.length * 0.0027 + SHOP_MAX_LOOKUPS * 0.0015 < 0.115);
+// About $0.12 a day.
+assert.ok(SHOP_SEARCHES * 0.0015 + SHOP_RISING.length * 0.0027 + SHOP_MAX_LOOKUPS * 0.0015 < 0.12);
 
 // One day: the searches, then the photos, each paid once; the rest is free.
 const env = { DATAFORSEO_LOGIN: "a", DATAFORSEO_PASSWORD: "b" };

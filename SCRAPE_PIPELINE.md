@@ -258,17 +258,19 @@ launchctl load   ~/Library/LaunchAgents/com.dinellis.<name>.plist
 
 Amazon refuses its Best Sellers and Movers & Shakers pages to robots, so the
 morning task leaves both sections empty. `/api/cron/shop-products` collects two
-lists through DataForSEO from 8 AM New York (`lib/shopProducts.js`, about $0.11
-a day, $3.30 a month):
+lists through DataForSEO from 8 AM New York (`lib/shopProducts.js`, about $0.12
+a day, $3.50 a month):
 
 - **Best Sellers**: the top product of each of 15 categories, the most bought in
   Amazon's own searches (the second ones when a category is missing). Amazon's
   counts stop at 100K+, so equals take turns from day to day.
 - **Rising Products**: what grows the most on Google Shopping (Google Trends,
-  type `froogle`, US, 7 days) in 14 categories, with the percentage. Shops,
+  type `froogle`, US, 30 days) in 14 categories, with the percentage. Shops,
   places and a few kinds of products are left out (`NOT_A_PRODUCT`,
   `NOT_RECOMMENDED`); a search stays only if Amazon sells a product with all its
-  words in the title, which gives the photo and price.
+  words together at the start of the title (`matchRising`), not a part or an
+  accessory for it; that product gives the photo and price. The first run used 7
+  days: fewer real products, and mostly weaker rises.
 
 A trial on 25 December 2026 showed why not Amazon's own sales rank: DataForSEO
 returned it for 3 products out of 7, too few for a daily comparison.
