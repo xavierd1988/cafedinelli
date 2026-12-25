@@ -9602,3 +9602,4 @@ html[data-duo-closed][data-duo-camera="top-leading"] :is([data-fullscreen-panel]
 .paper-buy-it-injected { color: #d8d8dd; border-color: rgba(255, 255, 255, 0.28); }
 .paper-link { border-bottom-color: rgba(255, 255, 255, 0.35); }
 .paper-link:hover { color: #fff; border-bottom-color: #fff; }
+.paper-masthead { background: #1d1d1f; border-color: transparent; }
