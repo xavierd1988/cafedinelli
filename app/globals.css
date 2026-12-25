@@ -113,10 +113,17 @@ button {
 /* === MOBILE / DESKTOP SWAP =================================================
    En desktop on rend le café Hopper complet (.desktop-shell).
    En mobile on rend une version empilée (.m-shell : newsletter / chat / mike).
-   Les deux trees existent côté React mais un seul est visible. */
+   Les deux trees existent côté React mais un seul est visible.
+   A tablet held upright gets the stacked version too: the café scene is drawn
+   1600 px wide, so there it shrinks to half its size under a black band. The
+   last line keeps it there when an Android keyboard makes the page wider than
+   high (phones held sideways are lower than 450 px, and keep the scene).
+   The same three lines are in CoffeePaywall.module.css. */
 .m-shell { display: none; }
 
-@media (max-width: 767px) {
+@media (max-width: 767px),
+  (max-width: 1100px) and (orientation: portrait),
+  (max-width: 900px) and (min-height: 450px) and (pointer: coarse) {
   /* Sur mobile on laisse le body scroller naturellement → position:sticky
      du header fonctionne de manière fiable sur iOS. */
   html, body { overflow: visible; height: auto; }
@@ -181,6 +188,21 @@ button {
      les sections sur toute la largeur — la lecture reste confortable. */
   max-width: 720px;
   margin: 0 auto;
+}
+
+/* Tablets: the stacked version fills the width and is drawn larger, since a
+   tablet is held further away than a phone. */
+:root { --m-zoom: 1; }
+@media (min-width: 700px) and (max-width: 1100px) and (orientation: portrait),
+  (min-width: 700px) and (max-width: 900px) and (min-height: 450px) and (pointer: coarse) {
+  :root { --m-zoom: 1.25; }
+  .m-shell, .m-shell .m-chat-bar, .m-shell .m-mike-sheet { max-width: none; }
+  .site-legal-footer { width: 100%; max-width: none; }
+  .m-header, .m-newsletter, .m-bottom-spacer, .m-chat-bar, .m-mike-ping, .m-mike-sheet, .site-legal-footer { zoom: var(--m-zoom); }
+  .m-shell .m-mike-sheet { max-height: 60vh; }
+}
+@media (min-width: 900px) and (max-width: 1100px) and (orientation: portrait) {
+  :root { --m-zoom: 1.4; }
 }
 
 /* === HEADER STICKY HAUT (brand + radio + nickname) === */

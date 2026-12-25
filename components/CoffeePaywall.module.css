@@ -270,7 +270,11 @@
   cursor: pointer;
 }
 /* Phones: above the chat bar, level with the "Chat safety" button. */
-@media (max-width: 767px) { .keyChip { bottom: calc(env(safe-area-inset-bottom, 0px) + 66px); } }
+@media (max-width: 767px),
+  (max-width: 1100px) and (orientation: portrait),
+  (max-width: 900px) and (min-height: 450px) and (pointer: coarse) {
+  .keyChip { bottom: calc(env(safe-area-inset-bottom, 0px) + 66px * var(--m-zoom, 1)); }
+}
 
 .keyLong { font-size: 28px; letter-spacing: 2px; }
 
