@@ -27,6 +27,8 @@
   transition: background-color 0.5s;
 }
 .stage.bar, .stage.cafe { padding: 0; background: #2a120c; }
+/* A small golden glow behind the card, like a lamp in the café. */
+.stage.news, .stage.topics, .stage.tools { background: radial-gradient(64% 52% at 50% 50%, rgba(255, 184, 77, 0.3), rgba(255, 170, 60, 0.1) 55%, transparent 82%), #1a1a1d; }
 .picture { width: 100%; max-width: 480px; animation: slide-in 0.55s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .bar .picture, .cafe .picture { max-width: none; height: 100%; animation-name: appear; }
 /* The café in the evening, its sign always whole. */
