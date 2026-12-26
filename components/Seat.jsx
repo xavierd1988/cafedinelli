@@ -6,6 +6,7 @@ import { registerBubble, unregisterBubble } from "./bubbleManager.js";
 import { useNickname } from "./NicknameContext.jsx";
 import { getPersona, subscribePersona } from "../lib/personaStore.js";
 import { getMySeat, setMySeat } from "../lib/mySeat.js";
+import { wroteAtBar } from "../lib/mikeWelcome.js";
 import { trackEvent, trackSeatTaken } from "../lib/analytics.js";
 import HouseGuest, { useHouseScene } from "./HouseGuest.jsx";
 
@@ -365,6 +366,7 @@ export default function Seat({ seat }) {
           source: "counter"
         });
         trackSeatTaken({ seatId: id, source: "counter" });
+        wroteAtBar(data?.entry, trimmed);
       })
       .catch(() => {
         if (pendingSubmissionRef.current !== submission) return;

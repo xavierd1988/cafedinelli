@@ -33,6 +33,7 @@ async function ui(file) {
     },
     useRef(initial) { const index = cursor++; return slots[index] ??= { current: initial }; },
     useMemo: (make) => make(),
+    useSyncExternalStore: (subscribe, read) => read(),
     useEffect(run, deps) {
       const index = cursor++, previous = slots[index];
       if (!previous || deps.some((value, i) => !Object.is(value, previous.deps[i]))) {
@@ -50,6 +51,7 @@ async function ui(file) {
     "../lib/personaStore.js": { getPersona: () => ({ gender: "f" }), subscribePersona: () => () => {} },
     "../lib/mySeat.js": { getMySeat: () => mySeat, setMySeat: (id) => { mySeat = id; } },
     "../lib/analytics.js": { trackEvent() {}, trackSeatTaken() {} },
+    "../lib/mikeWelcome.js": { MIKE_MENTION: /mike/i, hideWelcome() {}, readWelcome: () => "", subscribeWelcome: () => () => {}, wentOn() {}, wroteAtBar() {} },
     "../lib/sounds.js": { isMuted: () => false, setMuted() {}, subscribeMuted: () => () => {} },
     "../lib/newsletterEdition.js": { getNewsletterEdition: () => ({ statusLabel: "Ready" }) },
     "../lib/visibleRefresh.js": { startVisibleRefresh: () => () => {}, fetchFreshJson() {} },

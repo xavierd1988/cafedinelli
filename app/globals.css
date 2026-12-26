@@ -206,7 +206,7 @@ button {
   :root { --m-zoom: 1.25; }
   .m-shell, .m-shell .m-chat-bar, .m-shell .m-mike-sheet { max-width: none; }
   .site-legal-footer { width: 100%; max-width: none; }
-  .m-header, .m-hero, .m-newsletter, .m-bottom-spacer, .m-chat-bar, .m-mike-ping, .m-mike-sheet, .site-legal-footer { zoom: var(--m-zoom); }
+  .m-header, .m-hero, .m-newsletter, .m-bottom-spacer, .m-chat-bar, .m-mike-ping, .m-mike-welcome, .m-mike-sheet, .site-legal-footer { zoom: var(--m-zoom); }
   .m-shell .m-mike-sheet { max-height: 60vh; }
 }
 @media (min-width: 900px) and (max-width: 1100px) and (orientation: portrait),
@@ -912,6 +912,29 @@ html[data-duo-closed][data-duo-camera="top-leading"] :is([data-fullscreen-panel]
 .m-mike-ping-text {
   text-transform: lowercase;
 }
+
+/* Mike's welcome: above the chat bar and the Chat safety button. */
+.m-mike-welcome {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(106px + env(safe-area-inset-bottom));
+  z-index: 90;
+  max-width: 420px;
+  margin: 0 auto;
+  background: rgba(255, 235, 195, 0.97);
+  color: #2a1812;
+  border: 1.5px solid rgba(60, 30, 18, 0.55);
+  border-radius: 18px;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.4);
+  animation: m-welcome-in 250ms ease;
+}
+@keyframes m-welcome-in { from { opacity: 0; } to { opacity: 1; } }
+.m-mike-welcome button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; }
+.m-mike-welcome-open { display: grid; gap: 4px; width: 100%; padding: 12px 48px 12px 16px; font-size: 15px !important; line-height: 1.35; text-align: left; }
+.m-mike-welcome em { font-style: normal; font-size: 12px; font-weight: 700; color: #7b3a1e; }
+.m-mike-welcome strong { font-size: 13px; color: #7b3a1e; text-decoration: underline; }
+.m-mike-welcome-close { position: absolute; top: 0; right: 0; width: 44px; height: 44px; font-size: 22px !important; line-height: 1; }
 
 /* === BOTTOM SHEET MIKE — sans backdrop assombrissant === */
 .m-mike-sheet {
@@ -7403,6 +7426,7 @@ html[data-duo-closed][data-duo-camera="top-leading"] :is([data-fullscreen-panel]
   color: #2a1812;
   word-wrap: break-word;
 }
+.mike-response em { display: block; }
 
 .mike-response-thinking {
   opacity: 0.55;

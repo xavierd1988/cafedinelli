@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useNickname } from "./NicknameContext.jsx";
 import { isMuted, setMuted, subscribeMuted } from "../lib/sounds.js";
 import { trackEvent, trackSeatTaken } from "../lib/analytics.js";
@@ -11,9 +11,9 @@ import { darkPaper } from "../lib/darkPaper.js";
 import MobileNewsletter from "./MobileNewsletter.jsx";
 import FullscreenPanel, { FullscreenButton } from "./FullscreenPanel.jsx";
 import { useCommunitySafety } from "./CommunitySafety.jsx";
+import { hideWelcome, MIKE_MENTION, readWelcome, subscribeWelcome, wentOn, wroteAtBar } from "../lib/mikeWelcome.js";
 import { filterCommunityPayload, MIKE_CONSENT_VERSION, readBlockedAuthors } from "../lib/communityClient.js";
 
-const MIKE_MENTION = /(^|[^a-z])mike\b|@mike/i;
 const RECENT_LOCAL_TTL_MS = 6000;
 
 // Codes météo WMO → icône emoji
@@ -32,6 +32,7 @@ export default function MobileShell({ firstEdition = null, firstHtml = false }) 
   const { nickname, setNickname } = useNickname();
   const { requestMikeConsent } = useCommunitySafety();
   const [mikeError, setMikeError] = useState("");
+  const welcome = useSyncExternalStore(subscribeWelcome, readWelcome, () => "");
   const [nickDraft, setNickDraft] = useState("");
   const [newsletter, setNewsletter] = useState(firstEdition);
   const [newsletterLoading, setNewsletterLoading] = useState(!firstEdition);
@@ -261,6 +262,7 @@ export default function MobileShell({ firstEdition = null, firstHtml = false }) 
           source: "mobile_counter"
         });
         trackSeatTaken({ seatId: data.entry.id, source: "mobile_counter" });
+        wroteAtBar(data.entry, trimmed);
       }
       if (data?.entry?.timestamp) {
         seenTimestampsRef.current.add(data.entry.timestamp);
@@ -294,6 +296,7 @@ export default function MobileShell({ firstEdition = null, firstHtml = false }) 
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.message || "Mike could not reply. Please try again.");
+      wentOn("mike");
       if (data?.thread) setMikeThread(filterCommunityPayload({ mike: data.thread }).mike);
     } catch {
       setMikeError("Mike could not reply. Please check your message and try again.");
@@ -568,6 +571,19 @@ export default function MobileShell({ firstEdition = null, firstHtml = false }) 
             })()}
           </span>
         </button>
+      )}
+
+      {/* MIKE'S WELCOME: nobody answered this visitor (lib/mikeWelcome.js). A tap
+          opens the talk with Mike, which asks for agreement before any AI. */}
+      {welcome && !mikeOpen && (
+        <div className="m-mike-welcome" role="status">
+          <button type="button" className="m-mike-welcome-open" onClick={() => { hideWelcome(); setMikeOpen(true); }}>
+            <em>Mike (AI)</em>
+            <span>{welcome}</span>
+            <strong>Tap to talk to Mike</strong>
+          </button>
+          <button type="button" className="m-mike-welcome-close" onClick={hideWelcome} aria-label="Close Mike's welcome">×</button>
+        </div>
       )}
 
       {/* CHAT INPUT FIXE BAS — Send + bouton Mike qui ouvre la sheet */}
