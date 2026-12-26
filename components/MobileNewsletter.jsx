@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { openSourceLink } from "../lib/sourceLink.js";
 import NewsletterContent from "./NewsletterContent.jsx";
 import XTrendsPopup from "./XTrendsPopup.jsx";
 import TikTokTrendsPopup from "./TikTokTrendsPopup.jsx";
@@ -27,6 +28,7 @@ export default function MobileNewsletter({ html, shopOpen = false, onShopClose }
     }
     const link = event.target.closest?.("a[href]");
     if (!link) return;
+    if (openSourceLink(event, link)) return;
     let url;
     try { url = new URL(link.href); } catch { return; }
     if (!["http:", "https:"].includes(url.protocol)) return;

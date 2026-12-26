@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { createRequire } from "node:module";
+import * as sourceLink from "../lib/sourceLink.js";
 import * as newsletterParse from "../lib/newsletterParse.js";
 
 const require = createRequire(import.meta.url);
@@ -75,6 +76,7 @@ async function compile(file, runtime, overrides = {}) {
     if (name === "react") return runtime.react;
     if (name === "../lib/newsletterParse.js") return newsletterParse;
     if (name === "react-dom") return { createPortal: (node) => node };
+    if (name === "../lib/sourceLink.js") return sourceLink;
     if (name in overrides) return { __esModule: true, default: overrides[name] };
     return require(name);
   };

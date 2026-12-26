@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { getModulePosition } from "../lib/modulePositions.js";
 import { markNewsletterRows } from "../lib/newsletterParse.js";
+import { openSourceLink } from "../lib/sourceLink.js";
 import { getNewsletterEdition } from "../lib/newsletterEdition.js";
 import { EDITION_REFRESH, fetchFreshJson, startVisibleRefresh } from "../lib/visibleRefresh.js";
 import {
@@ -996,6 +997,7 @@ export default function PaperPanel({ firstEdition = null }) {
 
               const link = e.target.closest && e.target.closest("a");
               if (link) {
+                if (openSourceLink(e, link)) return;
                 e.preventDefault();
                 e.stopPropagation();
                 const href = link.href || "";
