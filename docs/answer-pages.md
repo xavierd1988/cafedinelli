@@ -42,7 +42,9 @@ Totals by New York day, page and source, with no address, cookie or identifier.
 `/api/answers/reading` gives the last 28 days; XS shows them in Marketing ›
 Référencement. Counting began on 2026-12-25. Robots and paid clicks are left
 out of the search sources. Pages picked up by Google, impressions and queries
-are only in Google Search Console.
+are only in Google Search Console. Its property is
+`https://www.dinelliscafe.com/`; `public/google95b5e5988e905d28.html` proves the
+site is ours to Google and must stay.
 
 ## Checking and stopping
 
