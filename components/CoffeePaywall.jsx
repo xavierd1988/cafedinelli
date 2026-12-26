@@ -9,8 +9,8 @@ import styles from "./CoffeePaywall.module.css";
 // After a short free look, Mike asks for a $2 coffee to read and chat for 12
 // hours. Readers back on another day after a coffee also see a pile of papers, a month
 // at $9.99; once a month is over, a golden card, a year, too (the server says which,
-// see coffeeRegular). The $2 bill is always there. Shown only when payments are set up and this visitor has
-// no coffee running. With ?coffee=preview, preview-month or preview-year the
+// see coffeeRegular). The $2 bill is always there. Shown only when payments are on (see coffeeConfig) and this
+// visitor has no coffee running. With ?coffee=preview, preview-month or preview-year the
 // window shows anyway, so the owner can see each offer on the live site; its
 // buttons then go nowhere and it closes with Escape.
 const PREVIEW_LINK = "#coffee-preview";
@@ -84,7 +84,8 @@ export default function CoffeePaywall() {
     const check = () => fetch(statusUrl, { cache: "no-store" })
       .then((response) => (response.ok ? response.json() : null))
       .then((status) => {
-        if (cancelled || !status?.enabled || !status.paymentLink) return;
+        // While the café is free, only a reader who already paid sees something: their pass key.
+        if (cancelled || !(status?.passKey || (status?.enabled && status.paymentLink))) return;
         setCoffee(status.unlocked ? { passKey: status.passKey, endsAt: status.coffeeEndsAt } : null);
         if (status.unlocked) {
           // Right after paying, the pass key shows big, to copy down.

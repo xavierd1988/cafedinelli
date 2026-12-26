@@ -25,7 +25,8 @@ export async function GET(request) {
   const home = new URL("/", url);
   const config = coffeeConfig();
   let session = null;
-  if (config.enabled) {
+  // Also while the café is free: someone may have been on the Stripe page.
+  if (config.ready) {
     try { session = await fetchCheckoutSession(url.searchParams.get("session_id"), config.stripeKey); } catch { session = null; }
   }
   const paid = paidPlan(session);

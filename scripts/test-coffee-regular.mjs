@@ -32,6 +32,7 @@ for (const no of ["coffee", "month; x", "2026-12-23", "coffee.today", null]) ass
 // reachable here, and the offer must not need it.)
 const secret = "sk_test_" + "x".repeat(40);
 process.env.STRIPE_SECRET_KEY = secret;
+process.env.CAFE_PAYMENTS = "on";
 process.env.CAFE_COFFEE_PAYMENT_LINK = "https://buy.stripe.com/coffee";
 process.env.CAFE_MONTH_PAYMENT_LINK = "https://buy.stripe.com/month";
 process.env.CAFE_YEAR_PAYMENT_LINK = "https://buy.stripe.com/year";

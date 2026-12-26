@@ -17,13 +17,15 @@ export const dynamic = "force-dynamic";
 // first visit of this browser or connection, so a reload or a private window
 // does not reset it), and what to offer: the coffee,
 // then from another day also a month, then also a year (see coffeeRegular). Never returns a secret.
+// While the café is free (see coffeeConfig) everyone is unlocked, which also
+// closes a price window still open in an older tab, and nothing is counted.
 export async function GET(request) {
   const config = coffeeConfig();
   const cookies = request.headers.get("cookie");
   const headers = new Headers({ "Cache-Control": "no-store" });
   const secure = new URL(request.url).protocol === "https:" ? "; Secure" : "";
   let pass = readCookie(cookies, COFFEE_COOKIE);
-  let endsAt = config.enabled ? coffeePassEndsAt(pass, config.stripeKey) : 0;
+  let endsAt = config.ready ? coffeePassEndsAt(pass, config.stripeKey) : 0;
   if (config.enabled && !endsAt) {
     let paidHere = 0;
     try { paidHere = await paidConnectionEndsAt(getRedis(), extractIp(request), config.stripeKey); } catch { paidHere = 0; }
@@ -41,20 +43,21 @@ export async function GET(request) {
     headers.append("Set-Cookie", `${COFFEE_COOKIE}=${pass}; Path=/; Max-Age=${Math.ceil((endsAt - Date.now()) / 1000)}; HttpOnly; SameSite=Lax${secure}`);
     headers.append("Set-Cookie", `${AD_COFFEE_COOKIE}=1; Path=/; Max-Age=${AD_COFFEE_COOKIE_SECONDS}; HttpOnly; SameSite=Lax${secure}`);
   }
-  const unlocked = endsAt > 0;
+  const paid = endsAt > 0;
+  const unlocked = paid || !config.enabled;
   const long = endsAt - Date.now() > COFFEE_PASS_MS + 60_000;
   // A month or a year stays open for the reader's connection, visit by visit.
   if (long) {
     try { await rememberPaidConnection(getRedis(), extractIp(request), config.stripeKey, endsAt); } catch {}
   }
   let note = null;
-  if (config.enabled) {
+  if (config.ready) {
     const known = readNote(readCookie(cookies, REGULAR_COOKIE));
-    note = strongerNote(known, long ? "month" : unlocked ? coffeeNote(endsAt) : null);
+    note = strongerNote(known, long ? "month" : paid ? coffeeNote(endsAt) : null);
     if (note && note !== known) headers.append("Set-Cookie", `${REGULAR_COOKIE}=${note}; Path=/; Max-Age=${REGULAR_COOKIE_SECONDS}; HttpOnly; SameSite=Lax${secure}`);
   }
   let passKey = null;
-  if (unlocked) {
+  if (paid) {
     try { passKey = await passKeyFor(getRedis(), pass, endsAt, config.stripeKey); } catch { passKey = null; }
   }
   let freeSeconds = 0;
@@ -72,8 +75,8 @@ export async function GET(request) {
   return Response.json({
     enabled: config.enabled,
     unlocked,
-    coffeeSeconds: unlocked ? Math.ceil((endsAt - Date.now()) / 1000) : 0,
-    coffeeEndsAt: unlocked ? endsAt : null,
+    coffeeSeconds: paid ? Math.ceil((endsAt - Date.now()) / 1000) : 0,
+    coffeeEndsAt: paid ? endsAt : null,
     passKey: passKey ? showPassKey(passKey) : null,
     paymentLink: config.enabled ? withCreator(config.paymentLink, creator) : null,
     offer: config.enabled ? offerFor(note, { month: config.monthLink, year: config.yearLink }) : null,

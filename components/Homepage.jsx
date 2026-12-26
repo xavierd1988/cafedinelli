@@ -78,7 +78,7 @@ export default function Homepage({ firstEdition = null, firstHtml = false }) {
             "secret-room-open" (intérieur de CafeDoor en état ouvert) n'est
             pas cliqué. Top-level pour passer au-dessus de tous les modules. */}
         <SecretRoom />
-        {/* "Buy a coffee": $2 to read and chat for 12 hours, after a short free look. */}
+        {/* "Buy a coffee": $2 to read and chat for 12 hours, after a short free look. Off while the café is free (see lib/coffeePass.js). */}
         <CoffeePaywall />
         {/* Who runs the café: folded behind a small "+". The privacy link stays
             in sight, as California asks of a home page. */}

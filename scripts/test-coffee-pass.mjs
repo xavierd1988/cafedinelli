@@ -20,8 +20,12 @@ assert.equal(secondsUntilNextCafeDay(lateNight), 30 * 60);
 // The paywall stays off until a Stripe Payment Link and key both exist.
 assert.equal(coffeeConfig({}).enabled, false);
 assert.equal(coffeeConfig({ CAFE_COFFEE_PAYMENT_LINK: "https://buy.stripe.com/test_abc123" }).enabled, false);
-assert.equal(coffeeConfig({ CAFE_COFFEE_PAYMENT_LINK: "https://evil.example/pay", STRIPE_SECRET_KEY: secret }).enabled, false);
-assert.equal(coffeeConfig({ CAFE_COFFEE_PAYMENT_LINK: "https://buy.stripe.com/test_abc123", STRIPE_SECRET_KEY: secret }).enabled, true);
+assert.equal(coffeeConfig({ CAFE_COFFEE_PAYMENT_LINK: "https://evil.example/pay", STRIPE_SECRET_KEY: secret, CAFE_PAYMENTS: "on" }).enabled, false);
+assert.equal(coffeeConfig({ CAFE_COFFEE_PAYMENT_LINK: "https://buy.stripe.com/test_abc123", STRIPE_SECRET_KEY: secret, CAFE_PAYMENTS: "on" }).enabled, true);
+// The one switch: without CAFE_PAYMENTS=on the café is free, and the Stripe key stays for the rest.
+const free = coffeeConfig({ CAFE_COFFEE_PAYMENT_LINK: "https://buy.stripe.com/test_abc123", STRIPE_SECRET_KEY: secret });
+assert.deepEqual([free.enabled, free.ready, free.stripeKey], [false, true, secret]);
+assert.equal(coffeeConfig({ CAFE_PAYMENTS: "on" }).enabled, false, "the switch alone never blocks readers without a way to pay");
 
 // A pass lasts 12 hours from the payment, whatever the time zone, and only
 // with the right secret.
