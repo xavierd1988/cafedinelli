@@ -11,6 +11,7 @@ import PositionExporter from "./PositionExporter.jsx";
 import Receipt from "./Receipt.jsx";
 import SecretRoom from "./SecretRoom.jsx";
 import SeatsPoller from "./SeatsPoller.jsx";
+import BarTalk from "./BarTalk.jsx";
 import SoundManager from "./SoundManager.jsx";
 import WeatherClock from "./WeatherClock.jsx";
 import { useEditMode } from "../lib/editMode.js";
@@ -73,6 +74,7 @@ export default function Homepage({ firstEdition = null, firstHtml = false }) {
         <MobileShell firstEdition={firstEdition} firstHtml={firstHtml} />
         <CafeLinkTarget />
         <SeatsPoller />
+        <BarTalk />
         <SoundManager />
         {/* Pièce secrète plein écran. Reste invisible tant que le hotspot
             "secret-room-open" (intérieur de CafeDoor en état ouvert) n'est
