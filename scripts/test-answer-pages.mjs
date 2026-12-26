@@ -73,7 +73,7 @@ assert.equal(checkAnswer(GOOD.replace("29.3", "45"), trend(), headlines).detail,
   assert.deepEqual([kept.reason, kept.detail, kept.until - NOON], ["writer-unsupported", "45", 4 * 3600_000]);
 }
 
-// One page per run, spaced, at most five per New York day
+// One page per run, spaced, at most ten per New York day
 {
   const redis = memoryStore();
   const run = (at, title, options = {}) => runAnswerPages({ redis, now: () => at, getTrends: async () => snapshot([trend({ title })], at),
@@ -92,7 +92,7 @@ assert.equal(checkAnswer(GOOD.replace("29.3", "45"), trend(), headlines).detail,
   redis.data.set("cafe:answers:v1:index", full);
   assert.equal((await run(NOON + 3 * 3600_000, "xo kitty season 6")).outcome, "day-complete");
   const status = await getAnswerStatus({ redis, now: () => NOON });
-  assert.deepEqual([status.today, status.days["2026-12-25"], status.recent.length], [5, 5, 5]);
+  assert.deepEqual([status.today, status.days["2026-12-25"], status.recent.length], Array(3).fill(ANSWERS_PER_DAY));
   assert.equal((await run(Date.parse("2026-12-26T08:00:00Z"), "x y")).outcome, "closed-hours");
 }
 

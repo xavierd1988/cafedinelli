@@ -9,9 +9,9 @@ that a visitor cannot see.
 ## Pace
 
 `/api/cron/answers` runs every 30 minutes (`CRON_SECRET`) and publishes at most
-one page: at most 5 per New York day, at least 2 h 30 apart, between 6 AM and
-11 PM. Most calls do nothing. Fewer than five is normal when no topic
-qualifies: do not loosen the rules to reach five. Search engines treat pages
+one page: at most 10 per New York day, about 1 h apart or more, between 6 AM and
+11 PM. Most calls do nothing. Fewer than ten is normal when no topic
+qualifies: do not loosen the rules to reach ten. Search engines treat pages
 mass-produced without value as spam, and that would hurt the whole site.
 
 ## What becomes a page (`lib/answerPages.js`)
