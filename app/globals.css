@@ -9594,7 +9594,9 @@ html[data-duo-closed][data-duo-camera="top-leading"] :is([data-fullscreen-panel]
 
 /* The paper in the dark. Its own colours follow lib/darkPaper.js. */
 .paper-panel, .paper-scroll, .paper-newsletter-html, .m-newsletter, .m-newsletter-html { color: #e6e6ea; background: #1d1d1f; color-scheme: dark; }
-.paper-newsletter-html a, .m-newsletter-html a { color: #8ab4f8; }
+.paper-newsletter-html a:where(:not(.gtp-overlay a)), .m-newsletter-html a:where(:not(.gtp-overlay a)) { color: #8ab4f8; }
+/* The Google window opens inside the paper and stays white. */
+.gtp-overlay { color-scheme: light; }
 .m-edition h2 { color: #f5f5f7; }
 .m-edition p, .m-newsletter .m-section-title, .m-newsletter .m-empty { color: #b0b0b6; }
 .m-newsletter .m-shop-open { color: #e9b96f; border-color: #5c4a2e; background: #2b2419; }
