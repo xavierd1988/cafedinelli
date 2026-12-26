@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState } f
 import { filterCommunityPayload, hasMikeConsent, readBlockedAuthors, saveBlockedAuthors, saveMikeConsent } from "../lib/communityClient.js";
 import styles from "./CommunitySafety.module.css";
 
-const SafetyContext = createContext({ requestMikeConsent: async () => false, reportMessage() {}, blockAuthor() {} });
+const SafetyContext = createContext({ requestMikeConsent: async () => false });
 export const useCommunitySafety = () => useContext(SafetyContext);
 
 function collectMessages(payload) {
@@ -75,14 +75,6 @@ export function CommunitySafetyProvider({ children }) {
     setStatus("Author blocked. Their messages are hidden on this device.");
   }
 
-  // From the list of what was said at the bar: opens straight on the report.
-  function reportMessage(entry) {
-    setReporting(entry);
-    setReason("");
-    setStatus("");
-    if (!safetyRef.current?.open) safetyRef.current?.showModal();
-  }
-
   async function submitReport() {
     if (!reporting || busy) return;
     setBusy(true);
@@ -106,7 +98,7 @@ export function CommunitySafetyProvider({ children }) {
 
   const messages = collectMessages(filterCommunityPayload(payload, blocked));
   return (
-    <SafetyContext.Provider value={{ requestMikeConsent, reportMessage, blockAuthor: block }}>
+    <SafetyContext.Provider value={{ requestMikeConsent }}>
       {children}
       <button type="button" className={styles.launch} onClick={() => safetyRef.current?.showModal()}>Chat safety</button>
       <dialog ref={safetyRef} className={styles.dialog} aria-labelledby="cafe-safety-title" onCancel={() => setReporting(null)}>
@@ -141,7 +133,7 @@ export function CommunitySafetyProvider({ children }) {
                   <strong>{entry.nickname || "anonymous"}</strong> <span className={styles.meta}>{entry.source === "secret-room" ? "Lounge" : entry.source === "mike" ? "Mike conversation" : entry.source === "gatekeeper" ? "At the door" : "At the bar"}</span>
                   <p className={styles.message}>{entry.message}</p>
                   <div className={styles.actions}>
-                    <button type="button" onClick={() => reportMessage(entry)}>Report message</button>
+                    <button type="button" onClick={() => { setReporting(entry); setReason(""); setStatus(""); }}>Report message</button>
                     {entry.authorId && <button type="button" onClick={() => block(entry)}>Block author</button>}
                   </div>
                 </li>

@@ -6,7 +6,6 @@ import { registerBubble, unregisterBubble } from "./bubbleManager.js";
 import { useNickname } from "./NicknameContext.jsx";
 import { getPersona, subscribePersona } from "../lib/personaStore.js";
 import { getMySeat, setMySeat } from "../lib/mySeat.js";
-import { rememberMine } from "../lib/barTalk.js";
 import { trackEvent, trackSeatTaken } from "../lib/analytics.js";
 import HouseGuest, { useHouseScene } from "./HouseGuest.jsx";
 
@@ -290,8 +289,7 @@ export default function Seat({ seat }) {
     lastSeenTimestampRef.current = Date.now();
     // HARD-delete côté serveur — le siège se libère IMMÉDIATEMENT pour
     // tous les autres visiteurs (plus de délai 120s d'expiration). C'est
-    // le comportement "fast leave" — fire-and-forget. The message itself stays
-    // in what was said at the bar over the last 24 hours (see BarTalk.jsx).
+    // le comportement "fast leave" — fire-and-forget.
     fetch("/api/seats", { method: "DELETE" }).catch(() => {});
   }
 
@@ -358,7 +356,6 @@ export default function Seat({ seat }) {
           lastSeenTimestampRef.current = data.entry.timestamp;
         }
         setDraft("");
-        rememberMine(data?.entry);
         window.dispatchEvent(new CustomEvent("seat-spoke", {
           detail: { id, nickname: speaker, message: trimmed,
             timestamp: data?.entry?.timestamp || ts, source: "local" }

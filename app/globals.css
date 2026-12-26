@@ -130,8 +130,6 @@ button {
   (min-width: 960px) and (min-height: 450px) and (pointer: coarse),
   (min-width: 1000px) and (pointer: coarse) {
   :root { --key-chip-bottom: calc(env(safe-area-inset-bottom, 0px) + 66px * var(--m-zoom)); }
-  /* The last message from the bar stands there (BarTalk): the pass key goes above. */
-  :root:has([data-bar-talk]) { --key-chip-bottom: calc(env(safe-area-inset-bottom, 0px) + 62px * var(--m-zoom) + 58px); }
   /* Sur mobile on laisse le body scroller naturellement → position:sticky
      du header fonctionne de manière fiable sur iOS. */
   html, body { overflow: visible; height: auto; }
@@ -889,10 +887,6 @@ html[data-duo-closed][data-duo-camera="top-leading"] :is([data-fullscreen-panel]
   text-overflow: ellipsis;
   animation: m-ping-pop 250ms cubic-bezier(0.2, 0.8, 0.2, 1);
 }
-
-/* Not over a panel that fills the screen, nor over the talk with Mike. */
-:root:has(.m-mike-sheet, .is-fullscreen, .secret-room, [role="dialog"]) [data-bar-talk] { visibility: hidden; }
-:root:has([data-bar-talk]) .m-mike-ping { bottom: calc(122px + env(safe-area-inset-bottom)); }
 
 @keyframes m-ping-pop {
   from {

@@ -11,7 +11,6 @@ import { darkPaper } from "../lib/darkPaper.js";
 import MobileNewsletter from "./MobileNewsletter.jsx";
 import FullscreenPanel, { FullscreenButton } from "./FullscreenPanel.jsx";
 import { useCommunitySafety } from "./CommunitySafety.jsx";
-import { rememberMine } from "../lib/barTalk.js";
 import { filterCommunityPayload, MIKE_CONSENT_VERSION, readBlockedAuthors } from "../lib/communityClient.js";
 
 const MIKE_MENTION = /(^|[^a-z])mike\b|@mike/i;
@@ -257,7 +256,6 @@ export default function MobileShell({ firstEdition = null, firstHtml = false }) 
       if (!res.ok) throw new Error(data?.message || data?.error || "Message not sent. Please try again.");
       if (data?.entry?.id) {
         myStickySeatRef.current = data.entry.id;
-        rememberMine(data.entry);
         trackEvent("counter_message_submit", {
           seat_id: data.entry.id,
           source: "mobile_counter"
