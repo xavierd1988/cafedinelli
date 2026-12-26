@@ -33,6 +33,17 @@ A refused text gets one second try, told what was wrong. A topic refused for its
 text or for too few sources is looked at again after 4 hours, any other after
 24. The reason (and the word at fault) is kept in `cafe:answers:v1:refusals`. A page is never rewritten.
 
+## Who comes (`lib/answerVisits.js`)
+
+`components/ReadingMeter.jsx` counts every visit to `/why…`, and a visit to any
+other page only when Google or another search engine sent it (`site`): visits,
+seconds on screen, visits of a minute or more, and readers who then walk in.
+Totals by New York day, page and source, with no address, cookie or identifier.
+`/api/answers/reading` gives the last 28 days; XS shows them in Marketing ›
+Référencement. Counting began on 2026-12-25. Robots and paid clicks are left
+out of the search sources. Pages picked up by Google, impressions and queries
+are only in Google Search Console.
+
 ## Checking and stopping
 
 `/api/answers` (public counters): `today`, `total`, `days`, `lastPublishedAt`,
@@ -45,4 +56,4 @@ To stop, remove the `/api/cron/answers` cron from `vercel.json`. To remove one
 page, delete `cafe:answers:v1:page:<slug>` and its entry in
 `cafe:answers:v1:index`.
 
-Tests: `node scripts/test-answer-pages.mjs`.
+Tests: `node scripts/test-answer-pages.mjs` and `node scripts/test-answer-visits.mjs`.
