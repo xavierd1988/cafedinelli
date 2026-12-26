@@ -1,16 +1,18 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { keywordsForTour, productsForTour, searchesForTour, shouldTour, tourIsDone, tourIsOff, trendsForTour } from "../lib/cafeTour.js";
+import { keywordsForTour, productsForTour, searchesForTour, shouldTour, TOUR_ON, tourIsDone, tourIsOff, trendsForTour } from "../lib/cafeTour.js";
 
 // Once per device, and never at each visit when nothing can be remembered.
 const saved = new Map();
 globalThis.window = { localStorage: { getItem: (key) => saved.get(key) ?? null, setItem: (key, value) => saved.set(key, value) } };
-assert.equal(shouldTour(), true);
+assert.equal(TOUR_ON, false);
+assert.equal(shouldTour(), false, "taken down: no tour, even on a new device");
+assert.equal(shouldTour(true), true);
 tourIsDone();
-assert.equal(shouldTour(), false);
+assert.equal(shouldTour(true), false);
 Object.defineProperty(globalThis.window, "localStorage", { get() { throw new Error("blocked"); } });
 tourIsDone();
-assert.equal(shouldTour(), false);
+assert.equal(shouldTour(true), false);
 
 // ?tour=off: no tour for that visit, also once the address has lost it; another
 // ad's link in the same tab gets its tour, and nobody else is touched.
