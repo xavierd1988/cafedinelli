@@ -160,14 +160,13 @@ export function CommunitySafetyProvider({ children }) {
         )}
       </dialog>
       <dialog ref={consentRef} className={styles.dialog} aria-labelledby="cafe-mike-consent-title" onCancel={(event) => { event.preventDefault(); finishConsent(false); }}>
-        <h2 id="cafe-mike-consent-title">Before talking to Mike</h2>
-        <p>Mike is an AI character powered by <strong>Groq</strong>. To generate a reply, your name and messages in this shared conversation are sent to Groq.</p>
-        <p>Your messages and Mike’s replies are <strong>public to café visitors</strong>. Do not share private or sensitive information.</p>
-        <p>Read our <a href="/privacy" target="_blank" rel="noopener noreferrer">privacy policy</a>. You can withdraw this permission in Chat safety.</p>
+        <h2 id="cafe-mike-consent-title">Mike is an AI</h2>
+        <p>To answer, he sends your name and this chat to <strong>Groq</strong>, an AI company. <strong>Everyone in the café can read it</strong>, so please share nothing private.</p>
         <div className={styles.actions}>
-          <button type="button" className={styles.primary} onClick={() => finishConsent(true)}>I agree, send to Groq</button>
+          <button type="button" className={styles.primary} onClick={() => finishConsent(true)}>I agree</button>
           <button type="button" onClick={() => finishConsent(false)}>Cancel</button>
         </div>
+        <p className={styles.note}><a href="/privacy" target="_blank" rel="noopener noreferrer">Privacy</a> · Change your mind any time in Chat safety.</p>
       </dialog>
     </SafetyContext.Provider>
   );
