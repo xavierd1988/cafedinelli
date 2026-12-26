@@ -82,8 +82,7 @@ async function ui(file) {
     unmount() { slots.forEach((slot) => slot?.cleanup?.()); } };
 }
 function desktopDraft(client, value) {
-  find(client.render(), byClass("seat")).props.onClick(event);
-  find(client.render(), byClass("speech-bubble")).props.onClick(event);
+  find(client.render(), byClass("seat")).props.onClick(event); // one click sits down and opens the box
   find(client.render(), byClass("bubble-input")).props.onChange({ target: { value } });
   return find(client.render(), byClass("bubble-input"));
 }
@@ -122,6 +121,23 @@ try {
     client.remote({ seats: [{ id: 1, nickname: "visitor", message: "Keep this visitor", timestamp: Date.now() + 1000, sessionId: "other" }] });
     client.pending.resolve(Response.json({}, { status: 503 })); await flush();
     assert.ok(find(client.render(), ({ props }) => props.children === "Keep this visitor"), "late failure preserves a newer remote message");
+    client.unmount();
+  }
+  {
+    // Another stool: free to move before speaking; afterwards the box opens here.
+    const client = await ui("Seat.jsx");
+    const input = desktopDraft(client, "");
+    input.props.onBlur();
+    const ask = () => { const move = new CustomEvent("seat-move", { detail: { from: 1 }, cancelable: true }); globalThis.window.dispatchEvent(move); return !move.defaultPrevented; };
+    client.render();
+    assert.equal(ask(), true);
+    assert.equal(find(client.render(), byClass("speech-bubble")), undefined, "the stool left behind is free again");
+    find(client.render(), byClass("seat")).props.onClick(event);
+    find(client.render(), byClass("bubble-input")).props.onChange({ target: { value: "I speak" } });
+    find(client.render(), byClass("bubble-input")).props.onKeyDown(event);
+    client.pending.resolve(Response.json({ entry: { id: 1, timestamp: Date.now() + 1 } })); await flush(); client.render();
+    assert.equal(ask(), false);
+    assert.ok(find(client.render(), byClass("bubble-input")), "one more click means one more message");
     client.unmount();
   }
   for (const failure of [503, 409, "network"]) {

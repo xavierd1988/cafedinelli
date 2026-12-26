@@ -48,6 +48,8 @@ export default function Seat({ seat }) {
   // Source du dernier message appliqué : "local" si c'est moi, "remote" si
   // c'est un autre IP. Permet de bloquer les clics sur le tabouret de quelqu'un d'autre.
   const lastSourceRef = useRef(null);
+  // When I last spoke on this seat: the server keeps it mine for two minutes.
+  const mySentAtRef = useRef(0);
   const editingRef = useRef(false);
   useEffect(() => { editingRef.current = editing; }, [editing]);
 
@@ -120,6 +122,7 @@ export default function Seat({ seat }) {
       // Source = "local" si c'est nous (via sessionId), sinon "remote".
       // Important pour autoriser la ré-écriture après refresh.
       lastSourceRef.current = isMineBySession ? "local" : "remote";
+      if (isMineBySession) mySentAtRef.current = mine.timestamp;
       const ageMs = Date.now() - mine.timestamp;
       const messageRemaining = MESSAGE_MS - ageMs;
       const personRemaining = PERSON_MS - ageMs;
@@ -187,15 +190,13 @@ export default function Seat({ seat }) {
     if (!activeNickname) setSeatPersona(null);
   }, [activeNickname]);
 
-  // 3 actions indépendantes, 3 cibles distinctes :
-  //   1. handleSeatClick     → click sur le tabouret  → SIT (silhouette + bulle)
-  //   2. (bubble onClick)    → click dans la bulle    → OPEN EDITOR (peut taper)
-  //   3. handleSilhouetteClick → click sur la silhouette → LEAVE (libère le siège)
-  //
-  // Chaque action est strictement séparée. Cliquer le tabouret n'ouvre PAS
-  // l'éditeur, ne fait QUE faire apparaître la silhouette + bulle vide.
-  // Pour parler il faut cliquer la bulle. Pour quitter il faut cliquer la
-  // silhouette. Tabourets voisins jamais parasités par mon état.
+  // Three actions:
+  //   1. a stool      → sit AND write at once: one click, the box is open
+  //   2. my bubble    → write again
+  //   3. my own figure → leave the seat
+  // Seated already, any click on a stool leads to writing too: on mine, the box
+  // opens again; on another free one, I move there if I have not spoken yet,
+  // else the box opens where I sit (a visitor holds one seat at a time).
   function handleSeatClick(e) {
     const mySeatId = getMySeat();
     const isMine = mySeatId === id;
@@ -212,20 +213,19 @@ export default function Seat({ seat }) {
         : "available"
     });
 
-    // Tabouret occupé par quelqu'un d'autre, ou je suis assis ailleurs : rien.
-    if (isAnotherSeatTaken || isRemoteOccupied) {
-      e.stopPropagation();
-      return;
-    }
-    // Déjà assis ici : rien (pas de re-toggle, le user clique la silhouette
-    // pour quitter).
-    if (isMine && showPerson) {
-      e.stopPropagation();
-      return;
-    }
-
     e.stopPropagation();
-    // SIT : silhouette + bulle apparaissent. Pas d'éditeur ouvert.
+    // Somebody else sits here.
+    if (isRemoteOccupied) return;
+    if (isMine && showPerson) {
+      write();
+      return;
+    }
+    if (isAnotherSeatTaken) {
+      // My other seat answers: it lets me go, or opens its own box.
+      const ask = new CustomEvent("seat-move", { detail: { from: mySeatId }, cancelable: true });
+      if (!window.dispatchEvent(ask)) return;
+    }
+    // SIT, with the box open to write.
     if (!activeNickname) {
       setActiveNickname(nickname || "anonymous");
     }
@@ -235,8 +235,37 @@ export default function Seat({ seat }) {
     clearTimeout(messageTimerRef.current);
     clearTimeout(personTimerRef.current);
     setActiveMessage("");
-    setEditing(false);
+    setEditing(true);
   }
+
+  function write() {
+    if (editing || pendingSubmissionRef.current) return;
+    clearTimeout(messageTimerRef.current);
+    setActiveMessage("");
+    setEditing(true);
+  }
+
+  // Asked to move to another stool: refused (preventDefault) once I have spoken here.
+  const moveRef = useRef(null);
+  moveRef.current = (e) => {
+    if (e.detail?.from !== id) return;
+    if (pendingSubmissionRef.current || Date.now() - mySentAtRef.current < PERSON_MS) {
+      e.preventDefault();
+      write();
+      return;
+    }
+    clearTimeout(personTimerRef.current);
+    setActiveNickname("");
+    setEditing(false);
+    setDraft("");
+    setSendError("");
+    lastSourceRef.current = null;
+  };
+  useEffect(() => {
+    const onMove = (e) => moveRef.current(e);
+    window.addEventListener("seat-move", onMove);
+    return () => window.removeEventListener("seat-move", onMove);
+  }, []);
 
   // Click sur la silhouette = LEAVE (libère totalement le siège). Seule la
   // mienne est cliquable (la classe is-remote-occupied bloque le pointer).
@@ -253,6 +282,7 @@ export default function Seat({ seat }) {
     setDraft("");
     setSendError("");
     pendingSubmissionRef.current = null;
+    mySentAtRef.current = 0;
     setMySeat(null);
     lastSourceRef.current = null;
     // Empêche le prochain poll de re-appliquer mon propre message déjà
@@ -284,6 +314,8 @@ export default function Seat({ seat }) {
     // On marque la dernière timestamp vue à maintenant pour que le polling
     // ne re-applique pas notre propre message dans 1-2s.
     lastSeenTimestampRef.current = ts;
+    const previousSentAt = mySentAtRef.current;
+    mySentAtRef.current = ts;
     lastSourceRef.current = "local";
     setMySeat(id);
     setActiveMessage(trimmed);
@@ -339,6 +371,7 @@ export default function Seat({ seat }) {
       })
       .catch(() => {
         if (pendingSubmissionRef.current !== submission) return;
+        mySentAtRef.current = previousSentAt;
         // Only remove this optimistic message. A newer poll may already have
         // replaced it with another visitor's message.
         if (lastSeenTimestampRef.current === ts && lastSourceRef.current === "local") {
@@ -429,10 +462,7 @@ export default function Seat({ seat }) {
         e.stopPropagation();
         // Bulle d'un autre IP : ne rien faire.
         if (lastSourceRef.current === "remote") return;
-        if (editing || pendingSubmissionRef.current) return;
-        clearTimeout(messageTimerRef.current);
-        setActiveMessage("");
-        setEditing(true);
+        write();
       }}
     >
       {editing ? (
