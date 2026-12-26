@@ -3,8 +3,8 @@
 Shown only while the latest published collection is less than 48 hours old
 (`isSearchLabFresh`); when collections stop, both boxes leave the page.
 
-Two discreet containers under the Trends desk, closed by default
-(`components/SearchLab.jsx`). Each loads its data only when opened. They are
+Two containers under the Trends desk (`components/SearchLab.jsx`), open for
+good since December 26, 2026 (owner); a visitor can still fold them. They are
 separate from the desk's Google Trends, DataForSEO and Top keywords tabs and
 use their own collection.
 

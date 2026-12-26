@@ -7,9 +7,9 @@
 .box[open] > .summary::before { transform: rotate(90deg); }
 .summary:hover .boxTitle { color: #7fa5e6; }
 .boxTitle { font-size: .9375rem; font-weight: 650; }
-.badge { padding: 0 6px; border: 1px solid #424952; border-radius: 999px; color: #a6b0bf; font-size: .6875rem; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; }
 .summaryText { color: #a6b0bf; font-size: .8125rem; }
-.body { padding: 0 14px 14px; }
+/* Open for good: each list scrolls inside its box, so the rest of the paper stays close. */
+.body { max-height: min(34rem, 70vh); padding: 0 14px 14px; overflow-y: auto; }
 .meta { margin: 0 0 8px; color: #abb6c4; font-size: .8125rem; }
 .context { margin: 0 0 12px; color: #abb6c4; font-size: .8125rem; }
 .note, .notice, .warning { margin: 0 0 10px; padding: 9px 12px; border-radius: 7px; background: #1f2326; color: #b3becc; font-size: .8125rem; }

@@ -1,8 +1,8 @@
 "use client";
 
-// Two discreet test containers under the Trends desk (docs/search-lab.md):
-// "Questions people type" and "Emerging searches". Closed by default; each
-// loads its data only when opened. Nothing here starts a paid collection.
+// Two containers under the Trends desk (docs/search-lab.md): "Questions people
+// type" and "Emerging searches". Open for good since December 26, 2026 (owner);
+// a visitor can still fold them. Nothing here starts a paid collection.
 import { useEffect, useState } from "react";
 import { searchLabExploreUrl, searchLabGoogleUrl, SEARCH_LAB_STAGES } from "../lib/searchLab.js";
 import styles from "./SearchLab.module.css";
@@ -42,14 +42,13 @@ function Meta({ snapshot, children }) {
   </>;
 }
 
-function LabBox({ title, summary, children, onToggle }) {
-  return <details className={styles.box} onToggle={(event) => onToggle(event.currentTarget.open)} onClick={stop} onPointerDown={stop}>
+function LabBox({ title, summary, children, open, onToggle }) {
+  return <details className={styles.box} open={open} onToggle={(event) => onToggle(event.currentTarget.open)} onClick={stop} onPointerDown={stop}>
     <summary className={styles.summary}>
       <span className={styles.boxTitle}>{title}</span>
-      <span className={styles.badge}>test</span>
       <span className={styles.summaryText}>{summary}</span>
     </summary>
-    <div className={styles.body}>{children}</div>
+    <div className={styles.body} tabIndex={0} role="region" aria-label={title}>{children}</div>
   </details>;
 }
 
@@ -61,7 +60,7 @@ function Status({ state, empty }) {
 }
 
 function QuestionGroup({ group }) {
-  const [limit, setLimit] = useState(12);
+  const [limit, setLimit] = useState(6);
   const visible = group.phrases.slice(0, limit);
   const fresh = group.phrases.filter(({ isNew }) => isNew).length;
   return <section className={styles.group}>
@@ -76,10 +75,10 @@ function QuestionGroup({ group }) {
 }
 
 export function QuestionsLab() {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(true);
   const state = useLabSnapshot("questions", open);
   const snapshot = state.snapshot;
-  return <LabBox title="Questions people type" summary="Exact questions Google completes, United States" onToggle={setOpen}>
+  return <LabBox title="Questions people type" summary="Exact questions Google completes, United States" open={open} onToggle={setOpen}>
     <Status state={state} empty="The first collection has not finished yet. It runs at 7 AM, 4 PM and 7 PM New York time." />
     {snapshot && <>
       <Meta snapshot={snapshot}> · {numberFormat.format(snapshot.phrases)} phrases{snapshot.baselineReady && <> · {numberFormat.format(snapshot.newPhrases)} new in the last 24 hours</>}</Meta>
@@ -131,13 +130,13 @@ function TermRow({ row }) {
 }
 
 export function EmergingLab() {
-  const [open, setOpen] = useState(false);
-  const [limit, setLimit] = useState(25);
+  const [open, setOpen] = useState(true);
+  const [limit, setLimit] = useState(10);
   const state = useLabSnapshot("emerging", open);
   const snapshot = state.snapshot;
   const rows = snapshot?.terms || [];
   const byStage = snapshot?.totals?.byStage || {};
-  return <LabBox title="Emerging searches" summary="New words and fast-growing variants in what people type" onToggle={setOpen}>
+  return <LabBox title="Emerging searches" summary="New words and fast-growing variants in what people type" open={open} onToggle={setOpen}>
     <Status state={state} empty="The first collection has not finished yet. It runs at 7 AM, 4 PM and 7 PM New York time." />
     {snapshot && <>
       <Meta snapshot={snapshot}> · {numberFormat.format(snapshot.totals?.phrases || 0)} phrases analysed</Meta>
